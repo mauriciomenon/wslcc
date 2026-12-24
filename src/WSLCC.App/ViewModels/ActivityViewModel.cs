@@ -61,11 +61,13 @@ public partial class ActivityViewModel : ObservableObject
     {
         _host = host;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
+        ClearAuditCommand = new AsyncRelayCommand(ClearAuditAsync);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
-    public AsyncRelayCommand ClearAuditCommand => new(ClearAuditAsync);
+    public AsyncRelayCommand ClearAuditCommand { get; }
 
     public async Task LoadAsync()
     {

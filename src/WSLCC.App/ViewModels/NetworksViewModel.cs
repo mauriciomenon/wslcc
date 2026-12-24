@@ -27,9 +27,10 @@ public partial class NetworksViewModel : ObservableObject
     {
         _networks = networks;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
     public async Task LoadAsync()
     {

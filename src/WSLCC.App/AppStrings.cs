@@ -706,6 +706,12 @@ public static class AppStrings
         ["DataManagement.NoOrphans"] = "没有发现孤儿会话目录。",
         ["DataManagement.OrphansFound"] = "发现 {0} 个孤儿目录：{1}",
         ["DataManagement.ListSeparator"] = "、",
+        ["DataManagement.RestoreDialogTitle"] = "确认恢复会话数据？",
+        ["DataManagement.RestoreDialogMessage"] = "将用备份覆盖同名会话的 storage.vhdx 以及 settings.yaml，此操作不可恢复。",
+        ["DataManagement.MigrateDialogTitle"] = "确认迁移存储路径？",
+        ["DataManagement.MigrateDialogMessage"] = "将把全部会话数据复制到新路径，并覆盖该路径下同名会话的 storage.vhdx，然后把 settings.yaml 的 storagePath 改为新路径。原数据保留。",
+        ["DataManagement.CleanDialogTitle"] = "确认清理孤儿目录？",
+        ["DataManagement.CleanDialogMessage"] = "将删除本页列出的孤儿目录及其全部内容，此操作不可恢复。",
     };
 
     public static readonly IReadOnlyDictionary<string, string> En = new Dictionary<string, string>
@@ -1409,6 +1415,12 @@ public static class AppStrings
         ["DataManagement.NoOrphans"] = "No orphaned session directories found.",
         ["DataManagement.OrphansFound"] = "Orphaned directories found: {0} ({1})",
         ["DataManagement.ListSeparator"] = ", ",
+        ["DataManagement.RestoreDialogTitle"] = "Restore the session data?",
+        ["DataManagement.RestoreDialogMessage"] = "The backup will overwrite the storage.vhdx of each session with the same name and the settings.yaml file. This cannot be undone.",
+        ["DataManagement.MigrateDialogTitle"] = "Migrate the storage path?",
+        ["DataManagement.MigrateDialogMessage"] = "All session data will be copied to the new path, overwriting the storage.vhdx of any session with the same name that is already there. Then storagePath in settings.yaml will be changed to the new path. The original data is kept.",
+        ["DataManagement.CleanDialogTitle"] = "Clean up the orphaned directories?",
+        ["DataManagement.CleanDialogMessage"] = "The orphaned directories listed on this page will be deleted with everything inside them. This cannot be undone.",
     };
 
     public static readonly IReadOnlyDictionary<string, string> PtBr = new Dictionary<string, string>
@@ -2112,5 +2124,11 @@ public static class AppStrings
         ["DataManagement.NoOrphans"] = "Nenhuma pasta de sessao orfa encontrada.",
         ["DataManagement.OrphansFound"] = "Pastas orfas encontradas: {0} ({1})",
         ["DataManagement.ListSeparator"] = ", ",
+        ["DataManagement.RestoreDialogTitle"] = "Restaurar os dados das sessoes?",
+        ["DataManagement.RestoreDialogMessage"] = "O backup sera gravado por cima do storage.vhdx de cada sessao de mesmo nome e do arquivo settings.yaml. Essa acao nao pode ser desfeita.",
+        ["DataManagement.MigrateDialogTitle"] = "Migrar o caminho de armazenamento?",
+        ["DataManagement.MigrateDialogMessage"] = "Os dados de todas as sessoes serao copiados para o novo caminho, por cima do storage.vhdx de qualquer sessao de mesmo nome que ja exista la. Depois, o storagePath do settings.yaml sera alterado para o novo caminho. Os dados originais sao mantidos.",
+        ["DataManagement.CleanDialogTitle"] = "Limpar as pastas orfas?",
+        ["DataManagement.CleanDialogMessage"] = "As pastas orfas listadas nesta pagina serao excluidas com todo o conteudo. Essa acao nao pode ser desfeita.",
     };
 }

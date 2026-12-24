@@ -87,7 +87,7 @@
             x:Name="ErrorBar"
             Grid.Row="3"
             IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Severity="Warning"
             Title="{loc:Tr Key=Logs.LogErrorBar.Title}" />

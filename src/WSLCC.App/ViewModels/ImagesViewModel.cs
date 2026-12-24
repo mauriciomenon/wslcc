@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WSLCC.Core.Cli;
@@ -10,6 +11,11 @@ namespace WSLCC.App.ViewModels;
 public partial class ImagesViewModel : ObservableObject
 {
     private readonly IWslcImageService _images;
+    private readonly IWslcPruneService _prune;
+    private readonly IWslcCapabilities _capabilities;
+
+    // Number of the newest listing. A filter change starts one while another still runs, and only the newest may write.
+    private int _loadRequest;
 
     public ObservableCollection<ImageItemViewModel> Images { get; } = new();
 
@@ -52,17 +58,25 @@ public partial class ImagesViewModel : ObservableObject
     [ObservableProperty]
     public partial bool DigestSupported { get; set; }
 
-    public ImagesViewModel(IWslcImageService images)
+    public ImagesViewModel(IWslcImageService images, IWslcPruneService prune, IWslcCapabilities capabilities)
     {
         _images = images;
+        _prune = prune;
+        _capabilities = capabilities;
         PullText = string.Empty;
         PullImageText = string.Empty;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
+        PullCommand = new AsyncRelayCommand(PullAsync);
+        CancelPullCommand = PullCommand.CreateCancelCommand();
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
-    public AsyncRelayCommand PullCommand => new(PullAsync);
+    public AsyncRelayCommand PullCommand { get; }
+
+    /// <summary>Stops the pull that is running. It can run only while PullCommand runs.</summary>
+    public ICommand CancelPullCommand { get; }
 
     partial void OnShowIntermediateChanged(bool value) => _ = LoadAsync();
 
@@ -72,9 +86,9 @@ public partial class ImagesViewModel : ObservableObject
     {
         try
         {
-            DigestSupported = await WslcHost.Default.Capabilities
+            DigestSupported = await _capabilities
                 .SupportsAsync(WSLCC.Core.Cli.WslcFeature.ImageDigests);
-            PullAllTagsSupported = await WslcHost.Default.Capabilities
+            PullAllTagsSupported = await _capabilities
                 .SupportsAsync(WSLCC.Core.Cli.WslcFeature.PullAllTags);
         }
         catch
@@ -86,11 +100,13 @@ public partial class ImagesViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        var request = ++_loadRequest;
         IsLoading = true;
         HasError = false;
         try
         {
             var list = await _images.ListAsync(ShowIntermediate, ShowDigests);
+            if (request != _loadRequest) return;
             Images.Clear();
             foreach (var item in list)
                 Images.Add(new ImageItemViewModel(item));
@@ -98,11 +114,11 @@ public partial class ImagesViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            if (request == _loadRequest) ShowError(ex);
         }
         finally
         {
-            IsLoading = false;
+            if (request == _loadRequest) IsLoading = false;
         }
     }
 
@@ -123,7 +139,7 @@ public partial class ImagesViewModel : ObservableObject
     {
         try
         {
-            var output = await WslcHost.Default.Prune.PruneImagesAsync();
+            var output = await _prune.PruneImagesAsync();
             await LoadAsync();
             return output;
         }
@@ -134,7 +150,7 @@ public partial class ImagesViewModel : ObservableObject
         }
     }
 
-    public async Task PullAsync()
+    public async Task PullAsync(CancellationToken ct = default)
     {
         var imageRef = PullImageText?.Trim();
         if (string.IsNullOrWhiteSpace(imageRef)) return;
@@ -147,7 +163,7 @@ public partial class ImagesViewModel : ObservableObject
         {
             try
             {
-                await _images.PullAsync(imageRef, PullAllTags, progress);
+                await _images.PullAsync(imageRef, PullAllTags, progress, ct);
             }
             finally
             {
@@ -156,6 +172,11 @@ public partial class ImagesViewModel : ObservableObject
             }
             PullText = L.GetFormat("ImagesPage.PulledFormat", imageRef);
             await LoadAsync();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The user stopped the pull: that is a result, not an error.
+            PullText = L.Get("ContainersPage.Cancelled");
         }
         catch (Exception ex)
         {

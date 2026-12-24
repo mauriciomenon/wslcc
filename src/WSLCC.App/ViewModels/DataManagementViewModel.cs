@@ -49,6 +49,15 @@ public partial class DataManagementViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
+    [ObservableProperty]
+    public partial string BackupPath { get; set; }
+
+    [ObservableProperty]
+    public partial string RestorePath { get; set; }
+
+    [ObservableProperty]
+    public partial string MigratePath { get; set; }
+
     public DataManagementViewModel(WslcHost host)
     {
         _host = host;
@@ -57,22 +66,48 @@ public partial class DataManagementViewModel : ObservableObject
         OrphanText = string.Empty;
         Message = string.Empty;
         ErrorMessage = string.Empty;
+        BackupPath = string.Empty;
+        RestorePath = string.Empty;
+        MigratePath = string.Empty;
+        // One instance of each command, so that no operation starts while another one runs.
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync, CanRun);
+        BackupCommand = new AsyncRelayCommand(BackupAsync, CanRun);
+        RestoreCommand = new AsyncRelayCommand(RestoreAsync, CanRun);
+        MigrateCommand = new AsyncRelayCommand(MigrateAsync, CanRun);
+        CleanOrphansCommand = new AsyncRelayCommand(CleanOrphansAsync, CanRun);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(RefreshAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
-    public AsyncRelayCommand BackupCommand => new(BackupAsync);
+    public AsyncRelayCommand BackupCommand { get; }
 
-    public AsyncRelayCommand RestoreCommand => new(RestoreAsync);
+    public AsyncRelayCommand RestoreCommand { get; }
 
-    public AsyncRelayCommand MigrateCommand => new(MigrateAsync);
+    public AsyncRelayCommand MigrateCommand { get; }
 
-    public AsyncRelayCommand CleanOrphansCommand => new(CleanOrphansAsync);
+    public AsyncRelayCommand CleanOrphansCommand { get; }
+
+    private bool CanRun() => !IsBusy;
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        RefreshCommand.NotifyCanExecuteChanged();
+        BackupCommand.NotifyCanExecuteChanged();
+        RestoreCommand.NotifyCanExecuteChanged();
+        MigrateCommand.NotifyCanExecuteChanged();
+        CleanOrphansCommand.NotifyCanExecuteChanged();
+    }
 
     public async Task RefreshAsync()
     {
-        IsBusy = true;
         HasError = false;
+        await LoadInventoryAsync();
+    }
+
+    // Does not clear the error: RunAsync reloads the inventory after an operation that may have failed.
+    private async Task LoadInventoryAsync()
+    {
+        IsBusy = true;
         try
         {
             var inventory = await _host.DataManagement.InspectAsync();
@@ -91,6 +126,8 @@ public partial class DataManagementViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            // The error of the operation that came before this reload stays on the page.
+            if (HasError) return;
             HasError = true;
             ErrorMessage = ex.Message;
         }
@@ -118,21 +155,21 @@ public partial class DataManagementViewModel : ObservableObject
 
     private async Task BackupAsync()
     {
-        var path = GetPathFromPage("BackupPathBox");
+        var path = BackupPath.Trim();
         if (string.IsNullOrWhiteSpace(path)) return;
         await RunAsync(async progress => SetResult(await _host.DataManagement.BackupAsync(path, progress)));
     }
 
     private async Task RestoreAsync()
     {
-        var path = GetPathFromPage("RestorePathBox");
+        var path = RestorePath.Trim();
         if (string.IsNullOrWhiteSpace(path)) return;
         await RunAsync(async progress => SetResult(await _host.DataManagement.RestoreAsync(path, progress)));
     }
 
     private async Task MigrateAsync()
     {
-        var path = GetPathFromPage("MigratePathBox");
+        var path = MigratePath.Trim();
         if (string.IsNullOrWhiteSpace(path)) return;
         await RunAsync(async progress => SetResult(await _host.DataManagement.MigrateAsync(path, progress)));
     }
@@ -155,7 +192,7 @@ public partial class DataManagementViewModel : ObservableObject
                 HasMessage = true;
             });
             await action(progress);
-            await RefreshAsync();
+            await LoadInventoryAsync();
         }
         catch (Exception ex)
         {
@@ -167,10 +204,4 @@ public partial class DataManagementViewModel : ObservableObject
             IsBusy = false;
         }
     }
-
-    private Func<string, string>? PathResolver { get; set; }
-
-    public void AttachPathResolver(Func<string, string> resolver) => PathResolver = resolver;
-
-    private string GetPathFromPage(string boxName) => PathResolver?.Invoke(boxName) ?? string.Empty;
 }

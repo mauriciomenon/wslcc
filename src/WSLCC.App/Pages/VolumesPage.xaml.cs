@@ -13,7 +13,7 @@ public sealed partial class VolumesPage : Page
     public VolumesPage()
     {
         InitializeComponent();
-        ViewModel = new VolumesViewModel(WslcHost.Default.Volumes);
+        ViewModel = new VolumesViewModel(WslcHost.Default.Volumes, WslcHost.Default.Prune);
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Volumes"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -48,6 +48,8 @@ public sealed partial class VolumesPage : Page
         };
         if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
         var output = await ViewModel.PruneAsync();
+        // Null: the prune failed and the error bar says why.
+        if (output is null) return;
         var dialog = new ContentDialog
         {
             Title = L.Get("Prune.ConfirmTitle"),

@@ -71,22 +71,25 @@ public partial class OnboardingViewModel : ObservableObject
         VersionText = string.Empty;
         HealthText = string.Empty;
         RebootHintText = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync);
+        EnableComponentsCommand = new AsyncRelayCommand(EnableComponentsAsync);
+        InstallCommand = new AsyncRelayCommand(InstallAsync);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(RefreshAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
-    public AsyncRelayCommand EnableComponentsCommand => new(EnableComponentsAsync);
+    public AsyncRelayCommand EnableComponentsCommand { get; }
 
-    public AsyncRelayCommand InstallCommand => new(InstallAsync);
+    public AsyncRelayCommand InstallCommand { get; }
 
     public async Task RefreshAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         HasError = false;
         try
         {
-            var state = await _host.Provisioning.GetStateAsync();
-            Apply(state);
+            await LoadStateAsync();
         }
         catch (Exception ex)
         {
@@ -98,6 +101,9 @@ public partial class OnboardingViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    // Leaves IsBusy to the caller: an operation that reloads the state is still running when the reload ends.
+    private async Task LoadStateAsync() => Apply(await _host.Provisioning.GetStateAsync());
 
     private void Apply(WslcProvisioningState state)
     {
@@ -151,6 +157,7 @@ public partial class OnboardingViewModel : ObservableObject
 
     private async Task EnableComponentsAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         HasError = false;
         try
@@ -165,7 +172,7 @@ public partial class OnboardingViewModel : ObservableObject
             }
             RebootRequired = result.RebootRequired;
             StatusText = result.Message;
-            await RefreshAsync();
+            await LoadStateAsync();
         }
         catch (Exception ex)
         {
@@ -180,6 +187,7 @@ public partial class OnboardingViewModel : ObservableObject
 
     private async Task InstallAsync()
     {
+        if (IsBusy) return;
         IsBusy = true;
         HasError = false;
         try
@@ -194,7 +202,7 @@ public partial class OnboardingViewModel : ObservableObject
             }
             RebootRequired = result.RebootRequired;
             StatusText = result.Message;
-            await RefreshAsync();
+            await LoadStateAsync();
         }
         catch (Exception ex)
         {

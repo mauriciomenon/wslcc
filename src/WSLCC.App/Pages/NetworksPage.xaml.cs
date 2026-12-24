@@ -75,6 +75,8 @@ public sealed partial class NetworksPage : Page
         if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
 
         var output = await ViewModel.PruneAsync();
+        // Null: the prune failed and the error bar says why.
+        if (output is null) return;
         await ShowInfoAsync(
             L.Get("NetworksPage.PruneConfirmTitle"),
             string.IsNullOrWhiteSpace(output) ? L.GetFormat("NetworksPage.PrunedFormat", 0) : output);

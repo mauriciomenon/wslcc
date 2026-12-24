@@ -14,7 +14,7 @@ public sealed partial class ImagesPage : Page
     public ImagesPage()
     {
         InitializeComponent();
-        ViewModel = new ImagesViewModel(WslcHost.Default.Images);
+        ViewModel = new ImagesViewModel(WslcHost.Default.Images, WslcHost.Default.Prune, WslcHost.Default.Capabilities);
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Images"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) =>
@@ -76,6 +76,8 @@ public sealed partial class ImagesPage : Page
         };
         if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
         var output = await ViewModel.PruneAsync();
+        // Null: the prune failed and the error bar says why.
+        if (output is null) return;
         await ShowInfoAsync(
             L.Get("Prune.ConfirmTitle"),
             string.IsNullOrWhiteSpace(output) ? L.GetFormat("Prune.ResultFormat", 0) : output);

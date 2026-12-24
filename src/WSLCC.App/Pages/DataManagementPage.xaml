@@ -41,13 +41,13 @@
         <StackPanel Grid.Row="1" Spacing="8">
             <InfoBar
                 IsClosable="True"
-                IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasMessage, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.Message, Mode=OneWay}"
                 Severity="Informational"
                 Title="{loc:Tr Key=DataManagement.ResultTitle}" />
             <InfoBar
                 IsClosable="True"
-                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                 Severity="Error"
                 Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}" />
@@ -89,7 +89,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
-                                x:Name="BackupPathBox"
+                                Text="{x:Bind ViewModel.BackupPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Header="{loc:Tr Key=DataManagement.BackupPath}"
                                 PlaceholderText="{loc:Tr Key=DataManagement.BackupPathExample}" />
                             <Button
@@ -100,13 +100,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
-                                x:Name="RestorePathBox"
+                                Text="{x:Bind ViewModel.RestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Header="{loc:Tr Key=DataManagement.RestorePath}"
                                 PlaceholderText="{loc:Tr Key=DataManagement.RestorePathHint}" />
                             <Button
                                 VerticalAlignment="Bottom"
-                                Command="{x:Bind ViewModel.RestoreCommand}"
-                                Content="{loc:Tr Key=DataManagement.RestoreButton}" />
+                                Click="Restore_Click"
+                                Content="{loc:Tr Key=DataManagement.RestoreButton}"
+                                IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -121,13 +122,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
-                                x:Name="MigratePathBox"
+                                Text="{x:Bind ViewModel.MigratePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 Header="{loc:Tr Key=DataManagement.MigratePath}"
                                 PlaceholderText="{loc:Tr Key=DataManagement.MigratePathHint}" />
                             <Button
                                 VerticalAlignment="Bottom"
-                                Command="{x:Bind ViewModel.MigrateCommand}"
-                                Content="{loc:Tr Key=DataManagement.MigrateButton}" />
+                                Click="Migrate_Click"
+                                Content="{loc:Tr Key=DataManagement.MigrateButton}"
+                                IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -139,7 +141,10 @@
                             Style="{StaticResource SecondaryForegroundTextStyle}"
                             Text="{x:Bind ViewModel.OrphanText, Mode=OneWay}"
                             TextWrapping="Wrap" />
-                        <Button Command="{x:Bind ViewModel.CleanOrphansCommand}" Content="{loc:Tr Key=DataManagement.CleanButton}" />
+                        <Button
+                            Click="CleanOrphans_Click"
+                            Content="{loc:Tr Key=DataManagement.CleanButton}"
+                            IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>

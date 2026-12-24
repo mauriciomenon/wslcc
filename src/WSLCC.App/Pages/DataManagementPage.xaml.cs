@@ -14,16 +14,51 @@ public sealed partial class DataManagementPage : Page
     {
         InitializeComponent();
         ViewModel = new DataManagementViewModel(WslcHost.Default);
-        ViewModel.AttachPathResolver(ResolvePath);
         DataContext = ViewModel;
         Loaded += async (_, _) => await ViewModel.RefreshAsync();
     }
 
-    private string ResolvePath(string boxName) => boxName switch
+    private async void Restore_Click(object sender, RoutedEventArgs e)
     {
-        "BackupPathBox" => BackupPathBox.Text?.Trim() ?? string.Empty,
-        "RestorePathBox" => RestorePathBox.Text?.Trim() ?? string.Empty,
-        "MigratePathBox" => MigratePathBox.Text?.Trim() ?? string.Empty,
-        _ => string.Empty,
-    };
+        if (string.IsNullOrWhiteSpace(ViewModel.RestorePath)) return;
+        var confirmed = await ConfirmAsync(
+            L.Get("DataManagement.RestoreDialogTitle"),
+            L.Get("DataManagement.RestoreDialogMessage"),
+            L.Get("DataManagement.RestoreButton"));
+        if (confirmed) await ViewModel.RestoreCommand.ExecuteAsync(null);
+    }
+
+    private async void Migrate_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(ViewModel.MigratePath)) return;
+        var confirmed = await ConfirmAsync(
+            L.Get("DataManagement.MigrateDialogTitle"),
+            L.Get("DataManagement.MigrateDialogMessage"),
+            L.Get("DataManagement.MigrateButton"));
+        if (confirmed) await ViewModel.MigrateCommand.ExecuteAsync(null);
+    }
+
+    private async void CleanOrphans_Click(object sender, RoutedEventArgs e)
+    {
+        var confirmed = await ConfirmAsync(
+            L.Get("DataManagement.CleanDialogTitle"),
+            L.Get("DataManagement.CleanDialogMessage"),
+            L.Get("DataManagement.CleanButton"));
+        if (confirmed) await ViewModel.CleanOrphansCommand.ExecuteAsync(null);
+    }
+
+    // These operations overwrite or delete session data, so each one asks first and closing is the default answer.
+    private async Task<bool> ConfirmAsync(string title, string message, string confirmText)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = message,
+            PrimaryButtonText = confirmText,
+            CloseButtonText = L.Get("About.Cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
 }

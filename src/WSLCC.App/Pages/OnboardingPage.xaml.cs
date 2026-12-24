@@ -16,7 +16,25 @@ public sealed partial class OnboardingPage : Page
         InitializeComponent();
         DataContext = ViewModel;
         FullHostingRadio.IsChecked = true;
-        Loaded += async (_, _) => await ViewModel.RefreshAsync();
+        Loaded += async (_, _) =>
+        {
+            await SelectSavedModeAsync();
+            await ViewModel.RefreshAsync();
+        };
+    }
+
+    // "Later" saves the mode that is selected, so the page starts at the saved mode and not always at full hosting.
+    private async Task SelectSavedModeAsync()
+    {
+        try
+        {
+            if (await WslcHost.Default.Settings.GetHostingModeAsync() == WslcHostingMode.ManageInstalled)
+                ManageInstalledRadio.IsChecked = true;
+        }
+        catch (Exception ex)
+        {
+            global::WSLCC_App.App.WriteLog($"Onboarding: the saved hosting mode could not be read: {ex}");
+        }
     }
 
     private void Mode_Checked(object sender, RoutedEventArgs e)
@@ -37,7 +55,10 @@ public sealed partial class OnboardingPage : Page
 
         if (mode == WslcHostingMode.FullHosting && !ViewModel.ReadyToUse)
         {
-            await ShowIncompleteDialogAsync();
+            // "Later" leaves like the Later button of the page: the mode is saved above and the
+            // onboarding stays pending, so the next start shows it again, as the message says.
+            if (!await ShowIncompleteDialogAsync())
+                global::WSLCC_App.App.Main?.NavigateToHome();
             return;
         }
 
@@ -55,7 +76,8 @@ public sealed partial class OnboardingPage : Page
         global::WSLCC_App.App.Main?.NavigateToHome();
     }
 
-    private async Task ShowIncompleteDialogAsync()
+    /// <returns>True when the user stays on the page to finish the setup.</returns>
+    private async Task<bool> ShowIncompleteDialogAsync()
     {
         var dialog = new ContentDialog
         {
@@ -68,6 +90,6 @@ public sealed partial class OnboardingPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 }

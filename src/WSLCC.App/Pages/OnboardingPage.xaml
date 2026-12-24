@@ -126,7 +126,7 @@
 
                         <InfoBar
                             IsClosable="True"
-                            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
                             Message="{x:Bind ViewModel.ErrorText, Mode=OneWay}"
                             Severity="Error"
                             Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}" />

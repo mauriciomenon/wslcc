@@ -128,7 +128,12 @@ public partial class LogsViewModel : ObservableObject
 
     private async Task ReadLogsAsync(CancellationTokenSource request)
     {
-        if (string.IsNullOrWhiteSpace(SelectedContainerName)) return;
+        if (string.IsNullOrWhiteSpace(SelectedContainerName))
+        {
+            // No container: the text of the one that was selected before must not stay on the page.
+            LogText = string.Empty;
+            return;
+        }
         var options = new WslcLogOptions(
             int.TryParse(TailText?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var tail) ? tail : null,
             ShowTimestamps,

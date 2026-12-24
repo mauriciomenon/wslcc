@@ -64,6 +64,11 @@
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.PullCommand}"
                 Content="{loc:Tr Key=ImagesPage.PullButton.Content}" />
+            <Button
+                VerticalAlignment="Stretch"
+                Command="{x:Bind ViewModel.CancelPullCommand}"
+                Content="{loc:Tr Key=ImagesPage.CancelButton}"
+                Visibility="{x:Bind ViewModel.IsPulling, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
             <CheckBox
                 VerticalAlignment="Center"
                 Content="{loc:Tr Key=ImagesPage.AllTags}"
@@ -80,7 +85,7 @@
             x:Name="ErrorBar"
             Grid.Row="2"
             IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Severity="Error"
             Title="{loc:Tr Key=ImagesPage.ErrorInfoBar.Title}" />

@@ -45,7 +45,7 @@
             x:Name="ErrorBar"
             Grid.Row="1"
             IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Severity="Error"
             Title="{loc:Tr Key=NetworksPage.ErrorInfoBar.Title}" />

@@ -9,6 +9,7 @@ namespace WSLCC.App.ViewModels;
 public partial class VolumesViewModel : ObservableObject
 {
     private readonly IWslcVolumeService _volumes;
+    private readonly IWslcPruneService _prune;
 
     public ObservableCollection<VolumeItemViewModel> Volumes { get; } = new();
 
@@ -24,13 +25,15 @@ public partial class VolumesViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasError { get; set; }
 
-    public VolumesViewModel(IWslcVolumeService volumes)
+    public VolumesViewModel(IWslcVolumeService volumes, IWslcPruneService prune)
     {
         _volumes = volumes;
+        _prune = prune;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
     public async Task LoadAsync()
     {
@@ -74,7 +77,7 @@ public partial class VolumesViewModel : ObservableObject
     {
         try
         {
-            var output = await WslcHost.Default.Prune.PruneVolumesAsync();
+            var output = await _prune.PruneVolumesAsync();
             await LoadAsync();
             return output;
         }

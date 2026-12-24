@@ -39,7 +39,7 @@
                     Command="{x:Bind ViewModel.RefreshCommand}"
                     Content="{loc:Tr Key=Activity.RefreshButton.Content}" />
                 <Button
-                    Command="{x:Bind ViewModel.ClearAuditCommand}"
+                    Click="ClearAudit_Click"
                     Content="{loc:Tr Key=Activity.ClearAuditButton.Content}" />
             </StackPanel>
         </Grid>
@@ -48,7 +48,7 @@
             x:Name="ErrorBar"
             Grid.Row="1"
             IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Severity="Error"
             Title="{loc:Tr Key=Activity.ErrorBar.Title}" />
