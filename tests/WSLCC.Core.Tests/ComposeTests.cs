@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using WSLCC.Core;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
@@ -25,6 +26,17 @@ internal static class ComposeTests
             image: db:1
         """;
 
+    private const string ThreeServices = """
+        name: demo
+        services:
+          a:
+            image: a:1
+          b:
+            image: b:1
+          c:
+            image: c:1
+        """;
+
     public static IEnumerable<(string Name, Action Run)> Tests =>
     [
         ("compose: the mirror goes only before an image without a registry", MirrorSkipsImagesWithRegistry),
@@ -37,6 +49,9 @@ internal static class ComposeTests
         ("compose: a file that no longer parses keeps the container", BrokenFileKeepsTheContainer),
         ("compose: deleting keeps the record of a container that was not removed", DeleteKeepsRecordOfFailure),
         ("compose: a database without base_directory opens and records a deploy", OldDatabaseGetsTheColumn),
+        ("compose: starting a project says what happened to each container", StartSaysWhatHappenedToEach),
+        ("compose: a restart starts a container that is gone, with the lines of a start", RestartStartsWhatIsGone),
+        ("compose: a cancelled start ends the project at that container", CancelledStartEndsTheProject),
     ];
 
     private static void MirrorSkipsImagesWithRegistry()
@@ -152,7 +167,98 @@ internal static class ComposeTests
         Check.Equal(ws.ProjectFolder, ws.Records().Single(e => e.ContainerName == "web").BaseDirectory, "base directory of a new record");
     }
 
+    private static void StartSaysWhatHappenedToEach()
+    {
+        using var ws = new Workspace();
+        ws.Deploy(ThreeServices);
+        var failure = FailStartOfBAndC(ws);
+        var lines = new Lines();
+
+        var started = ws.Service.StartProjectAsync("demo", lines).GetAwaiter().GetResult();
+
+        Check.Equal("a", Join(started), "started containers");
+        Check.Equal(
+            Join([
+                CoreText.Get("Compose.StartStart", 3),
+                CoreText.Get("Compose.Starting", 1, 3, "a"),
+                CoreText.Get("Compose.Started", 1, 3, "a"),
+                CoreText.Get("Compose.Starting", 2, 3, "b"),
+                CoreText.Get("Compose.SkippedNotFound", 2, 3, "b"),
+                CoreText.Get("Compose.Starting", 3, 3, "c"),
+                CoreText.Get("Compose.StartFailed", 3, 3, "c", failure.Message),
+            ]),
+            Join(lines.Seen), "lines of the start");
+    }
+
+    private static void RestartStartsWhatIsGone()
+    {
+        using var ws = new Workspace();
+        ws.Deploy(ThreeServices);
+        var failure = FailStartOfBAndC(ws);
+        foreach (var name in new[] { "a", "b", "c" })
+            ws.Containers.RestartErrors[name] = new WslcCliException("gone", MissingContainer);
+        var lines = new Lines();
+
+        var restarted = ws.Service.RestartProjectAsync("demo", lines).GetAwaiter().GetResult();
+
+        Check.Equal("a", Join(restarted), "restarted containers");
+        Check.Equal(
+            Join([
+                CoreText.Get("Compose.RestartStart", 3),
+                CoreText.Get("Compose.Restarting", 1, 3, "a"),
+                CoreText.Get("Compose.NotRunningStarting", 1, 3, "a"),
+                CoreText.Get("Compose.Started", 1, 3, "a"),
+                CoreText.Get("Compose.Restarting", 2, 3, "b"),
+                CoreText.Get("Compose.NotRunningStarting", 2, 3, "b"),
+                CoreText.Get("Compose.SkippedNotFound", 2, 3, "b"),
+                CoreText.Get("Compose.Restarting", 3, 3, "c"),
+                CoreText.Get("Compose.NotRunningStarting", 3, 3, "c"),
+                CoreText.Get("Compose.StartFailed", 3, 3, "c", failure.Message),
+            ]),
+            Join(lines.Seen), "lines of the restart");
+    }
+
+    private static void CancelledStartEndsTheProject()
+    {
+        using var ws = new Workspace();
+        ws.Deploy(ThreeServices);
+        ws.Containers.StartErrors["a"] = new OperationCanceledException();
+        ws.Containers.RestartErrors["a"] = new WslcCliException("gone", MissingContainer);
+
+        var lines = new Lines();
+        Check.True(IsCancelled(ws.Service.StartProjectAsync("demo", lines)), "the start ends as cancelled");
+        Check.Equal(CoreText.Get("Compose.Starting", 1, 3, "a"), lines.Seen[^1], "last line of the start");
+
+        lines = new Lines();
+        Check.True(IsCancelled(ws.Service.RestartProjectAsync("demo", lines)), "the restart ends as cancelled");
+        Check.Equal(CoreText.Get("Compose.NotRunningStarting", 1, 3, "a"), lines.Seen[^1], "last line of the restart");
+    }
+
+    // With a, which starts, these are the three results of starting one container: b is gone and c fails.
+    private static WslcCliException FailStartOfBAndC(Workspace ws)
+    {
+        var failure = new WslcCliException("in use");
+        ws.Containers.StartErrors["b"] = new WslcCliException("gone", MissingContainer);
+        ws.Containers.StartErrors["c"] = failure;
+        return failure;
+    }
+
+    private static bool IsCancelled(Task operation)
+    {
+        try { operation.GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { return true; }
+        return false;
+    }
+
     private static string Join(IEnumerable<string>? parts) => string.Join('|', parts ?? []);
+
+    // Progress<T> delivers later and on another thread; these tests read the order of the lines.
+    private sealed class Lines : IProgress<string>
+    {
+        public List<string> Seen { get; } = [];
+
+        public void Report(string value) => Seen.Add(value);
+    }
 
     private sealed class Workspace : IDisposable
     {
@@ -233,6 +339,10 @@ internal static class ComposeTests
 
         public Dictionary<string, Exception> RemoveErrors { get; } = [];
 
+        public Dictionary<string, Exception> StartErrors { get; } = [];
+
+        public Dictionary<string, Exception> RestartErrors { get; } = [];
+
         public Task RunAsync(ContainerCreateOptions options, IProgress<string>? progress = null, CancellationToken ct = default)
         {
             Created.Add(options);
@@ -250,11 +360,14 @@ internal static class ComposeTests
 
         public Task<IReadOnlyList<ContainerItem>> ListAsync(bool includeSize = false, CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task StartAsync(string nameOrId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task StartAsync(string nameOrId, CancellationToken ct = default) => Outcome(StartErrors, nameOrId);
 
         public Task KillAsync(string nameOrId, CancellationToken ct = default) => throw new NotSupportedException();
 
-        public Task RestartAsync(string nameOrId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task RestartAsync(string nameOrId, CancellationToken ct = default) => Outcome(RestartErrors, nameOrId);
+
+        private static Task Outcome(Dictionary<string, Exception> errors, string name)
+            => errors.TryGetValue(name, out var error) ? Task.FromException(error) : Task.CompletedTask;
 
         public Task<IReadOnlyDictionary<string, ContainerStats>> GetStatsAsync(CancellationToken ct = default) => throw new NotSupportedException();
 

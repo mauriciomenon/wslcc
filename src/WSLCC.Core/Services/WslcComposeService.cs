@@ -444,25 +444,29 @@ public sealed class WslcComposeService : IWslcComposeService
             ct.ThrowIfCancellationRequested();
             index++;
             progress?.Report(CoreText.Get("Compose.Starting", index, entries.Count, entry.ContainerName));
-            try
-            {
-                await _containers.StartAsync(entry.ContainerName, ct).ConfigureAwait(false);
+            if (await StartEntryAsync(entry.ContainerName, index, entries.Count, progress, ct).ConfigureAwait(false))
                 started.Add(entry.ContainerName);
-                progress?.Report(CoreText.Get("Compose.Started", index, entries.Count, entry.ContainerName));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                if (IsContainerMissing(ex))
-                {
-                    progress?.Report(CoreText.Get("Compose.SkippedNotFound", index, entries.Count, entry.ContainerName));
-                }
-                else
-                {
-                    progress?.Report(CoreText.Get("Compose.StartFailed", index, entries.Count, entry.ContainerName, ex.Message));
-                }
-            }
         }
         return started;
+    }
+
+    /// <summary>Starts one container of a project and reports how it went. False when it did not start.</summary>
+    private async Task<bool> StartEntryAsync(
+        string containerName, int index, int total, IProgress<string>? progress, CancellationToken ct)
+    {
+        try
+        {
+            await _containers.StartAsync(containerName, ct).ConfigureAwait(false);
+            progress?.Report(CoreText.Get("Compose.Started", index, total, containerName));
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            progress?.Report(IsContainerMissing(ex)
+                ? CoreText.Get("Compose.SkippedNotFound", index, total, containerName)
+                : CoreText.Get("Compose.StartFailed", index, total, containerName, ex.Message));
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<string>> RestartProjectAsync(
@@ -486,23 +490,8 @@ public sealed class WslcComposeService : IWslcComposeService
             catch (Exception ex) when (ex is not OperationCanceledException && IsContainerMissing(ex))
             {
                 progress?.Report(CoreText.Get("Compose.NotRunningStarting", index, entries.Count, entry.ContainerName));
-                try
-                {
-                    await _containers.StartAsync(entry.ContainerName, ct).ConfigureAwait(false);
+                if (await StartEntryAsync(entry.ContainerName, index, entries.Count, progress, ct).ConfigureAwait(false))
                     restarted.Add(entry.ContainerName);
-                    progress?.Report(CoreText.Get("Compose.Started", index, entries.Count, entry.ContainerName));
-                }
-                catch (Exception ex2) when (ex2 is not OperationCanceledException)
-                {
-                    if (IsContainerMissing(ex2))
-                    {
-                        progress?.Report(CoreText.Get("Compose.SkippedNotFound", index, entries.Count, entry.ContainerName));
-                    }
-                    else
-                    {
-                        progress?.Report(CoreText.Get("Compose.StartFailed", index, entries.Count, entry.ContainerName, ex2.Message));
-                    }
-                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
