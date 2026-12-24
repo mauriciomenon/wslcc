@@ -111,21 +111,9 @@ public partial class ComposeViewModel : ObservableObject
 
     public Task SetComposeDirectoryAsync(string directory) => _settings.SetComposeDirectoryAsync(directory);
 
-    public async Task<IReadOnlyList<ComposeDeploymentResult>> DeployFromContentAsync(
+    public Task<IReadOnlyList<ComposeDeploymentResult>> DeployFromContentAsync(
         string content, string? composeFilePath, string? overrideProjectName = null, IProgress<string>? progress = null, string? registryMirror = null, bool forcePull = false)
-    {
-        try
-        {
-            var results = await _compose.DeployFromContentAsync(content, composeFilePath, overrideProjectName, progress, registryMirror, forcePull, BeginOperation());
-            await LoadAsync();
-            return results;
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-            return Array.Empty<ComposeDeploymentResult>();
-        }
-    }
+        => RunOperationAsync(ct => _compose.DeployFromContentAsync(content, composeFilePath, overrideProjectName, progress, registryMirror, forcePull, ct));
 
     public async Task<string?> ReadProjectFileAsync(string? filePath)
     {
@@ -157,79 +145,40 @@ public partial class ComposeViewModel : ObservableObject
         }
     }
 
-    public async Task<IReadOnlyList<string>> StartProjectAsync(string projectName, IProgress<string>? progress = null)
-    {
-        try
-        {
-            var started = await _compose.StartProjectAsync(projectName, progress, BeginOperation());
-            await LoadAsync();
-            return started;
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public Task<IReadOnlyList<string>> StartProjectAsync(string projectName, IProgress<string>? progress = null)
+        => RunOperationAsync(ct => _compose.StartProjectAsync(projectName, progress, ct));
 
-    public async Task<IReadOnlyList<string>> StopProjectAsync(string projectName, IProgress<string>? progress = null)
-    {
-        try
-        {
-            var stopped = await _compose.StopProjectAsync(projectName, progress, BeginOperation());
-            await LoadAsync();
-            return stopped;
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public Task<IReadOnlyList<string>> StopProjectAsync(string projectName, IProgress<string>? progress = null)
+        => RunOperationAsync(ct => _compose.StopProjectAsync(projectName, progress, ct));
 
-    public async Task<IReadOnlyList<string>> DeleteProjectAsync(string projectName, IProgress<string>? progress = null)
-    {
-        try
-        {
-            var deleted = await _compose.DeleteProjectAsync(projectName, progress, BeginOperation());
-            await LoadAsync();
-            return deleted;
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public Task<IReadOnlyList<string>> DeleteProjectAsync(string projectName, IProgress<string>? progress = null)
+        => RunOperationAsync(ct => _compose.DeleteProjectAsync(projectName, progress, ct));
 
-    public async Task<IReadOnlyList<string>> RestartProjectAsync(string projectName, IProgress<string>? progress = null)
-    {
-        try
-        {
-            var restarted = await _compose.RestartProjectAsync(projectName, progress, BeginOperation());
-            await LoadAsync();
-            return restarted;
-        }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-            return Array.Empty<string>();
-        }
-    }
+    public Task<IReadOnlyList<string>> RestartProjectAsync(string projectName, IProgress<string>? progress = null)
+        => RunOperationAsync(ct => _compose.RestartProjectAsync(projectName, progress, ct));
 
-    public async Task<IReadOnlyList<ComposeDeploymentResult>> RebuildProjectAsync(
+    public Task<IReadOnlyList<ComposeDeploymentResult>> RebuildProjectAsync(
         string projectName, string? mirror, IProgress<string>? progress = null, bool forcePull = false)
+        => RunOperationAsync(ct => _compose.RebuildProjectAsync(projectName, mirror, progress, forcePull, ct));
+
+    private async Task<IReadOnlyList<T>> RunOperationAsync<T>(Func<CancellationToken, Task<IReadOnlyList<T>>> operation)
     {
         try
         {
-            var results = await _compose.RebuildProjectAsync(projectName, mirror, progress, forcePull, BeginOperation());
+            var results = await operation(BeginOperation());
             await LoadAsync();
             return results;
         }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it halfway: the list shows what was done, and the progress dialog says it was cancelled.
+            await LoadAsync();
+            throw;
+        }
         catch (Exception ex)
         {
             ShowError(ex);
-            return Array.Empty<ComposeDeploymentResult>();
+            return [];
         }
     }
 

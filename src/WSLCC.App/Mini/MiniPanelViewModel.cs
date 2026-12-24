@@ -11,7 +11,6 @@ public sealed partial class MiniPanelViewModel : ObservableObject
 {
     private readonly IWslcContainerService _containers;
     private readonly WslcHost _host;
-    private readonly WSLCC.App.Services.ContainerIconService _icons = WSLCC.App.Services.ContainerIconService.Shared;
 
     private bool _isBusy;
     private bool _isLoading;
@@ -104,7 +103,7 @@ public sealed partial class MiniPanelViewModel : ObservableObject
             SummaryText = L.GetFormat("MiniPanel.Summary", running, Containers.Count - running);
             StatusText = string.Empty;
             HasStatus = false;
-            _ = ResolveIconsAsync();
+            _ = WSLCC.App.Services.ContainerIconLoader.ApplyIconsAsync(Containers.ToList());
         }
         catch (Exception ex)
         {
@@ -273,32 +272,6 @@ public sealed partial class MiniPanelViewModel : ObservableObject
         {
             if (!seen.Contains(Containers[i].Source.Name))
                 Containers.RemoveAt(i);
-        }
-    }
-
-    private async Task ResolveIconsAsync()
-    {
-        foreach (var item in Containers.ToList())
-        {
-            if (!item.ShouldResolveIcon()) continue;
-            var url = item.WebUrl;
-            if (url is null) continue;
-            try
-            {
-                var cached = _icons.TryGetCached(url);
-                var path = cached ?? await _icons.ResolveAsync(url);
-                if (path is null)
-                {
-                    item.ApplyIcon(null);
-                    continue;
-                }
-                var source = await WSLCC.App.Services.ContainerIconLoader.LoadAsync(path);
-                item.ApplyIcon(source);
-            }
-            catch
-            {
-                item.ApplyIcon(null);
-            }
         }
     }
 

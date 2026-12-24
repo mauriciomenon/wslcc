@@ -950,21 +950,6 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private static async Task<string?> ResolveSessionNameAsync(string configuredName)
-    {
-        if (string.IsNullOrWhiteSpace(configuredName)) return null;
-        try
-        {
-            var sessions = await WslcHost.Default.System.ListSessionsAsync().ConfigureAwait(false);
-            if (sessions.Any(s => s.Name.Equals(configuredName, StringComparison.OrdinalIgnoreCase)))
-                return configuredName;
-        }
-        catch
-        {
-        }
-        return null;
-    }
-
     public async Task SaveSessionAsync()
     {
         if (IsSavingSession) return;
@@ -989,7 +974,7 @@ public partial class SettingsViewModel : ObservableObject
                 BindingAddress.Trim(),
                 HostLoopback.Trim(),
                 CredentialStore));
-            _host.Runner.Session = await ResolveSessionNameAsync(name);
+            _host.Runner.Session = await global::WSLCC_App.App.ResolveSessionNameAsync(name);
             SaveMessage = L.Get("Settings.SessionSavedRestart");
             HasSaveMessage = true;
         }

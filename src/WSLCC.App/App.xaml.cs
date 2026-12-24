@@ -196,7 +196,8 @@ public partial class App : Application
         }
     }
 
-    private static async Task<string?> ResolveSessionNameAsync(string configuredName)
+    /// <summary>The configured session when it exists; null means the default session of wslc.</summary>
+    internal static async Task<string?> ResolveSessionNameAsync(string configuredName)
     {
         if (string.IsNullOrWhiteSpace(configuredName)) return null;
         try

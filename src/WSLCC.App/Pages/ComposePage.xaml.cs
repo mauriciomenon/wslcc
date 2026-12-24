@@ -253,16 +253,10 @@ public sealed partial class ComposePage : Page
     {
         try
         {
-            var picker = new Windows.Storage.Pickers.FileOpenPicker();
-            picker.FileTypeFilter.Add(".yml");
-            picker.FileTypeFilter.Add(".yaml");
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(global::WSLCC_App.App.Main!);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-            var file = await picker.PickSingleFileAsync();
-            if (file is null) return;
-            var content = await File.ReadAllTextAsync(file.Path);
+            if (await ComposeFilePicker.PickAsync() is not { } path) return;
+            var content = await File.ReadAllTextAsync(path);
             EditorBox.Document.SetText(TextSetOptions.None, content);
-            EditorPathText.Text = file.Path;
+            EditorPathText.Text = path;
         }
         catch (Exception ex)
         {
@@ -315,65 +309,8 @@ public sealed partial class ComposePage : Page
             ? fe.Tag as ComposeProjectItemViewModel ?? fe.DataContext as ComposeProjectItemViewModel
             : null;
 
-    private async Task ShowProgressAsync(string title, Func<IProgress<string>, Task<string>> run)
-    {
-        var panel = new WSLCC.App.Controls.OperationProgressPanel(L.Get("ComposePage.ProgressRunning"));
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = panel.Root,
-            PrimaryButtonText = L.Get("ComposePage.RunInBackground"),
-            SecondaryButtonText = L.Get("ComposePage.CancelButton"),
-            DefaultButton = ContentDialogButton.None,
-            XamlRoot = XamlRoot,
-        };
-
-        var progress = panel.CreateSink();
-        var runTask = run(progress).ContinueWith(t =>
-        {
-            var dispatcher = DispatcherQueue;
-            dispatcher.TryEnqueue(() =>
-            {
-                try
-                {
-                    panel.Complete(t.GetAwaiter().GetResult());
-                }
-                catch (OperationCanceledException)
-                {
-                    panel.Cancelled(L.Get("ComposePage.Cancelled"));
-                }
-                catch (Exception ex)
-                {
-                    panel.Fail(L.GetFormat("ComposePage.OperationFailed", ex.Message));
-                }
-                dialog.PrimaryButtonText = L.Get("ComposePage.DoneButton");
-                dialog.SecondaryButtonText = string.Empty;
-                dialog.IsPrimaryButtonEnabled = true;
-            });
-        }, TaskScheduler.Default);
-
-        var result = await dialog.ShowQueuedAsync();
-        if (result == ContentDialogResult.Primary)
-        {
-            if (!runTask.IsCompleted)
-            {
-                var info = new ContentDialog
-                {
-                    Title = title,
-                    Content = L.Get("ComposePage.BackgroundHint"),
-                    CloseButtonText = L.Get("ComposePage.DoneButton"),
-                    DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = XamlRoot,
-                };
-                await info.ShowQueuedAsync();
-            }
-        }
-        else if (result == ContentDialogResult.Secondary)
-        {
-            ViewModel.CancelCurrentOperation();
-            panel.Cancelled(L.Get("ComposePage.Cancelled"));
-        }
-    }
+    private Task ShowProgressAsync(string title, Func<IProgress<string>, Task<string>> run)
+        => WSLCC.App.Controls.OperationProgressPanel.RunInDialogAsync(XamlRoot, title, run, ViewModel.CancelCurrentOperation);
 
     private async Task ShowInfoAsync(string mainText, string detail)
     {

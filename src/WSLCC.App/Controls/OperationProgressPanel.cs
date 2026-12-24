@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WSLCC.App.Services;
 using WSLCC.Core.Cli;
+using WSLCC_App;
 
 namespace WSLCC.App.Controls;
 
@@ -42,6 +44,62 @@ internal sealed class OperationProgressPanel
         Root.Children.Add(_phase);
         Root.Children.Add(_bar);
         Root.Children.Add(_scroll);
+    }
+
+    /// <summary>
+    /// Runs an operation behind a dialog that shows its lines and its result. The user may leave it running
+    /// in the background, or cancel it: then <paramref name="cancel"/> is called.
+    /// </summary>
+    public static async Task RunInDialogAsync(
+        XamlRoot xamlRoot, string title, Func<IProgress<string>, Task<string>> run, Action cancel)
+    {
+        var panel = new OperationProgressPanel(L.Get("ComposePage.ProgressRunning"));
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = panel.Root,
+            PrimaryButtonText = L.Get("ComposePage.RunInBackground"),
+            SecondaryButtonText = L.Get("ComposePage.CancelButton"),
+            DefaultButton = ContentDialogButton.None,
+            XamlRoot = xamlRoot,
+        };
+
+        var operation = panel.ShowResultAsync(run, dialog);
+        var result = await dialog.ShowQueuedAsync();
+        if (result == ContentDialogResult.Primary && !operation.IsCompleted)
+        {
+            var info = new ContentDialog
+            {
+                Title = title,
+                Content = L.Get("ComposePage.BackgroundHint"),
+                CloseButtonText = L.Get("ComposePage.DoneButton"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = xamlRoot,
+            };
+            await info.ShowQueuedAsync();
+        }
+        else if (result == ContentDialogResult.Secondary)
+        {
+            cancel();
+        }
+    }
+
+    private async Task ShowResultAsync(Func<IProgress<string>, Task<string>> run, ContentDialog dialog)
+    {
+        try
+        {
+            Complete(await run(CreateSink()));
+        }
+        catch (OperationCanceledException)
+        {
+            Cancelled(L.Get("ComposePage.Cancelled"));
+        }
+        catch (Exception ex)
+        {
+            Fail(L.GetFormat("ComposePage.OperationFailed", ex.Message));
+        }
+        dialog.PrimaryButtonText = L.Get("ComposePage.DoneButton");
+        dialog.SecondaryButtonText = string.Empty;
     }
 
     /// <summary>A burst of lines costs one call on the UI thread, one layout and one scroll.</summary>

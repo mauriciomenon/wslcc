@@ -16,7 +16,6 @@ public partial class ContainersViewModel : ObservableObject
     private readonly IWslcHistoryService _history;
     private readonly IWslcPruneService _prune;
     private readonly DispatcherTimer _statsTimer;
-    private readonly WSLCC.App.Services.ContainerIconService _icons = WSLCC.App.Services.ContainerIconService.Shared;
 
     public ObservableCollection<ContainerItemViewModel> Containers { get; } = new();
 
@@ -168,7 +167,7 @@ public partial class ContainersViewModel : ObservableObject
             }
             HasContainers = Containers.Count > 0;
             _hasLoadedOnce = true;
-            _ = ResolveIconsAsync();
+            _ = WSLCC.App.Services.ContainerIconLoader.ApplyIconsAsync(Containers.ToList());
         }
         catch (Exception ex)
         {
@@ -239,6 +238,11 @@ public partial class ContainersViewModel : ObservableObject
             await LoadAsync();
             return results;
         }
+        catch (OperationCanceledException)
+        {
+            await LoadAsync();
+            throw;
+        }
         catch (Exception ex)
         {
             ShowError(ex);
@@ -268,6 +272,11 @@ public partial class ContainersViewModel : ObservableObject
             var stopped = await _compose.StopAsync(composeFilePath, progress, BeginOperation());
             await LoadAsync();
             return stopped;
+        }
+        catch (OperationCanceledException)
+        {
+            await LoadAsync();
+            throw;
         }
         catch (Exception ex)
         {
@@ -370,33 +379,6 @@ public partial class ContainersViewModel : ObservableObject
             ? L.GetFormat("ContainersPage.ReparseWarningWithPaths",
                 string.Join(L.Get("ContainersPage.ListSeparator"), paths))
             : L.Get("ContainersPage.ReparseWarning");
-    }
-
-    private async Task ResolveIconsAsync()
-    {
-        foreach (var item in Containers.ToList())
-        {
-            if (!item.ShouldResolveIcon()) continue;
-            var url = item.WebUrl;
-            if (url is null) continue;
-            try
-            {
-                var cached = _icons.TryGetCached(url);
-                var path = cached ?? await _icons.ResolveAsync(url);
-                if (path is null)
-                {
-                    item.ApplyIcon(null);
-                    continue;
-                }
-                var source = await WSLCC.App.Services.ContainerIconLoader.LoadAsync(path);
-                item.ApplyIcon(source);
-            }
-            catch (Exception ex)
-            {
-                global::WSLCC_App.App.WriteLog($"容器图标解析失败（{item.Name}）：{ex}");
-                item.ApplyIcon(null);
-            }
-        }
     }
 
     private void CheckNetworkWarning(string message)

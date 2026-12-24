@@ -81,7 +81,8 @@ internal static class ElevationTests
         StartProcess = _ =>
         {
             onPrompt();
-            throw new Win32Exception(ElevatedRunner.UacDeclinedError);
+            // ERROR_CANCELLED, written out: the constant under test must not check itself.
+            throw new Win32Exception(1223);
         },
     };
 
