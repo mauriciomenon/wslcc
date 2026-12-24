@@ -36,13 +36,6 @@
                 Orientation="Horizontal"
                 Spacing="8"
                 VerticalAlignment="Center">
-                <CheckBox
-                    Content="{loc:Tr Key=ImagesPage.ShowIntermediate}"
-                    IsChecked="{x:Bind ViewModel.ShowIntermediate, Mode=TwoWay}" />
-                <CheckBox
-                    Content="{loc:Tr Key=ImagesPage.ShowDigests}"
-                    IsChecked="{x:Bind ViewModel.ShowDigests, Mode=TwoWay}"
-                    IsEnabled="{x:Bind ViewModel.DigestSupported, Mode=OneWay}" />
                 <Button
                     Click="Prune_Click"
                     Content="{loc:Tr Key=ImagesPage.PruneButton.Content}" />
@@ -52,9 +45,9 @@
             </StackPanel>
         </Grid>
 
-        <StackPanel
+        <controls:WrapRow
             Grid.Row="1"
-            Orientation="Horizontal"
+            LineSpacing="8"
             Spacing="8">
             <TextBox
                 Width="360"
@@ -74,12 +67,21 @@
                 Content="{loc:Tr Key=ImagesPage.AllTags}"
                 IsChecked="{x:Bind ViewModel.PullAllTags, Mode=TwoWay}"
                 IsEnabled="{x:Bind ViewModel.PullAllTagsSupported, Mode=OneWay}" />
+            <CheckBox
+                VerticalAlignment="Center"
+                Content="{loc:Tr Key=ImagesPage.ShowIntermediate}"
+                IsChecked="{x:Bind ViewModel.ShowIntermediate, Mode=TwoWay}" />
+            <CheckBox
+                VerticalAlignment="Center"
+                Content="{loc:Tr Key=ImagesPage.ShowDigests}"
+                IsChecked="{x:Bind ViewModel.ShowDigests, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.DigestSupported, Mode=OneWay}" />
             <TextBlock
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionTextBlockStyle}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Text="{x:Bind ViewModel.PullText, Mode=OneWay}" />
-        </StackPanel>
+        </controls:WrapRow>
 
         <InfoBar
             x:Name="ErrorBar"

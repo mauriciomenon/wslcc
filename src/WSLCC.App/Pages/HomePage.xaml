@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:WSLCC_App"
+    xmlns:controls="using:WSLCC.App.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:WSLCC.Core.Models"
@@ -201,7 +202,7 @@ Glyph="&#xEB9F;" />
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:WrapRow Spacing="6">
                             <FontIcon
                                 FontSize="12"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
@@ -215,7 +216,7 @@ Glyph="&#xEB9F;" />
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Text="{x:Bind ViewModel.ContainerDetailText, Mode=OneWay}" />
-                        </StackPanel>
+                        </controls:WrapRow>
                         <TextBlock
                             FontSize="30"
                             FontWeight="SemiBold"
@@ -263,13 +264,17 @@ Glyph="&#xEB9F;" />
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="10">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <FontIcon
                                 FontSize="13"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                 Glyph="&#xE930;" />
-                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.EnvironmentTitle.Text}" />
-                        </StackPanel>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.EnvironmentTitle.Text}" />
+                        </Grid>
                         <Grid ColumnSpacing="10" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="96" />
@@ -368,7 +373,7 @@ Glyph="&#xEB9F;" />
                                     Glyph="&#xE7F4;" />
                                 <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.SessionListTitle.Text}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="4">
+                            <controls:WrapRow LineSpacing="4" Spacing="4">
                                 <Button
                                     Padding="8,3"
                                     Click="StartSessions_Click"
@@ -384,7 +389,7 @@ Glyph="&#xEB9F;" />
                                     Click="RestartSessions_Click"
                                     Content="{loc:Tr Key=HomePage.RestartButton.Content}"
                                     IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
-                            </StackPanel>
+                            </controls:WrapRow>
                         </StackPanel>
                         <ListView
                             MinHeight="90"

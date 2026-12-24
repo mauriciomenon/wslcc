@@ -1619,7 +1619,7 @@ public static class AppStrings
         ["Home.Unknown"] = "Desconhecido",
         ["HomePage.ActiveSessionsCaption.Text"] = "Sessoes ativas",
         ["HomePage.ApiStatusCaption.Text"] = "API nativa",
-        ["HomePage.AuditCaption.Text"] = "Registros de auditoria",
+        ["HomePage.AuditCaption.Text"] = "Auditoria",
         ["HomePage.ContainersCaption.Text"] = "Conteineres",
         ["HomePage.DashboardTitle.Text"] = "Painel do WSLC",
         ["HomePage.DatabaseCaption.Text"] = "Banco de dados",
