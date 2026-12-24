@@ -65,7 +65,6 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem
                     Content="{loc:Tr Key=MainWindow.DashboardNavItem.Content}"
-                    IsSelected="True"
                     Tag="home">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80F;" />

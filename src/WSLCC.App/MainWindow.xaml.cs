@@ -39,7 +39,9 @@ public sealed partial class MainWindow : Window
         _ = RestoreNavLayoutAsync();
         // The logs page receives its container this way, and needs it again after the tray released the page.
         NavFrame.Navigated += (_, e) => _lastPageParameter = e.Parameter;
-        NavFrame.Navigate(typeof(HomePage));
+        // Selected here and not in the markup: that selection arrives after the window loads,
+        // and it opened the home page over the first-run guide.
+        NavigateToHome();
 
         CreateTrayIcon();
         _ = RefreshTrayPreferencesAsync();
