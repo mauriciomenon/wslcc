@@ -168,7 +168,7 @@ public sealed class WslcSystemService : IWslcSystemService
                 new WslcRunner.RunOptions(CheckOutputForErrors: false),
                 termCts.Token).ConfigureAwait(false);
         }
-        catch
+        catch when (!ct.IsCancellationRequested)
         {
         }
 
@@ -178,10 +178,7 @@ public sealed class WslcSystemService : IWslcSystemService
     public async Task StartWslAsync(CancellationToken ct = default)
     {
         // 通过 wslc list 隐式拉起 WSL 与容器会话（无需依赖已安装 Linux 发行版）。
-        await _runner.RunAsync(
-            ["list", "--format", "json"],
-            new WslcRunner.RunOptions(CheckOutputForErrors: false),
-            ct).ConfigureAwait(false);
+        await _runner.RunAsync(["list", "--format", "json"], ct: ct).ConfigureAwait(false);
     }
 
     public async Task RestartWslAsync(CancellationToken ct = default)
@@ -195,7 +192,7 @@ public sealed class WslcSystemService : IWslcSystemService
     {
         var psi = new System.Diagnostics.ProcessStartInfo
         {
-            FileName = "wsl.exe",
+            FileName = SystemPrograms.Wsl,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,

@@ -66,9 +66,6 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     private const string VmPlatformFeature = "VirtualMachinePlatform";
     private const string WslFeature = "Microsoft-Windows-Subsystem-Linux";
 
-    // Full path: an elevated process must not look for a program in the current directory or in PATH.
-    private static readonly string MsiExec = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
-
     // msiexec and dism end with this code when the change needs a restart to take effect.
     private const int RebootRequiredExitCode = 3010;
 
@@ -76,7 +73,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     private const string WslProductName = "Windows Subsystem for Linux";
 
     // "O=Microsoft Corporation" as a whole part of the signer's name, not as the start of a longer name.
-    private const string MsiSignerPattern = "(^|, )O=Microsoft Corporation(, |$)";
+    internal const string MsiSignerPattern = "(^|, )O=Microsoft Corporation(, |$)";
 
     // wslc answers a probe in a fraction of a second; a session that hangs never answers.
     private static readonly TimeSpan ClientProbeTimeout = TimeSpan.FromSeconds(3);
@@ -99,6 +96,9 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
     // Tests replace the WMI query, which takes 2 to 3 seconds.
     internal Func<CancellationToken, Task<IReadOnlyList<WslcFeatureState>>> QueryFeatures { get; init; } = QueryFeaturesAsync;
+
+    // Tests answer for the registry of this machine.
+    internal Func<string?> FindProductCode { get; init; } = FindWslProductCode;
 
     public WslcProvisioningService(
         WslcRunner runner, IElevatedRunner elevated, IWslcInstallService install, IWslcSettingsFileService settingsFile,
@@ -288,9 +288,8 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
     }
 
-    // A refused prompt or a timeout ends the chain: the next attempt would only open another prompt.
-    private static bool EndsChain(ElevatedResult result)
-        => result.Failure is ElevatedFailure.Declined or ElevatedFailure.TimedOut;
+    // The program did not run to its end (refused prompt, timeout, no start): the next attempt would only open another prompt.
+    private static bool EndsChain(ElevatedResult result) => result.Failure != ElevatedFailure.None;
 
     public async Task<ProvisioningResult> InstallAsync(
         bool enableComponents, IProgress<string>? progress = null, CancellationToken ct = default)
@@ -305,7 +304,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         progress?.Report(CoreText.Get("Provision.Installing"));
         var result = await RunInstallerAsync(_elevated.RunAsync(
-            "wsl.exe", ["--install", "--no-distribution", "--no-launch"], ct)).ConfigureAwait(false);
+            SystemPrograms.Wsl, ["--install", "--no-distribution", "--no-launch"], ct)).ConfigureAwait(false);
 
         if (result.Success)
             return new ProvisioningResult(true, CoreText.Get("Provision.Installed"), false);
@@ -313,7 +312,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         progress?.Report(CoreText.Get("Provision.InstallRetryWeb"));
         var webRetry = await RunInstallerAsync(_elevated.RunAsync(
-            "wsl.exe", ["--install", "--no-distribution", "--no-launch", "--web-download"], ct)).ConfigureAwait(false);
+            SystemPrograms.Wsl, ["--install", "--no-distribution", "--no-launch", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
             return new ProvisioningResult(true, CoreText.Get("Provision.InstalledWeb"), false);
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
@@ -375,7 +374,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         progress?.Report(CoreText.Get("Provision.InstallingMsi"));
         var result = await RunInstallerAsync(_elevated.RunScriptAsync(
-            BuildMsiInstallScript(target, MsiStagingDirectory, MsiExec), ct)).ConfigureAwait(false);
+            BuildMsiInstallScript(target, MsiStagingDirectory, SystemPrograms.MsiExec), ct)).ConfigureAwait(false);
 
         if (result.ExitCode is 0 or RebootRequiredExitCode)
         {
@@ -390,14 +389,14 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     public async Task<ProvisioningResult> UpgradeAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
         progress?.Report(CoreText.Get("Provision.Updating"));
-        var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--update"], ct)).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunAsync(SystemPrograms.Wsl, ["--update"], ct)).ConfigureAwait(false);
         if (result.Success)
             return new ProvisioningResult(true, CoreText.Get("Provision.Updated"), false);
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         progress?.Report(CoreText.Get("Provision.UpdateRetryWeb"));
         var webRetry = await RunInstallerAsync(
-            _elevated.RunAsync("wsl.exe", ["--update", "--web-download"], ct)).ConfigureAwait(false);
+            _elevated.RunAsync(SystemPrograms.Wsl, ["--update", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
             return new ProvisioningResult(true, CoreText.Get("Provision.UpdatedWeb"), false);
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
@@ -425,27 +424,29 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
 
         progress?.Report(CoreText.Get("Provision.Uninstalling"));
-        var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--uninstall"], ct)).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunAsync(SystemPrograms.Wsl, ["--uninstall"], ct)).ConfigureAwait(false);
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
-        var uninstalled = result.Success;
         var detail = string.Empty;
-        if (!uninstalled)
+        var reboot = false;
+        if (!result.Success)
         {
             // MSI 安装的 WSL 没有 wsl --uninstall 路径，按注册表卸载项走 msiexec。
             progress?.Report(CoreText.Get("Provision.UninstallMsiFallback"));
-            var productCode = FindWslProductCode();
+            var productCode = FindProductCode();
             if (productCode is null)
                 return new ProvisioningResult(false, CoreText.Get("Provision.UninstallFailed", Truncate(result.Output)), false);
 
             var msi = await RunInstallerAsync(_elevated.RunAsync(
-                MsiExec, ["/x", productCode, "/qn", "/norestart"], ct)).ConfigureAwait(false);
-            uninstalled = msi.ExitCode is 0 or RebootRequiredExitCode;
-            detail = uninstalled ? CoreText.Get("Provision.DetailMsi") : CoreText.Get("Provision.DetailMsiExitCode", msi.ExitCode);
-            if (!uninstalled)
-                return new ProvisioningResult(false, CoreText.Get("Provision.UninstallFailed", Truncate(msi.Output)), false);
+                SystemPrograms.MsiExec, ["/x", productCode, "/qn", "/norestart"], ct)).ConfigureAwait(false);
+            reboot = msi.ExitCode == RebootRequiredExitCode;
+            if (!msi.Success && !reboot)
+                return new ProvisioningResult(false, CoreText.Get("Provision.UninstallFailed",
+                    Truncate(msi.Output) + CoreText.Get("Provision.DetailMsiExitCode", msi.ExitCode)), false);
+            detail = CoreText.Get("Provision.DetailMsi");
         }
 
+        var restart = reboot ? " " + CoreText.Get("Provision.UninstalledRestart") : string.Empty;
         if (removeData)
         {
             progress?.Report(CoreText.Get("Provision.DeletingData"));
@@ -454,10 +455,11 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
                 ? CoreText.Get("Provision.Uninstalled", detail)
                 : CoreText.Get("Provision.UninstalledDataDeleted", detail, string.Join(", ", removed));
             if (failed.Count > 0) message += " " + CoreText.Get("Provision.DataNotDeleted", string.Join("; ", failed));
-            return new ProvisioningResult(true, message, false);
+            // The data was part of the request: what stayed on the disk is an error, and the message says that wslc is gone.
+            return new ProvisioningResult(failed.Count == 0, message + restart, reboot);
         }
 
-        return new ProvisioningResult(true, CoreText.Get("Provision.UninstalledDataKept", detail), false);
+        return new ProvisioningResult(true, CoreText.Get("Provision.UninstalledDataKept", detail) + restart, reboot);
     }
 
     // Any user can read this key: no UAC prompt just to look the code up.
@@ -526,7 +528,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         args.Add("/all");
         args.Add("/norestart");
 
-        var result = await _elevated.RunAsync("dism.exe", args, ct).ConfigureAwait(false);
+        var result = await _elevated.RunAsync(SystemPrograms.Dism, args, ct).ConfigureAwait(false);
         var reboot = result.ExitCode == RebootRequiredExitCode || IsRebootPending();
         if (result.ExitCode is 0 or RebootRequiredExitCode)
             return new ProvisioningResult(true,

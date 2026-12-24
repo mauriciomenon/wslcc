@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 
@@ -8,6 +9,18 @@ using WSLCC.Core.Services;
 internal static class ElevationTests
 {
     private const int ExitCode = 7;
+
+    // cscript turns some characters into others when it writes, so each one outside ASCII is written as its code.
+    private const string EchoScript = """
+        For Each a In WScript.Arguments
+            text = ""
+            For i = 1 To Len(a)
+                code = AscW(Mid(a, i, 1))
+                If code < 0 Or code > 126 Then text = text & "<" & Hex(code) & ">" Else text = text & Mid(a, i, 1)
+            Next
+            WScript.Echo "[" & text & "]"
+        Next
+        """;
 
     // The apostrophe and the space are on purpose: a user name can have both.
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), $"wslcc test's {Guid.NewGuid():N}");
@@ -18,15 +31,20 @@ internal static class ElevationTests
         ("elevation: a window program is waited for and its exit code read", WaitsForWindowProgram),
         ("elevation: an argument PowerShell would break is refused", RefusesArgumentThatWouldBreak),
         ("elevation: a refused prompt is told apart from a failure", TellsRefusedPrompt),
+        ("elevation: a run that does not end stops at the time limit", TimeLimitEndsTheRun),
         ("provisioning: a refused prompt opens no second prompt", RefusedPromptEndsTheChain),
+        ("provisioning: a program that did not start opens no second prompt", FailedStartEndsTheChain),
+        ("provisioning: an uninstall that needs a restart says so", UninstallAsksForRestart),
+        ("provisioning: only Microsoft Corporation itself is accepted as the signer", SignerNameIsWhole),
         ("provisioning: the installer runs only for a file signed by Microsoft", InstallsOnlySignedFile),
         ("provisioning: the stage of each combination of probes", StageOfEachCombination),
         ("provisioning: the installer has the name of the architecture", InstallerNameHasArchitecture),
     ];
 
     // Same start, without the UAC verb.
-    private static ElevatedRunner NotElevated() => new()
+    private static ElevatedRunner NotElevated(TimeSpan? limit = null) => new()
     {
+        Timeout = limit ?? TimeSpan.FromMinutes(2),
         StartProcess = info =>
         {
             info.Verb = string.Empty;
@@ -50,13 +68,26 @@ internal static class ElevationTests
 
     private static void ArgumentsArriveUnchanged() => InFolder(() =>
     {
-        string[] values = ["{A-1}", "it's", "it\u2019s", "a;b", "a&b", "$HOME", "(x)", "a,b", "two words"];
-        var echo = Script("echo.vbs", "For Each a In WScript.Arguments: WScript.Echo \"[\" & a & \"]\": Next: WScript.Quit " + ExitCode);
+        // The last one is longer than a line of the console: the output must not be cut there.
+        string[] values = ["{A-1}", "it's", "it\u2019s", "a;b", "a&b", "$HOME", "(x)", "a,b", "two words", new string('x', 300)];
+        var echo = Script("echo.vbs", $"{EchoScript}\r\nWScript.Quit {ExitCode}");
         var result = NotElevated().RunAsync("cscript.exe", ["//Nologo", echo, .. values]).GetAwaiter().GetResult();
         Check.Equal(ExitCode, result.ExitCode, "exit code");
         var lines = result.Output.Split('\n').Select(line => line.Trim('\r', '\uFEFF')).Where(line => line.Length > 0);
-        Check.Equal(string.Join('|', values.Select(v => $"[{v}]")), string.Join('|', lines), "arguments");
+        Check.Equal(string.Join('|', values.Select(v => $"[{InAscii(v)}]")), string.Join('|', lines), "arguments");
+
+        static string InAscii(string value) => string.Concat(value.Select(c => c > 126 ? $"<{(int)c:X}>" : c.ToString()));
     });
+
+    private static void TimeLimitEndsTheRun()
+    {
+        var watch = Stopwatch.StartNew();
+        // ping would run for a minute.
+        var result = NotElevated(TimeSpan.FromSeconds(1)).RunAsync("ping.exe", ["-n", "60", "127.0.0.1"]).GetAwaiter().GetResult();
+        Check.Equal(ElevatedFailure.TimedOut, result.Failure, "reason");
+        Check.True(!result.Success, "a run that did not end is not a success");
+        Check.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"ended after {watch.Elapsed.TotalSeconds:F1} s");
+    }
 
     private static void WaitsForWindowProgram() => InFolder(() =>
     {
@@ -102,6 +133,76 @@ internal static class ElevationTests
         Check.Equal(1, prompts, "prompts of the upgrade");
         Check.True(!service.InstallAsync(enableComponents: false).GetAwaiter().GetResult().Success, "the install failed");
         Check.Equal(2, prompts, "prompts after the install");
+    }
+
+    // No network, no wslc and no UAC: what each of them would answer is given here.
+    private static WslcProvisioningService Service(IElevatedRunner elevated)
+    {
+        // where.exe stands for wslc: it knows none of its commands.
+        var runner = new WslcRunner("where.exe");
+        return new WslcProvisioningService(
+            runner, elevated, new NoReleases(), new WslcSettingsFileService(Path.Combine(Folder, "settings.yaml")), new WslcCapabilities(runner))
+        {
+            FindProductCode = () => "{A-1}",
+        };
+    }
+
+    private static void FailedStartEndsTheChain()
+    {
+        var prompts = 0;
+        var service = Service(new ElevatedRunner
+        {
+            StartProcess = _ =>
+            {
+                prompts++;
+                return null;
+            },
+        });
+        Check.True(!service.UpgradeAsync().GetAwaiter().GetResult().Success, "the upgrade failed");
+        Check.True(!service.InstallAsync(enableComponents: false).GetAwaiter().GetResult().Success, "the install failed");
+        Check.Equal(2, prompts, "one prompt for each");
+    }
+
+    private static void UninstallAsksForRestart()
+    {
+        // wsl --uninstall does not know an MSI installation; msiexec then ends with 3010, "restart required".
+        var elevated = new Answers(program => program.EndsWith("msiexec.exe", StringComparison.OrdinalIgnoreCase) ? 3010 : 1);
+        var result = Service(elevated).UninstallAsync(removeData: false).GetAwaiter().GetResult();
+        Check.True(result.Success, result.Message);
+        Check.True(result.RebootRequired, "the caller knows that a restart is missing");
+        Check.True(result.Message.Contains("Restart"), $"message: {result.Message}");
+
+        var failed = Service(new Answers(_ => 1603)).UninstallAsync(removeData: false).GetAwaiter().GetResult();
+        Check.True(!failed.Success && failed.Message.Contains("1603"), $"message: {failed.Message}");
+    }
+
+    private static void SignerNameIsWhole()
+    {
+        Check.True(IsMicrosoft("CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"), "Microsoft");
+        Check.True(IsMicrosoft("O=Microsoft Corporation"), "the organization alone");
+        Check.True(!IsMicrosoft("CN=x, O=Microsoft Corporation Ltd, C=US"), "a longer name");
+        Check.True(!IsMicrosoft("CN=Microsoft Corporation, O=Someone Else, C=US"), "another organization");
+
+        static bool IsMicrosoft(string subject) => Regex.IsMatch(subject, WslcProvisioningService.MsiSignerPattern);
+    }
+
+    private sealed class Answers(Func<string, int> exitCode) : IElevatedRunner
+    {
+        public Task<ElevatedResult> RunAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken ct = default)
+            => Task.FromResult(new ElevatedResult(exitCode(fileName), "output"));
+
+        public Task<ElevatedResult> RunScriptAsync(string script, CancellationToken ct = default)
+            => throw new InvalidOperationException("no script is expected");
+    }
+
+    private sealed class NoReleases : IWslcInstallService
+    {
+        public Task<WslcInstallInfo> GetStatusAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<(string? Version, string? Error)> GetLatestVersionAsync(CancellationToken ct = default)
+            => Task.FromResult<(string?, string?)>((null, "no network in the tests"));
+
+        public Task<string> RunInstallOrUpgradeAsync() => throw new NotSupportedException();
     }
 
     private static void InstallsOnlySignedFile() => InFolder(() =>

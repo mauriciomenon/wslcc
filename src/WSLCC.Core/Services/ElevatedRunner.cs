@@ -32,8 +32,6 @@ public sealed class ElevatedRunner : IElevatedRunner
     // ERROR_CANCELLED: the user refused the UAC prompt.
     internal const int UacDeclinedError = 1223;
 
-    private const string PowerShellExe = "powershell.exe";
-
     // PowerShell ends a quoted string at any of these, not only at the ASCII apostrophe.
     private const string SingleQuotes = "'\u2018\u2019\u201A\u201B";
 
@@ -48,7 +46,7 @@ public sealed class ElevatedRunner : IElevatedRunner
     internal TimeSpan Timeout { get; init; } = DefaultTimeout;
 
     public Task<ElevatedResult> RunScriptAsync(string script, CancellationToken ct = default)
-        => RunAsync(PowerShellExe, [.. EncodedCommandSwitches, Encode(script)], ct);
+        => RunAsync(SystemPrograms.PowerShell, [.. EncodedCommandSwitches, Encode(script)], ct);
 
     public async Task<ElevatedResult> RunAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken ct = default)
     {
@@ -59,7 +57,7 @@ public sealed class ElevatedRunner : IElevatedRunner
 
         var psi = new ProcessStartInfo
         {
-            FileName = PowerShellExe,
+            FileName = SystemPrograms.PowerShell,
             Arguments = $"{string.Join(' ', EncodedCommandSwitches)} {Encode(inner)}",
             UseShellExecute = true,
             Verb = "runas",
@@ -154,13 +152,14 @@ public sealed class ElevatedRunner : IElevatedRunner
     /// The PowerShell line that runs one program and leaves its output and its exit code in two files.
     /// Each value is a quoted literal, so no character of it is read as PowerShell syntax. The pipeline
     /// makes PowerShell wait for a window program such as msiexec. UTF-8 is set on both sides because
-    /// wsl.exe writes UTF-16 by default.
+    /// wsl.exe writes UTF-16 by default. The files are written by .NET: Out-File cuts long lines, and it lives in
+    /// a module that PowerShell would look for in the folders of the user first, with administrator rights.
     /// </summary>
     internal static string BuildCommand(
         string fileName, IReadOnlyList<string> arguments, string outputPath, string exitPath)
     {
-        var command = new StringBuilder("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:WSL_UTF8 = '1'; & ");
-        command.Append(Quote(fileName));
+        var command = new StringBuilder("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:WSL_UTF8 = '1'; [IO.File]::WriteAllLines(");
+        command.Append(Quote(outputPath)).Append(", [string[]]@(& ").Append(Quote(fileName));
         foreach (var argument in arguments)
         {
             if (!ArrivesIntact(argument))
@@ -168,9 +167,8 @@ public sealed class ElevatedRunner : IElevatedRunner
                     $"Windows PowerShell cannot pass this argument to a program unchanged: {argument}", nameof(arguments));
             command.Append(' ').Append(Quote(argument));
         }
-        command.Append(" 2>&1 | ForEach-Object { \"$_\" } | Out-File -LiteralPath ").Append(Quote(outputPath));
-        command.Append(" -Encoding utf8; [string]$LASTEXITCODE | Out-File -LiteralPath ").Append(Quote(exitPath));
-        return command.Append(" -Encoding ascii").ToString();
+        command.Append(" 2>&1 | ForEach-Object { \"$_\" })); [IO.File]::WriteAllText(").Append(Quote(exitPath));
+        return command.Append(", \"$LASTEXITCODE\")").ToString();
     }
 
     // Windows PowerShell 5.1 does not escape what it hands to a program: it drops an empty argument, and a

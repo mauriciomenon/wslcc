@@ -117,7 +117,7 @@ public sealed class WslcInstallService : IWslcInstallService
     {
         var psi = new ProcessStartInfo
         {
-            FileName = "wsl.exe",
+            FileName = SystemPrograms.Wsl,
             Arguments = "--update",
             UseShellExecute = true,
             Verb = "runas",
