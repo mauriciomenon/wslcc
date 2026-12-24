@@ -1,4 +1,5 @@
 using System.Text;
+using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
 namespace WSLCC.Core.Services;
@@ -29,6 +30,8 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
 {
     public const string DefaultSentinel = "default";
 
+    public const string FileName = "settings.yaml";
+
     private static readonly string[] SessionKeys =
     [
         "cpuCount",
@@ -43,32 +46,14 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
     public string FilePath { get; }
 
     public WslcSettingsFileService(string? filePath = null)
-        => FilePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "wslc",
-            "settings.yaml");
+        => FilePath = filePath ?? Path.Combine(WslcPathDiagnostics.SettingsDirectory, FileName);
 
     public WslcSessionFileSettings Read()
     {
         if (!File.Exists(FilePath)) return WslcSessionFileSettings.Empty;
         try
         {
-            var yaml = new YamlStream();
-            using var reader = new StreamReader(FilePath);
-            yaml.Load(reader);
-            if (yaml.Documents.Count == 0 || yaml.Documents[0].RootNode is not YamlMappingNode root)
-                return WslcSessionFileSettings.Empty;
-
-            var session = GetMap(root, "session");
-            return new WslcSessionFileSettings(
-                session is null ? null : GetScalar(session, "cpuCount"),
-                session is null ? null : GetScalar(session, "memorySize"),
-                session is null ? null : GetScalar(session, "maxStorageSize"),
-                session is null ? null : GetScalar(session, "storagePath"),
-                session is null ? null : GetScalar(session, "defaultBindingAddress"),
-                session is null ? null : GetScalar(session, "hostLoopback"),
-                session is null ? null : GetScalar(session, "idleTimeout"),
-                GetScalar(root, "credentialStore"));
+            return Parse(File.ReadAllText(FilePath));
         }
         catch
         {
@@ -76,11 +61,37 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
         }
     }
 
+    /// <summary>Throws YamlException on a syntax error and InvalidDataException when the text is not a list of keys.</summary>
+    internal static WslcSessionFileSettings Parse(string text)
+    {
+        var yaml = new YamlStream();
+        yaml.Load(new StringReader(text));
+        if (yaml.Documents.Count == 0) return WslcSessionFileSettings.Empty;
+        if (yaml.Documents[0].RootNode is not YamlMappingNode root)
+            throw new InvalidDataException("the top level is not a list of keys");
+
+        var session = GetMap(root, "session");
+        return new WslcSessionFileSettings(
+            session is null ? null : GetScalar(session, "cpuCount"),
+            session is null ? null : GetScalar(session, "memorySize"),
+            session is null ? null : GetScalar(session, "maxStorageSize"),
+            session is null ? null : GetScalar(session, "storagePath"),
+            session is null ? null : GetScalar(session, "defaultBindingAddress"),
+            session is null ? null : GetScalar(session, "hostLoopback"),
+            session is null ? null : GetScalar(session, "idleTimeout"),
+            GetScalar(root, "credentialStore"));
+    }
+
     public void Write(WslcSessionFileSettings settings)
     {
         var lines = File.Exists(FilePath)
             ? new List<string>(File.ReadAllLines(FilePath))
             : new List<string>();
+
+        // Read() shows a file that does not parse as empty: saving over it would comment out its keys.
+        if (ParseError(lines, out _) is { } invalid)
+            throw new InvalidDataException(
+                $"Cannot save {FilePath}: it is not valid YAML ({invalid}). The file was left unchanged; fix or delete it, then save again.");
 
         if (lines.Count == 0)
         {
@@ -107,9 +118,57 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
 
         ApplyTopLevelKey(lines, "credentialStore", settings.CredentialStore);
 
+        // The lines are edited as text: what replaces the file must read back as exactly what was asked.
+        var unreadable = ParseError(lines, out var written);
+        if (unreadable is not null || written != settings)
+            throw new InvalidDataException(
+                $"Cannot save {FilePath}: this app cannot edit its layout ({unreadable ?? "a value would not read back"}). The file was left unchanged.");
+
         var directory = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        File.WriteAllLines(FilePath, lines, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        // Written beside the file and moved over it: a failed save never leaves settings.yaml half written.
+        var partial = FilePath + WslcStorageLocations.PartialSuffix;
+        try
+        {
+            File.WriteAllLines(partial, lines, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(partial, FilePath, overwrite: true);
+        }
+        catch
+        {
+            WslcStorageLocations.DeleteIncomplete(partial);
+            throw;
+        }
+    }
+
+    // Null when the lines parse; otherwise what the reader refused, with the line.
+    internal static string? ParseError(IEnumerable<string> lines, out WslcSessionFileSettings settings)
+    {
+        try
+        {
+            settings = Parse(string.Join('\n', lines));
+            return null;
+        }
+        catch (Exception ex) when (ex is YamlException or InvalidDataException)
+        {
+            settings = WslcSessionFileSettings.Empty;
+            return ex is YamlException yaml ? $"line {yaml.Start.Line}: {ex.Message}" : ex.Message;
+        }
+    }
+
+    // Plain when the reader gives the value back unchanged; otherwise in single quotes, where only ' is special.
+    // Plain YAML would refuse "%VAR%\x", cut "a #b" at the comment and read "x: y" as a key.
+    internal static string FormatScalar(string value)
+    {
+        try
+        {
+            if (Parse($"credentialStore: {value}").CredentialStore == value) return value;
+        }
+        catch (YamlException)
+        {
+        }
+
+        return $"'{value.Replace("'", "''")}'";
     }
 
     private static void ApplySessionKey(List<string> lines, string key, string? value)
@@ -143,7 +202,7 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
             return;
         }
 
-        var formatted = $"{indent}{key}: {value}";
+        var formatted = $"{indent}{key}: {FormatScalar(value)}";
         if (target >= 0) lines[target] = formatted;
         else lines.Insert(end, formatted);
     }
@@ -160,7 +219,7 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
             return;
         }
 
-        var formatted = $"{key}: {value}";
+        var formatted = $"{key}: {FormatScalar(value)}";
         if (activeIndex >= 0) lines[activeIndex] = formatted;
         else if (commentedIndex >= 0) lines[commentedIndex] = formatted;
         else lines.Add(formatted);
@@ -171,8 +230,11 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
         var prefix = new string(' ', indent) + name + ":";
         for (var i = 0; i < lines.Count; i++)
         {
-            var trimmed = lines[i].TrimEnd();
-            if (trimmed.Equals(prefix, StringComparison.Ordinal)) return i;
+            if (!lines[i].StartsWith(prefix, StringComparison.Ordinal)) continue;
+
+            // "session:   # note" is still the header; "session: x" and "session:#x" are not.
+            var rest = lines[i][prefix.Length..];
+            if (rest.Trim().Length == 0 || (char.IsWhiteSpace(rest[0]) && rest.TrimStart().StartsWith('#'))) return i;
         }
         return -1;
     }

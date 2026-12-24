@@ -42,11 +42,27 @@ public interface IWslcDataManagementService
 
 public sealed class WslcDataManagementService : IWslcDataManagementService
 {
-    private const string Sentinel = WslcSettingsFileService.DefaultSentinel;
+    private const int CopyBufferSize = 1024 * 1024;
+    private const string DiskFilePattern = "*.vhdx";
+    private const string RestoredSettingsSuffix = ".restore";
 
     private readonly IWslcSettingsFileService _settingsFile;
+    private readonly string _defaultRoot;
+    private readonly Func<string, long?> _availableBytes;
 
-    public WslcDataManagementService(IWslcSettingsFileService settingsFile) => _settingsFile = settingsFile;
+    public WslcDataManagementService(IWslcSettingsFileService settingsFile)
+        : this(settingsFile, WslcStorageLocations.DefaultRoot, AvailableBytes)
+    {
+    }
+
+    // The tests give a folder of their own and a made-up disk size, so that they never reach %LOCALAPPDATA%.
+    internal WslcDataManagementService(
+        IWslcSettingsFileService settingsFile, string defaultRoot, Func<string, long?> availableBytes)
+    {
+        _settingsFile = settingsFile;
+        _defaultRoot = defaultRoot;
+        _availableBytes = availableBytes;
+    }
 
     /// <summary>
     /// 官方语义：storagePath 是会话存储的**基目录**，VHDX 实际位于
@@ -54,22 +70,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     /// 未配置或配置为 default 时基目录为 %LOCALAPPDATA%。
     /// </summary>
     public string ResolveStorageRoot()
-    {
-        try
-        {
-            var stored = _settingsFile.Read().StoragePath;
-            if (!string.IsNullOrWhiteSpace(stored)
-                && !string.Equals(stored.Trim(), Sentinel, StringComparison.OrdinalIgnoreCase))
-            {
-                return Path.GetFullPath(Environment.ExpandEnvironmentVariables(stored.Trim()));
-            }
-        }
-        catch
-        {
-        }
-
-        return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    }
+        => WslcStorageLocations.CustomRoot(_settingsFile.Read().StoragePath) ?? _defaultRoot;
 
     public Task<WslcDataInventory> InspectAsync(CancellationToken ct = default)
         => Task.Run(() =>
@@ -78,29 +79,23 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             var sessions = new List<WslcSessionStorage>();
             var orphans = new List<string>();
 
-            var sessionsDir = Path.Combine(root, "wslc", "sessions");
+            var sessionsDir = WslcStorageLocations.SessionsDirectory(root);
             if (Directory.Exists(sessionsDir))
             {
                 foreach (var dir in Directory.EnumerateDirectories(sessionsDir))
                 {
                     ct.ThrowIfCancellationRequested();
-                    var vhdx = Path.Combine(dir, "storage.vhdx");
+                    var vhdx = Path.Combine(dir, WslcStorageLocations.StorageDiskName);
                     if (!File.Exists(vhdx))
                     {
-                        orphans.Add(Path.GetFileName(dir));
+                        // A folder that cannot be read throws here: that is an error, never an orphan to delete.
+                        if (!ContainsDisk(dir)) orphans.Add(Path.GetFileName(dir));
                         continue;
                     }
 
-                    try
-                    {
-                        var info = new FileInfo(vhdx);
-                        sessions.Add(new WslcSessionStorage(
-                            Path.GetFileName(dir), vhdx, info.Length, info.LastWriteTimeUtc));
-                    }
-                    catch
-                    {
-                        orphans.Add(Path.GetFileName(dir));
-                    }
+                    var info = new FileInfo(vhdx);
+                    sessions.Add(new WslcSessionStorage(
+                        Path.GetFileName(dir), vhdx, info.Length, info.LastWriteTimeUtc));
                 }
             }
 
@@ -115,30 +110,34 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             return new DataOperationResult(false, "目标路径为空。", []);
 
         var oldRoot = ResolveStorageRoot();
-        var target = Path.GetFullPath(Environment.ExpandEnvironmentVariables(newRoot.Trim()));
+        var target = ExpandPath(newRoot);
 
         if (string.Equals(Path.GetFullPath(oldRoot), target, StringComparison.OrdinalIgnoreCase))
             return new DataOperationResult(false, "目标路径与当前路径相同。", []);
 
-        if (IsReparsePoint(target))
+        if (WslcPathDiagnostics.FindReparsePoint(target) is { } link)
             return new DataOperationResult(false,
-                "目标路径是重解析点（junction/符号链接），新版 wslc 的安全策略会拒绝遍历，请选择真实目录。", []);
+                "目标路径是重解析点（junction/符号链接），新版 wslc 的安全策略会拒绝遍历，请选择真实目录。", [link]);
 
-        var sourceSessions = Path.Combine(oldRoot, "wslc", "sessions");
-        var targetSessions = Path.Combine(target, "wslc", "sessions");
+        var sourceSessions = WslcStorageLocations.SessionsDirectory(oldRoot);
+        var targetSessions = WslcStorageLocations.SessionsDirectory(target);
 
         if (!Directory.Exists(sourceSessions))
             return new DataOperationResult(false, $"当前存储路径下没有会话数据：{sourceSessions}", []);
 
+        if (InvalidSettings(_settingsFile.FilePath) is { } refusal)
+            return new DataOperationResult(false, refusal, []);
+
         var details = new List<string>();
         try
         {
+            EnsureFreeSpace(target, StorageBytes(sourceSessions));
             Directory.CreateDirectory(targetSessions);
             foreach (var dir in Directory.EnumerateDirectories(sourceSessions))
             {
                 ct.ThrowIfCancellationRequested();
                 var name = Path.GetFileName(dir);
-                var vhdx = Path.Combine(dir, "storage.vhdx");
+                var vhdx = Path.Combine(dir, WslcStorageLocations.StorageDiskName);
                 if (!File.Exists(vhdx))
                 {
                     details.Add($"跳过 {name}（无 storage.vhdx）");
@@ -147,7 +146,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
 
                 var destination = Path.Combine(targetSessions, name);
                 Directory.CreateDirectory(destination);
-                var targetVhdx = Path.Combine(destination, "storage.vhdx");
+                var targetVhdx = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
                 progress?.Report($"复制会话 {name}（{WslcDataInventory.FormatBytes(new FileInfo(vhdx).Length)}）...");
                 await CopyFileAsync(vhdx, targetVhdx, ct).ConfigureAwait(false);
@@ -192,11 +191,16 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             return new DataOperationResult(false, $"没有可备份的会话数据（{inventory.StorageRoot}）。", []);
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        var backupRoot = Path.Combine(Path.GetFullPath(targetDirectory.Trim()), $"wslc-backup-{stamp}");
+        var backupRoot = Path.Combine(ExpandPath(targetDirectory), $"wslc-backup-{stamp}");
+        if (Path.Exists(backupRoot))
+            return new DataOperationResult(false, $"The backup folder already exists: {backupRoot}", []);
+
         var details = new List<string>();
+        var complete = false;
 
         try
         {
+            EnsureFreeSpace(backupRoot, inventory.TotalBytes);
             Directory.CreateDirectory(backupRoot);
 
             foreach (var session in inventory.Sessions)
@@ -204,7 +208,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 ct.ThrowIfCancellationRequested();
                 var destination = Path.Combine(backupRoot, session.SessionName);
                 Directory.CreateDirectory(destination);
-                var target = Path.Combine(destination, "storage.vhdx");
+                var target = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
                 progress?.Report($"备份 {session.SessionName}（{WslcDataInventory.FormatBytes(session.SizeBytes)}）...");
                 await CopyFileAsync(session.VhdxPath, target, ct).ConfigureAwait(false);
@@ -219,12 +223,13 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             var settingsPath = _settingsFile.FilePath;
             if (File.Exists(settingsPath))
             {
-                var settingsCopy = Path.Combine(backupRoot, "settings.yaml");
+                var settingsCopy = Path.Combine(backupRoot, WslcSettingsFileService.FileName);
                 File.Copy(settingsPath, settingsCopy, overwrite: true);
                 details.Add("已备份 settings.yaml");
             }
 
             details.Add($"备份目录：{backupRoot}");
+            complete = true;
             return new DataOperationResult(true, "备份完成。", details);
         }
         catch (OperationCanceledException)
@@ -235,40 +240,63 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         {
             return new DataOperationResult(false, $"备份失败：{ex.Message}", details);
         }
+        finally
+        {
+            // A restore from a backup that lacks sessions would look successful: an incomplete one does not stay.
+            if (!complete) WslcStorageLocations.DeleteIncomplete(backupRoot);
+        }
     }
 
     public async Task<DataOperationResult> RestoreAsync(
         string backupDirectory, IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(backupDirectory)) backupDirectory = ExpandPath(backupDirectory);
         if (string.IsNullOrWhiteSpace(backupDirectory) || !Directory.Exists(backupDirectory))
             return new DataOperationResult(false, "备份目录不存在。", []);
 
-        var targetSessions = Path.Combine(ResolveStorageRoot(), "wslc", "sessions");
+        var settingsCopy = Path.Combine(backupDirectory, WslcSettingsFileService.FileName);
+        if (InvalidSettings(settingsCopy) is { } refusal)
+            return new DataOperationResult(false, refusal, []);
+
+        var targetSessions = WslcStorageLocations.SessionsDirectory(ResolveStorageRoot());
         var details = new List<string>();
 
         try
         {
+            EnsureFreeSpace(targetSessions, StorageBytes(backupDirectory));
             Directory.CreateDirectory(targetSessions);
             foreach (var dir in Directory.EnumerateDirectories(backupDirectory))
             {
                 ct.ThrowIfCancellationRequested();
-                var vhdx = Path.Combine(dir, "storage.vhdx");
+                var vhdx = Path.Combine(dir, WslcStorageLocations.StorageDiskName);
                 if (!File.Exists(vhdx)) continue;
 
                 var name = Path.GetFileName(dir);
                 var destination = Path.Combine(targetSessions, name);
                 Directory.CreateDirectory(destination);
-                var target = Path.Combine(destination, "storage.vhdx");
+                var target = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
                 progress?.Report($"恢复会话 {name}...");
                 await CopyFileAsync(vhdx, target, ct).ConfigureAwait(false);
                 details.Add($"已恢复 {name}");
             }
 
-            var settingsCopy = Path.Combine(backupDirectory, "settings.yaml");
             if (File.Exists(settingsCopy))
             {
-                File.Copy(settingsCopy, _settingsFile.FilePath, overwrite: true);
+                // The sessions went to the current root, so the restored file keeps the current storagePath.
+                // It is prepared beside settings.yaml and moved over it: storagePath never points elsewhere.
+                var staged = new WslcSettingsFileService(_settingsFile.FilePath + RestoredSettingsSuffix);
+                try
+                {
+                    File.Copy(settingsCopy, staged.FilePath, overwrite: true);
+                    staged.Write(staged.Read() with { StoragePath = _settingsFile.Read().StoragePath });
+                    File.Move(staged.FilePath, _settingsFile.FilePath, overwrite: true);
+                }
+                finally
+                {
+                    WslcStorageLocations.DeleteIncomplete(staged.FilePath);
+                }
+
                 details.Add("已恢复 settings.yaml");
             }
 
@@ -294,8 +322,9 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         if (inventory.Orphans.Count == 0)
             return new DataOperationResult(true, "没有发现孤儿会话目录。", []);
 
-        var sessionsDir = Path.Combine(inventory.StorageRoot, "wslc", "sessions");
+        var sessionsDir = WslcStorageLocations.SessionsDirectory(inventory.StorageRoot);
         var details = new List<string>();
+        var removed = 0;
         foreach (var name in inventory.Orphans)
         {
             ct.ThrowIfCancellationRequested();
@@ -303,7 +332,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             try
             {
                 progress?.Report($"清理孤儿目录 {name}...");
-                if (IsReparsePoint(path))
+                if (WslcPathDiagnostics.IsReparsePoint(path))
                 {
                     Directory.Delete(path, recursive: false);
                 }
@@ -312,6 +341,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                     Directory.Delete(path, recursive: true);
                 }
                 details.Add($"已删除 {name}");
+                removed++;
             }
             catch (Exception ex)
             {
@@ -319,37 +349,75 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             }
         }
 
-        return new DataOperationResult(details.Any(d => d.StartsWith("已删除", StringComparison.Ordinal)),
+        return new DataOperationResult(removed > 0,
             $"清理完成，共处理 {details.Count} 项。", details);
     }
 
-    private static async Task CopyFileAsync(string source, string target, CancellationToken ct)
-    {
-        const int bufferSize = 1024 * 1024;
-        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize, useAsync: true);
-        await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize, useAsync: true);
+    // swap.vhdx and the disks of named volumes (volumes\*.vhdx) live in the session folder too.
+    // A junction is not followed, as the delete does not follow it either.
+    internal static bool ContainsDisk(string directory)
+        => Directory.EnumerateFiles(directory, DiskFilePattern).Any()
+            || Directory.EnumerateDirectories(directory)
+                .Any(sub => !WslcPathDiagnostics.IsReparsePoint(sub) && ContainsDisk(sub));
 
-        var buffer = new byte[bufferSize];
-        int read;
-        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-        }
-        await output.FlushAsync(ct).ConfigureAwait(false);
-    }
-
-    private static bool IsReparsePoint(string path)
+    // The copy is written beside the target and takes its name only when complete:
+    // an interrupted copy never leaves a truncated disk where a good one was.
+    internal static async Task CopyFileAsync(string source, string target, CancellationToken ct)
     {
+        var partial = target + WslcStorageLocations.PartialSuffix;
         try
         {
-            if (Directory.Exists(path))
-                return new DirectoryInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint);
-            if (File.Exists(path))
-                return new FileInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint);
+            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferSize, useAsync: true))
+            await using (var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferSize, useAsync: true))
+            {
+                var buffer = new byte[CopyBufferSize];
+                int read;
+                while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                }
+
+                // On the disk before the rename: after a power cut the target is the old file or the whole new one.
+                output.Flush(flushToDisk: true);
+            }
+
+            File.Move(partial, target, overwrite: true);
         }
         catch
         {
+            WslcStorageLocations.DeleteIncomplete(partial);
+            throw;
         }
-        return false;
     }
+
+    // Refused before anything is written: a copy that fills the disk can also break a running session.
+    // A disk that replaces an existing one counts in full, because both exist until the rename.
+    private void EnsureFreeSpace(string directory, long requiredBytes)
+    {
+        if (_availableBytes(directory) is { } available && available < requiredBytes)
+            throw new IOException(
+                $"Not enough free space for {directory}: {WslcDataInventory.FormatBytes(requiredBytes)} needed, {WslcDataInventory.FormatBytes(available)} free.");
+    }
+
+    // shortcut: DriveInfo knows drive letters only. A network share is not checked and a volume mounted in a
+    // folder reports the drive above it; upgrade to GetDiskFreeSpaceEx when one of them is a real target.
+    internal static long? AvailableBytes(string path)
+        => Path.GetPathRoot(path) is [_, ':', ..] root ? new DriveInfo(root).AvailableFreeSpace : null;
+
+    // A migration and a restore end by editing settings.yaml: one that does not parse is refused before any disk is copied.
+    private static string? InvalidSettings(string path)
+        => File.Exists(path) && WslcSettingsFileService.ParseError(File.ReadAllLines(path), out _) is { } invalid
+            ? $"Nothing was changed: {path} is not valid YAML ({invalid}). Fix or remove that file, then try again."
+            : null;
+
+    // What a copy of every session below the folder writes.
+    private static long StorageBytes(string sessionsDirectory)
+        => Directory.EnumerateDirectories(sessionsDirectory)
+            .Select(dir => new FileInfo(Path.Combine(dir, WslcStorageLocations.StorageDiskName)))
+            .Where(disk => disk.Exists)
+            .Sum(disk => disk.Length);
+
+    // A path typed by the user may hold %VARIABLES%. wslc expands none, so settings.yaml gets the expanded path.
+    private static string ExpandPath(string path)
+        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim())));
 }
