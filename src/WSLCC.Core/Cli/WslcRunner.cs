@@ -21,9 +21,18 @@ public sealed partial class WslcRunner
     // Characters kept from the end of each stream of a streamed command.
     private const int StreamTailLimit = 8192;
 
+    private readonly string? _executable;
+
     private string? _session;
 
     private static string? _executablePath;
+
+    public WslcRunner()
+    {
+    }
+
+    /// <summary>For the tests: another program stands in for wslc, so the process code runs where wslc is not installed.</summary>
+    internal WslcRunner(string executable) => _executable = executable;
 
     public string? Session
     {
@@ -152,7 +161,7 @@ public sealed partial class WslcRunner
 
     private Process StartProcess(IReadOnlyList<string> args)
     {
-        var psi = new ProcessStartInfo(ResolveExecutable())
+        var psi = new ProcessStartInfo(_executable ?? ResolveExecutable())
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,

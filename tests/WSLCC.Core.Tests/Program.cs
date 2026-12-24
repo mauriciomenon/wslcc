@@ -21,6 +21,11 @@ List<(string Name, Action Run)> tests =
     ("runner: a non-zero exit code is a failure in any language", RunnerTests.NonZeroExitCodeIsFailure),
     ("runner: the error code is found without the translated label", RunnerTests.FindsErrorCodeWithoutLabel),
     ("runner: a lower-case name on the error stream is not an error code", RunnerTests.LowerCaseNameIsNotAnErrorCode),
+    ("process: a non-zero exit code throws, also with nothing on the error stream", ProcessTests.NonZeroExitCodeThrows),
+    ("process: a probe returns the output whatever the exit code", ProcessTests.ProbeReturnsOutput),
+    ("process: the lines of both streams and the exit code reach the caller", ProcessTests.StreamsLinesAndExitCode),
+    ("process: an exception of a line callback reaches the caller", ProcessTests.CallbackExceptionReachesCaller),
+    ("process: a cancelled stream stops the program", ProcessTests.CancelStopsTheProgram),
     ("history: only the last listing says which containers were running", HistoryTests.OnlyTheLastListingCounts),
     ("images: an image without a repository is named by its ID", ImageTests.ImageWithoutRepositoryIsNamedByItsId),
     ("logs: the two streams merge in the order of their timestamps", LogTests.MergesStreamsByTime),
@@ -28,6 +33,7 @@ List<(string Name, Action Run)> tests =
     ("batch: a burst costs one delivery and keeps the order", BatchTests.BurstCostsOneDelivery),
     ("batch: a closed batch drops what arrives late", BatchTests.ClosedBatchDropsLateItems),
     ("batch: the batch is delivered on the context of its creator", BatchTests.DeliversOnTheContextOfItsCreator),
+    ("batch: items reported from several threads arrive once and in order", BatchTests.KeepsEveryItemFromSeveralThreads),
 ];
 
 // A test class in another file of this project adds its tests by declaring
@@ -44,7 +50,6 @@ if (args.Contains(LiveSwitch))
     tests.Add(("live: the events of the last week are read", LiveTests.ReadsEvents));
     tests.Add(("live: a bad time filter reports the wslc message", LiveTests.BadTimeFilterThrows));
     tests.Add(("live: the logs of a missing container throw", LiveTests.LogsOfMissingContainerThrow));
-    tests.Add(("live: an exception of a line callback reaches the caller", LiveTests.CallbackExceptionReachesCaller));
 }
 
 var failed = 0;
@@ -209,6 +214,87 @@ internal static class RunnerTests
     }
 }
 
+/// <summary>The process code of the runner, with cmd.exe and ping.exe in the place of wslc: CI has no wslc.</summary>
+internal static class ProcessTests
+{
+    private const string Ping = "ping.exe";
+    private const int ExitCode = 3;
+    private static readonly TimeSpan CancelAfter = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
+
+    // ping would run for 60 seconds; the test passes only when the cancellation stops it.
+    private static readonly string[] LongPing = ["-n", "60", "127.0.0.1"];
+
+    private static WslcRunner Shell() => new(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe");
+
+    public static void NonZeroExitCodeThrows()
+    {
+        try
+        {
+            Shell().RunAsync(["/c", $"exit {ExitCode}"]).GetAwaiter().GetResult();
+        }
+        catch (WslcCliException ex)
+        {
+            Check.Equal($"wslc exit code {ExitCode}", ex.Message, "message");
+            return;
+        }
+        throw new InvalidOperationException("exit code 3 did not throw");
+    }
+
+    public static void ProbeReturnsOutput()
+    {
+        var output = Shell().RunAsync(
+            ["/c", $"echo probed& exit {ExitCode}"], new WslcRunner.RunOptions(CheckOutputForErrors: false))
+            .GetAwaiter().GetResult();
+        Check.Equal("probed", output.Trim(), "output of the probe");
+    }
+
+    public static void StreamsLinesAndExitCode()
+    {
+        var output = new List<string>();
+        var error = new List<string>();
+        var exitCode = Shell().StreamLinesAsync(
+            ["/c", $"echo one& echo two& echo bad 1>&2& exit {ExitCode}"],
+            line => { lock (output) output.Add(line.Trim()); },
+            line => { lock (error) error.Add(line.Trim()); })
+            .GetAwaiter().GetResult();
+        Check.Equal(ExitCode, exitCode, "exit code");
+        Check.Equal("one,two", string.Join(',', output), "lines of the standard output");
+        Check.Equal("bad", string.Join(',', error), "lines of the error stream");
+    }
+
+    public static void CallbackExceptionReachesCaller()
+    {
+        var thrown = new InvalidOperationException("from the callback");
+        try
+        {
+            Shell().StreamLinesAsync(["/c", "echo one"], _ => throw thrown, _ => { }).GetAwaiter().GetResult();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Check.True(ReferenceEquals(thrown, ex), "the caller gets the exception of the callback");
+            return;
+        }
+        throw new InvalidOperationException("the exception of the callback was lost");
+    }
+
+    public static void CancelStopsTheProgram()
+    {
+        using var cancel = new CancellationTokenSource(CancelAfter);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            new WslcRunner(Ping).StreamLinesAsync(LongPing, _ => { }, _ => { }, cancel.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            Check.True(started.Elapsed < StopLimit, $"stopped after {started.Elapsed.TotalSeconds:F1} s");
+            return;
+        }
+        throw new InvalidOperationException("the cancelled stream ended without an OperationCanceledException");
+    }
+}
+
 internal static class HistoryTests
 {
     public static void OnlyTheLastListingCounts()
@@ -293,21 +379,6 @@ internal static class LiveTests
             return;
         }
         throw new InvalidOperationException("the logs of a missing container did not throw");
-    }
-
-    public static void CallbackExceptionReachesCaller()
-    {
-        var thrown = new InvalidOperationException("from the callback");
-        try
-        {
-            new WslcRunner().StreamLinesAsync(["--version"], _ => throw thrown, _ => { }).GetAwaiter().GetResult();
-        }
-        catch (InvalidOperationException ex)
-        {
-            Check.True(ReferenceEquals(thrown, ex), "the caller gets the exception of the callback");
-            return;
-        }
-        throw new InvalidOperationException("the exception of the callback was lost");
     }
 
     public static void FailedCommandThrows()
@@ -430,6 +501,35 @@ internal static class BatchTests
         finally
         {
             SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    public static void KeepsEveryItemFromSeveralThreads()
+    {
+        const int Producers = 4;
+        const int ItemsPerProducer = 20_000;
+
+        var posted = new System.Collections.Concurrent.BlockingCollection<Action>();
+        var received = new List<(int Producer, int Item)>();
+        var progress = new BatchedProgress<(int Producer, int Item)>(posted.Add, received.AddRange);
+
+        // One thread plays the UI thread: it runs the deliveries while the producers still report.
+        var receiver = Task.Run(() =>
+        {
+            foreach (var deliver in posted.GetConsumingEnumerable()) deliver();
+        });
+        Parallel.For(0, Producers, producer =>
+        {
+            for (var item = 0; item < ItemsPerProducer; item++) progress.Report((producer, item));
+        });
+        posted.CompleteAdding();
+        receiver.GetAwaiter().GetResult();
+
+        Check.Equal(Producers * ItemsPerProducer, received.Count, "items received");
+        for (var producer = 0; producer < Producers; producer++)
+        {
+            var items = received.Where(entry => entry.Producer == producer).Select(entry => entry.Item);
+            Check.True(items.SequenceEqual(Enumerable.Range(0, ItemsPerProducer)), $"order of producer {producer}");
         }
     }
 
