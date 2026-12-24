@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WSLCC.Core.Services;
+using WSLCC_App;
 
 namespace WSLCC.App.ViewModels;
 
@@ -81,12 +82,12 @@ public partial class DataManagementViewModel : ObservableObject
                 Sessions.Add(new SessionStorageViewModel(session));
 
             SummaryText = inventory.Sessions.Count == 0
-                ? "没有检测到会话数据。"
-                : $"共 {inventory.Sessions.Count} 个会话，占用 {inventory.TotalText}。";
+                ? L.Get("DataManagement.NoSessionData")
+                : L.GetFormat("DataManagement.Summary", inventory.Sessions.Count, inventory.TotalText);
 
             OrphanText = inventory.Orphans.Count == 0
-                ? "没有发现孤儿会话目录。"
-                : $"发现 {inventory.Orphans.Count} 个孤儿目录：{string.Join("、", inventory.Orphans)}";
+                ? L.Get("DataManagement.NoOrphans")
+                : L.GetFormat("DataManagement.OrphansFound", inventory.Orphans.Count, string.Join(L.Get("DataManagement.ListSeparator"), inventory.Orphans));
         }
         catch (Exception ex)
         {

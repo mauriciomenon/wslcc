@@ -174,16 +174,16 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<NavLayoutOption> NavLayoutOptions { get; } = new()
     {
-        new(0, "左侧"),
-        new(1, "顶部"),
+        new(0, L.Get("Settings.NavLayoutLeft")),
+        new(1, L.Get("Settings.NavLayoutTop")),
     };
 
     public record NavLayoutOption(int Value, string Label);
 
     public ObservableCollection<HostingModeOption> HostingModeOptions { get; } = new()
     {
-        new(0, "全盘托管"),
-        new(1, "管理已安装程序"),
+        new(0, L.Get("Settings.HostingModeFull")),
+        new(1, L.Get("Settings.HostingModeManage")),
     };
 
     public record HostingModeOption(int Value, string Label);
@@ -217,13 +217,13 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<SettingsSectionModel> Sections { get; } = new()
     {
-        new("WSL 托管", "安装、升级、卸载与数据管理", "\uE7F1"),
-        new("会话配置", "CPU、内存、存储路径与凭据", "\uE8B7"),
-        new("镜像与编排", "镜像加速源与 Compose 目录", "\uE8F4"),
-        new("启动与托盘", "开机启动、关闭行为与托盘交互", "\uE7E8"),
-        new("外观", "主题色、背景材质与导航布局", "\uE790"),
-        new("wslc 管理", "检查并升级 WSL 容器组件", "\uE946"),
-        new("本地数据库", "审计、拉取历史与容器快照", "\uE74E"),
+        new(L.Get("Settings.Hosting"), L.Get("Settings.HostingHint"), "\uE7F1"),
+        new(L.Get("Settings.SessionSectionTitle.Text"), L.Get("Settings.SessionSectionHint"), "\uE8B7"),
+        new(L.Get("Settings.ImageCompose"), L.Get("Settings.ImageComposeHint"), "\uE8F4"),
+        new(L.Get("Settings.StartupTray"), L.Get("Settings.StartupSectionHint"), "\uE7E8"),
+        new(L.Get("Settings.Appearance"), L.Get("Settings.AppearanceSectionHint"), "\uE790"),
+        new(L.Get("Settings.WslcSectionTitle.Text"), L.Get("Settings.WslcManagementHint"), "\uE946"),
+        new(L.Get("Settings.DatabaseSectionTitle.Text"), L.Get("Settings.DatabaseHint"), "\uE74E"),
     };
 
     /// <summary>-1 表示显示分类列表（设置首页）。>=0 表示进入了对应子页。</summary>
@@ -247,29 +247,29 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsDatabaseSelected => ActiveSectionIndex == 6;
 
     // 首页分类卡片的实时摘要文本
-    public string HostingSummary => HostingModeIndex == 1 ? "管理已安装程序" : "全盘托管";
+    public string HostingSummary => HostingModeIndex == 1 ? L.Get("Settings.HostingModeManage") : L.Get("Settings.HostingModeFull");
 
     public string AppearanceSummary
     {
         get
         {
-            var themeLabel = ThemeOptions.FirstOrDefault(t => t.Value == Theme)?.Label ?? "跟随系统";
-            var backdropLabel = BackdropOptions.FirstOrDefault(b => b.Value == BackdropStyle)?.Label ?? "亚克力";
-            var navLabel = NavLayoutIndex == 1 ? "顶部导航" : "左侧导航";
+            var themeLabel = ThemeOptions.FirstOrDefault(t => t.Value == Theme)?.Label ?? L.Get("Settings.ThemeSystem");
+            var backdropLabel = BackdropOptions.FirstOrDefault(b => b.Value == BackdropStyle)?.Label ?? L.Get("Settings.BackdropAcrylic");
+            var navLabel = NavLayoutIndex == 1 ? L.Get("Settings.NavLayoutTopSummary") : L.Get("Settings.NavLayoutLeftSummary");
             return $"{themeLabel} · {backdropLabel} · {navLabel}";
         }
     }
 
     public string MirrorSummary => string.IsNullOrWhiteSpace(RegistryMirror)
-        ? "镜像加速源与 Compose 目录"
-        : $"加速源：{RegistryMirror}";
+        ? L.Get("Settings.ImageComposeHint")
+        : L.GetFormat("Settings.MirrorSummary", RegistryMirror);
 
     public string StartupSummary
     {
         get
         {
-            var closeLabel = CloseBehaviorOptions.FirstOrDefault(c => c.Value == CloseBehavior)?.Label ?? "每次询问";
-            return StartupEnabled ? $"开机自启已开启 · 关闭时{closeLabel}" : $"开机自启已关闭 · 关闭时{closeLabel}";
+            var closeLabel = CloseBehaviorOptions.FirstOrDefault(c => c.Value == CloseBehavior)?.Label ?? L.Get("Settings.CloseAskEveryTime");
+            return StartupEnabled ? L.GetFormat("Settings.StartupSummaryOn", closeLabel) : L.GetFormat("Settings.StartupSummaryOff", closeLabel);
         }
     }
 
@@ -316,9 +316,9 @@ public partial class SettingsViewModel : ObservableObject
         WslcCurrentVersion = "-";
         WslcLatestVersion = "-";
         WslcActionText = L.Get("Settings.WslcActionInstallOrUpgrade");
-        WslcActionMessage = "点击“检查更新”获取当前版本与最新版本信息";
+        WslcActionMessage = L.Get("Settings.WslcCheckPrompt");
         CloseBehavior = "ask";
-        ProvisioningStage = "未检测";
+        ProvisioningStage = L.Get("Settings.StageNotChecked");
         ProvisioningVersion = "-";
         ProvisioningMessage = string.Empty;
 
@@ -344,7 +344,7 @@ public partial class SettingsViewModel : ObservableObject
         BreadcrumbItems.Clear();
         if (value >= 0 && value < Sections.Count)
         {
-            BreadcrumbItems.Add("设置");
+            BreadcrumbItems.Add(L.Get("Settings.TitleText.Text"));
             BreadcrumbItems.Add(Sections[value].Title);
         }
 
@@ -392,7 +392,7 @@ public partial class SettingsViewModel : ObservableObject
         _ = RunAutoSaveAsync(async () =>
         {
             var ok = await Task.Run(() => _host.Startup.SetEnabled(value));
-            if (!ok) throw new InvalidOperationException("写入开机启动注册表项失败，请检查权限或安全软件拦截。");
+            if (!ok) throw new InvalidOperationException(L.Get("Settings.StartupRegistryFailed"));
         });
     }
 
@@ -593,7 +593,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public async Task LoadProvisioningAsync()
     {
-        ProvisioningStage = "检测中…";
+        ProvisioningStage = L.Get("Settings.StageChecking");
         await RefreshProvisioningAsync(includeLatestVersion: false);
     }
 
@@ -607,24 +607,24 @@ public partial class SettingsViewModel : ObservableObject
             _provisioningLoaded = true;
             ProvisioningStage = state.Stage switch
             {
-                WslcLifecycleStage.NotInstalled => "未安装",
-                WslcLifecycleStage.RebootRequired => "等待重启",
-                WslcLifecycleStage.Installed => "已安装（会话未启动）",
-                WslcLifecycleStage.Running => "运行正常",
-                WslcLifecycleStage.Degraded => "存在异常",
-                _ => "未知",
+                WslcLifecycleStage.NotInstalled => L.Get("Settings.StageNotInstalled"),
+                WslcLifecycleStage.RebootRequired => L.Get("Settings.StageRebootRequired"),
+                WslcLifecycleStage.Installed => L.Get("Settings.StageInstalled"),
+                WslcLifecycleStage.Running => L.Get("Settings.StageRunning"),
+                WslcLifecycleStage.Degraded => L.Get("Settings.StageDegraded"),
+                _ => L.Get("Home.Unknown"),
             };
             ProvisioningVersion = string.IsNullOrEmpty(state.InstalledVersion)
-                ? "未检测到 wslc"
+                ? L.Get("Settings.WslcNotDetected")
                 : $"wslc {state.InstalledVersion}";
             if (state.HasUpdate)
-                ProvisioningVersion += $"，可升级到 {state.LatestVersion}";
+                ProvisioningVersion += L.GetFormat("Settings.UpgradeAvailableSuffix", state.LatestVersion);
             if (!string.IsNullOrEmpty(state.Health.Summary))
                 ProvisioningMessage = state.Health.Summary;
         }
         catch (Exception ex)
         {
-            ProvisioningStage = "检测失败";
+            ProvisioningStage = L.Get("Settings.StageCheckFailed");
             ProvisioningMessage = ex.Message;
         }
         finally
@@ -866,7 +866,7 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             await _host.Audit.ClearAsync();
-            SaveMessage = "已清空全部审计记录";
+            SaveMessage = L.Get("Settings.AuditCleared");
             HasSaveMessage = true;
         }
         catch (Exception ex)
@@ -897,7 +897,7 @@ public partial class SettingsViewModel : ObservableObject
         BindingAddress = string.Empty;
         HostLoopback = string.Empty;
         CredentialStore = "wincred";
-        SaveMessage = "已恢复会话默认项，点击“保存配置”生效";
+        SaveMessage = L.Get("Settings.SessionDefaultsRestored");
         HasSaveMessage = true;
     }
 
@@ -990,7 +990,7 @@ public partial class SettingsViewModel : ObservableObject
                 HostLoopback.Trim(),
                 CredentialStore));
             _host.Runner.Session = await ResolveSessionNameAsync(name);
-            SaveMessage = "会话配置已写入 settings.yaml（重启会话后生效）";
+            SaveMessage = L.Get("Settings.SessionSavedRestart");
             HasSaveMessage = true;
         }
         catch (Exception ex)

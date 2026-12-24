@@ -55,10 +55,10 @@ public sealed partial class HomePage : Page
     {
         var confirm = new ContentDialog
         {
-            Title = "确认重启 WSL？",
-            Content = "将执行 wsl --shutdown 彻底关闭当前 WSL 虚拟机与所有运行中的容器及发行版，然后重新启动 WSL 容器会话。",
-            PrimaryButtonText = "确认重启",
-            CloseButtonText = "取消",
+            Title = L.Get("HomePage.RestartWslDialogTitle"),
+            Content = L.Get("HomePage.RestartWslDialogMessage"),
+            PrimaryButtonText = L.Get("HomePage.RestartWslDialogConfirm"),
+            CloseButtonText = L.Get("HomePage.RestartDialogCancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
@@ -70,10 +70,10 @@ public sealed partial class HomePage : Page
     {
         var confirm = new ContentDialog
         {
-            Title = "确认彻底退出 WSL？",
-            Content = "将终止所有容器会话并执行 wsl --shutdown，彻底关闭 WSL 2 虚拟机及所有正在运行的 Linux 发行版并释放内存。",
-            PrimaryButtonText = "彻底退出",
-            CloseButtonText = "取消",
+            Title = L.Get("HomePage.ShutdownWslDialogTitle"),
+            Content = L.Get("HomePage.ShutdownWslDialogMessage"),
+            PrimaryButtonText = L.Get("HomePage.ShutdownWslDialogConfirm"),
+            CloseButtonText = L.Get("HomePage.TerminateDialogCancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };

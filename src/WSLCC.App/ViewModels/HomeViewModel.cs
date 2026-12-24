@@ -267,7 +267,7 @@ public partial class HomeViewModel : ObservableObject
             SessionList.Clear();
             ActiveSessions = "0";
             RunningContainersCount = "0";
-            StatusMessage = "WSL 已彻底退出，所有容器会话与虚拟机已关闭。";
+            StatusMessage = L.Get("Home.ShutdownWslDone");
             HasStatus = true;
             await _host.Audit.RecordAsync("wsl", "shutdown", "wsl --shutdown", true, null, sw.ElapsedMilliseconds);
         }
@@ -296,8 +296,8 @@ public partial class HomeViewModel : ObservableObject
             var ready = await WaitForSessionReadyAsync();
             await LoadAsync();
             StatusMessage = ready
-                ? "WSL 已启动并就绪。"
-                : "已发送启动指令，WSL 正在后台初始化，请稍后刷新查看状态。";
+                ? L.Get("Home.StartWslReady")
+                : L.Get("Home.StartWslSlow");
             HasStatus = true;
             await _host.Audit.RecordAsync("wsl", "start", null, true, null, sw.ElapsedMilliseconds);
         }
@@ -326,8 +326,8 @@ public partial class HomeViewModel : ObservableObject
             var ready = await WaitForSessionReadyAsync();
             await LoadAsync();
             StatusMessage = ready
-                ? "WSL 已彻底重启并恢复就绪。"
-                : "WSL 已重启，容器会话仍在恢复中，请稍后刷新。";
+                ? L.Get("Home.RestartWslReady")
+                : L.Get("Home.RestartWslRecovering");
             HasStatus = true;
             await _host.Audit.RecordAsync("wsl", "restart", "wsl --shutdown + start", true, null, sw.ElapsedMilliseconds);
         }

@@ -2,10 +2,20 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WSLCC.Core.Services;
+using WSLCC_App;
 
 namespace WSLCC.App.ViewModels;
 
-public sealed record OnboardingStep(int Index, string Title, string Description, string State);
+public sealed record OnboardingStep(int Index, string Title, string Description, string State)
+{
+    // State stays "done"/"active"/"pending" for the logic; StateText is what the page shows.
+    public string StateText => State switch
+    {
+        "done" => L.Get("Onboarding.StepDone"),
+        "active" => L.Get("Onboarding.StepActive"),
+        _ => L.Get("Onboarding.StepPending"),
+    };
+}
 
 public partial class OnboardingViewModel : ObservableObject
 {
@@ -97,28 +107,28 @@ public partial class OnboardingViewModel : ObservableObject
         ReadyToUse = state.Stage is WslcLifecycleStage.Running or WslcLifecycleStage.Installed;
 
         VersionText = string.IsNullOrEmpty(state.InstalledVersion)
-            ? "未检测到 wslc"
-            : $"已安装 wslc {state.InstalledVersion}";
+            ? L.Get("Settings.WslcNotDetected")
+            : L.GetFormat("Onboarding.InstalledVersion", state.InstalledVersion);
 
         HealthText = state.Health.Summary;
 
         RebootHintText = state.RebootRequired
-            ? "需要重启系统才能完成。请重启后重新打开本程序继续。"
+            ? L.Get("Onboarding.RebootHint")
             : string.Empty;
 
         StatusText = state.Stage switch
         {
-            WslcLifecycleStage.NotInstalled => "尚未安装 WSL 容器组件",
-            WslcLifecycleStage.RebootRequired => "等待重启系统",
-            WslcLifecycleStage.Installed => "已安装，会话尚未启动",
-            WslcLifecycleStage.Running => "运行正常",
-            WslcLifecycleStage.Degraded => "已安装但存在异常",
-            _ => "状态未知",
+            WslcLifecycleStage.NotInstalled => L.Get("Onboarding.StageNotInstalled"),
+            WslcLifecycleStage.RebootRequired => L.Get("Onboarding.StageRebootRequired"),
+            WslcLifecycleStage.Installed => L.Get("Onboarding.StageInstalled"),
+            WslcLifecycleStage.Running => L.Get("Settings.StageRunning"),
+            WslcLifecycleStage.Degraded => L.Get("Onboarding.StageDegraded"),
+            _ => L.Get("Onboarding.StageUnknown"),
         };
 
         DetailText = string.Join(
-            "、",
-            state.Features.Select(f => $"{f.DisplayName}：{(f.Enabled ? "已启用" : "未启用")}"));
+            L.Get("Onboarding.ListSeparator"),
+            state.Features.Select(f => L.GetFormat("Onboarding.FeatureState", f.DisplayName, f.Enabled ? L.Get("Onboarding.FeatureEnabled") : L.Get("Onboarding.FeatureDisabled"))));
 
         BuildSteps(state);
     }
@@ -126,14 +136,14 @@ public partial class OnboardingViewModel : ObservableObject
     private void BuildSteps(WslcProvisioningState state)
     {
         Steps.Clear();
-        Steps.Add(new OnboardingStep(1, "启用系统组件",
-            "虚拟机平台与 WSL 子系统组件",
+        Steps.Add(new OnboardingStep(1, L.Get("Settings.EnableComponents"),
+            L.Get("Onboarding.StepComponentsHint"),
             ComponentsEnabled ? "done" : "pending"));
-        Steps.Add(new OnboardingStep(2, "安装 WSL 容器组件",
-            "安装 wslc 与配套运行时",
+        Steps.Add(new OnboardingStep(2, L.Get("Onboarding.StepInstall"),
+            L.Get("Onboarding.StepInstallHint"),
             PackageInstalled ? "done" : (ComponentsEnabled ? "active" : "pending")));
-        Steps.Add(new OnboardingStep(3, "健康检查",
-            "确认会话管理器与数据面可用",
+        Steps.Add(new OnboardingStep(3, L.Get("Onboarding.StepHealth"),
+            L.Get("Onboarding.StepHealthHint"),
             ReadyToUse ? "done" : (PackageInstalled ? "active" : "pending")));
 
         CurrentStep = Steps.FirstOrDefault(s => s.State == "active")?.Index ?? (ReadyToUse ? 3 : 1);

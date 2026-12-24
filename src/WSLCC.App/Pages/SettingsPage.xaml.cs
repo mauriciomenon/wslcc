@@ -120,12 +120,12 @@ public sealed partial class SettingsPage : Page
     {
         var removeDataBox = new CheckBox
         {
-            Content = "同时删除容器数据目录（不可恢复）",
+            Content = L.Get("Settings.UninstallRemoveData"),
             IsChecked = false,
         };
         var dialog = new ContentDialog
         {
-            Title = "确认卸载 WSL 容器组件？",
+            Title = L.Get("Settings.UninstallDialogTitle"),
             Content = new StackPanel
             {
                 Spacing = 12,
@@ -133,14 +133,14 @@ public sealed partial class SettingsPage : Page
                 {
                     new TextBlock
                     {
-                        Text = "此操作将停止当前会话并卸载 WSL 容器组件。",
+                        Text = L.Get("Settings.UninstallDialogMessage"),
                         TextWrapping = TextWrapping.Wrap,
                     },
                     removeDataBox,
                 },
             },
-            PrimaryButtonText = "确认卸载",
-            CloseButtonText = "取消",
+            PrimaryButtonText = L.Get("Settings.UninstallDialogConfirm"),
+            CloseButtonText = L.Get("About.Cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
@@ -156,10 +156,10 @@ public sealed partial class SettingsPage : Page
     {
         var dialog = new ContentDialog
         {
-            Title = "确认清空审计记录？",
-            Content = "将删除本地数据库中的全部操作审计记录，此操作不可恢复。",
-            PrimaryButtonText = "清空",
-            CloseButtonText = "取消",
+            Title = L.Get("Settings.ClearAuditDialogTitle"),
+            Content = L.Get("Settings.ClearAuditDialogMessage"),
+            PrimaryButtonText = L.Get("Settings.ClearButton"),
+            CloseButtonText = L.Get("About.Cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };

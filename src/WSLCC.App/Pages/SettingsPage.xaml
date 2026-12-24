@@ -35,7 +35,7 @@
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Severity="Error"
-            Title="操作失败"
+            Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}"
             Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
         <!--  首页：分组的 SettingsCard 入口  -->
@@ -62,17 +62,17 @@
                 <TextBlock
                     Margin="0,0,0,8"
                     Style="{StaticResource TitleTextBlockStyle}"
-                    Text="设置" />
+                    Text="{loc:Tr Key=Settings.TitleText.Text}" />
 
                 <TextBlock
                     Margin="1,8,0,6"
                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                    Text="容器引擎与环境" />
+                    Text="{loc:Tr Key=Settings.EngineGroup}" />
 
                 <controls:SettingsCard
                     Click="OpenHosting_Click"
-                    Description="安装、升级、卸载与数据管理"
-                    Header="WSL 托管"
+                    Description="{loc:Tr Key=Settings.HostingHint}"
+                    Header="{loc:Tr Key=Settings.Hosting}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE7F1;" />
@@ -84,8 +84,8 @@
 
                 <controls:SettingsCard
                     Click="OpenSession_Click"
-                    Description="CPU、内存、存储路径、网络与凭据"
-                    Header="会话配置"
+                    Description="{loc:Tr Key=Settings.SessionHint}"
+                    Header="{loc:Tr Key=Settings.SessionSectionTitle.Text}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8B7;" />
@@ -95,7 +95,7 @@
                 <controls:SettingsCard
                     Click="OpenMirror_Click"
                     Description="{x:Bind ViewModel.MirrorSummary, Mode=OneWay}"
-                    Header="镜像与编排"
+                    Header="{loc:Tr Key=Settings.ImageCompose}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE8F4;" />
@@ -104,8 +104,8 @@
 
                 <controls:SettingsCard
                     Click="OpenWslc_Click"
-                    Description="检查并升级 WSL 容器组件"
-                    Header="wslc 管理"
+                    Description="{loc:Tr Key=Settings.WslcManagementHint}"
+                    Header="{loc:Tr Key=Settings.WslcSectionTitle.Text}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE946;" />
@@ -114,12 +114,12 @@
 
                 <TextBlock
                     Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                    Text="应用偏好" />
+                    Text="{loc:Tr Key=Settings.PreferencesGroup}" />
 
                 <controls:SettingsCard
                     Click="OpenStartup_Click"
                     Description="{x:Bind ViewModel.StartupSummary, Mode=OneWay}"
-                    Header="启动与托盘"
+                    Header="{loc:Tr Key=Settings.StartupTray}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE7E8;" />
@@ -129,7 +129,7 @@
                 <controls:SettingsCard
                     Click="OpenAppearance_Click"
                     Description="{x:Bind ViewModel.AppearanceSummary, Mode=OneWay}"
-                    Header="外观"
+                    Header="{loc:Tr Key=Settings.Appearance}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE790;" />
@@ -138,12 +138,12 @@
 
                 <TextBlock
                     Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                    Text="数据与维护" />
+                    Text="{loc:Tr Key=Settings.DataGroup}" />
 
                 <controls:SettingsCard
                     Click="OpenDatabase_Click"
-                    Description="查看数据库位置、统计信息与清理日志"
-                    Header="本地数据库"
+                    Description="{loc:Tr Key=Settings.DatabaseCardHint}"
+                    Header="{loc:Tr Key=Settings.DatabaseSectionTitle.Text}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
                         <FontIcon Glyph="&#xE74E;" />
@@ -174,7 +174,7 @@
                     Padding="8,6"
                     VerticalAlignment="Center"
                     Click="Back_Click"
-                    ToolTipService.ToolTip="返回设置首页">
+                    ToolTipService.ToolTip="{loc:Tr Key=Settings.BackTooltip}">
                     <FontIcon FontSize="14" Glyph="&#xE72B;" />
                 </Button>
                 <BreadcrumbBar
@@ -216,7 +216,7 @@
 
                         <controls:SettingsCard
                             Description="{x:Bind ViewModel.ProvisioningStage, Mode=OneWay}"
-                            Header="当前状态">
+                            Header="{loc:Tr Key=Settings.HostingStatus}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <ProgressRing
                                     Width="18"
@@ -229,14 +229,14 @@
                                     Text="{x:Bind ViewModel.ProvisioningVersion, Mode=OneWay}" />
                                 <Button
                                     Command="{x:Bind ViewModel.RefreshProvisioningCommand}"
-                                    Content="刷新"
+                                    Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
                                     IsEnabled="{x:Bind ViewModel.IsProvisioningBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
-                            Description="管理已安装程序只做状态展示；全盘托管接管安装与数据"
-                            Header="托管模式">
+                            Description="{loc:Tr Key=Settings.HostingModeHint}"
+                            Header="{loc:Tr Key=Settings.HostingMode}">
                             <ComboBox
                                 Width="200"
                                 DisplayMemberPath="Label"
@@ -246,59 +246,59 @@
 
                         <controls:SettingsCard
                             Description="{x:Bind ViewModel.ProvisioningMessage, Mode=OneWay}"
-                            Header="诊断与操作结果"
+                            Header="{loc:Tr Key=Settings.HostingResult}"
                             Visibility="{x:Bind ViewModel.HasProvisioningMessage, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="组件与生命周期" />
+                            Text="{loc:Tr Key=Settings.LifecycleGroup}" />
 
                         <controls:SettingsCard
-                            Description="虚拟机平台与 WSL 子系统；启用后通常需要重启"
-                            Header="启用系统组件">
+                            Description="{loc:Tr Key=Settings.EnableComponentsHint}"
+                            Header="{loc:Tr Key=Settings.EnableComponents}">
                             <Button
                                 Command="{x:Bind ViewModel.EnableComponentsCommand}"
-                                Content="启用"
+                                Content="{loc:Tr Key=Settings.EnableButton}"
                                 IsEnabled="{x:Bind ViewModel.IsProvisioningBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
-                            Description="优先使用 wsl --install / --update，失败时回退 MSI"
-                            Header="安装 / 升级">
+                            Description="{loc:Tr Key=Settings.InstallUpgradeHint}"
+                            Header="{loc:Tr Key=Settings.InstallUpgrade}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button
                                     Command="{x:Bind ViewModel.InstallWslCommand}"
-                                    Content="安装"
+                                    Content="{loc:Tr Key=Settings.InstallButton}"
                                     IsEnabled="{x:Bind ViewModel.IsProvisioningBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                                 <Button
                                     Command="{x:Bind ViewModel.UpgradeWslCommand}"
-                                    Content="升级"
+                                    Content="{loc:Tr Key=Settings.UpgradeButton}"
                                     IsEnabled="{x:Bind ViewModel.IsProvisioningBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
-                            Description="盘点会话数据、备份、恢复、清理孤儿目录与迁移存储路径"
-                            Header="数据管理">
-                            <Button Command="{x:Bind ViewModel.OpenDataManagementCommand}" Content="打开" />
+                            Description="{loc:Tr Key=Settings.DataManagementHint}"
+                            Header="{loc:Tr Key=DataManagement.Title}">
+                            <Button Command="{x:Bind ViewModel.OpenDataManagementCommand}" Content="{loc:Tr Key=Settings.OpenButton}" />
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
-                            Description="下次启动或立即重新走一遍初始化流程"
-                            Header="重新运行初始化引导">
-                            <Button Command="{x:Bind ViewModel.RerunOnboardingCommand}" Content="重新引导" />
+                            Description="{loc:Tr Key=Settings.RerunOnboardingHint}"
+                            Header="{loc:Tr Key=Settings.RerunOnboarding}">
+                            <Button Command="{x:Bind ViewModel.RerunOnboardingCommand}" Content="{loc:Tr Key=Settings.RerunOnboardingButton}" />
                         </controls:SettingsCard>
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="危险操作" />
+                            Text="{loc:Tr Key=Settings.DangerGroup}" />
 
                         <controls:SettingsCard
-                            Description="卸载容器组件；卸载前可选择是否同时删除容器数据"
-                            Header="卸载 WSL">
+                            Description="{loc:Tr Key=Settings.UninstallHint}"
+                            Header="{loc:Tr Key=Settings.Uninstall}">
                             <Button
                                 Click="UninstallWsl_Click"
-                                Content="卸载"
+                                Content="{loc:Tr Key=Settings.UninstallButton}"
                                 Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                 IsEnabled="{x:Bind ViewModel.IsProvisioningBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                         </controls:SettingsCard>
@@ -318,76 +318,76 @@
                         <TextBlock
                             Margin="1,4,0,6"
                             Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="基本与存储" />
+                            Text="{loc:Tr Key=Settings.BasicGroup}" />
 
-                        <controls:SettingsCard Description="留空使用 wslc 默认会话" Header="会话名称">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.SessionNameHint}" Header="{loc:Tr Key=Settings.SessionNameLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="如 wslcc-desktop"
+                                PlaceholderText="{loc:Tr Key=Settings.SessionNameBox.PlaceholderText}"
                                 Text="{x:Bind ViewModel.SessionName, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="会话 VHD 与容器数据的存放位置" Header="存储路径">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StoragePathHint}" Header="{loc:Tr Key=Settings.StoragePathLabel.Text}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBox
                                     Width="280"
-                                    PlaceholderText="如 %LOCALAPPDATA%\WslcData"
+                                    PlaceholderText="{loc:Tr Key=Settings.StoragePathBox.PlaceholderText}"
                                     Text="{x:Bind ViewModel.StoragePath, Mode=TwoWay}" />
-                                <Button Click="BrowseStoragePath_Click" Content="浏览..." />
+                                <Button Click="BrowseStoragePath_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="资源配额" />
+                            Text="{loc:Tr Key=HomePage.QuotaTitle.Text}" />
 
-                        <controls:SettingsCard Description="留空使用默认（全部核心）" Header="CPU 配额">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.CpuHint}" Header="{loc:Tr Key=Settings.CpuCountLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="留空使用默认"
+                                PlaceholderText="{loc:Tr Key=Settings.CpuCountBox.PlaceholderText}"
                                 Text="{x:Bind ViewModel.CpuCount, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="留空使用默认（物理内存一半）" Header="内存配额 (MB)">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.MemoryHint}" Header="{loc:Tr Key=Settings.MemoryMbLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="留空使用默认"
+                                PlaceholderText="{loc:Tr Key=Settings.MemoryMbBox.PlaceholderText}"
                                 Text="{x:Bind ViewModel.MemoryMb, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="留空使用默认 1TB" Header="最大磁盘配额">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.DiskHint}" Header="{loc:Tr Key=Settings.MaxStorageSizeLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="如 500GB"
+                                PlaceholderText="{loc:Tr Key=Settings.DiskExample}"
                                 Text="{x:Bind ViewModel.MaxStorageSize, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="空闲多久后回收会话 VM，留空使用默认" Header="空闲回收秒数">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.IdleHint}" Header="{loc:Tr Key=Settings.IdleTimeoutLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="如 30"
+                                PlaceholderText="{loc:Tr Key=Settings.IdleExample}"
                                 Text="{x:Bind ViewModel.IdleTimeout, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="网络与凭据" />
+                            Text="{loc:Tr Key=Settings.NetworkGroup}" />
 
-                        <controls:SettingsCard Description="container run -p 未指定地址时使用" Header="端口默认绑定地址">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.PortHint}" Header="{loc:Tr Key=Settings.BindingAddressLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="如 127.0.0.1"
+                                PlaceholderText="{loc:Tr Key=Settings.BindingAddressBox.PlaceholderText}"
                                 Text="{x:Bind ViewModel.BindingAddress, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="none 表示禁用" Header="宿主回环域名">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.LoopbackHint}" Header="{loc:Tr Key=Settings.HostLoopbackLabel.Text}">
                             <TextBox
                                 Width="280"
-                                PlaceholderText="如 host.wslc.internal"
+                                PlaceholderText="{loc:Tr Key=Settings.LoopbackExample}"
                                 Text="{x:Bind ViewModel.HostLoopback, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="镜像仓库登录凭据的存放方式" Header="凭据存储方式">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.CredentialHint}" Header="{loc:Tr Key=Settings.CredentialStoreLabel.Text}">
                             <ComboBox
                                 Width="280"
                                 DisplayMemberPath="Label"
@@ -398,20 +398,20 @@
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="配置文件" />
+                            Text="{loc:Tr Key=Settings.ConfigFileGroup}" />
 
-                        <controls:SettingsCard Description="{x:Bind ViewModel.SettingsFilePath}" Header="写入 settings.yaml">
+                        <controls:SettingsCard Description="{x:Bind ViewModel.SettingsFilePath}" Header="{loc:Tr Key=Settings.WriteSettingsFile}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <ProgressRing
                                     Width="18"
                                     Height="18"
                                     IsActive="{x:Bind ViewModel.IsSavingSession, Mode=OneWay}"
                                     Visibility="{x:Bind ViewModel.IsSavingSession, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
-                                <Button Command="{x:Bind ViewModel.OpenSettingsFileCommand}" Content="打开位置" />
-                                <Button Command="{x:Bind ViewModel.ResetSessionDefaultsCommand}" Content="恢复默认" />
+                                <Button Command="{x:Bind ViewModel.OpenSettingsFileCommand}" Content="{loc:Tr Key=Settings.OpenLocation}" />
+                                <Button Command="{x:Bind ViewModel.ResetSessionDefaultsCommand}" Content="{loc:Tr Key=Settings.RestoreDefault}" />
                                 <Button
                                     Command="{x:Bind ViewModel.SaveCommand}"
-                                    Content="保存配置"
+                                    Content="{loc:Tr Key=Settings.SaveButton.Content}"
                                     IsEnabled="{x:Bind ViewModel.IsSavingSession, Mode=OneWay, Converter={StaticResource InverseBool}}"
                                     Style="{StaticResource AccentButtonStyle}" />
                             </StackPanel>
@@ -429,23 +429,23 @@
                             </TransitionCollection>
                         </StackPanel.ChildrenTransitions>
 
-                        <controls:SettingsCard Description="拉取镜像时使用的镜像加速地址（失去焦点后自动保存）" Header="镜像加速源">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.MirrorAutoSaveHint}" Header="{loc:Tr Key=Settings.RegistryMirrorLabel.Text}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBox
                                     Width="280"
-                                    PlaceholderText="如 docker.1panel.live"
+                                    PlaceholderText="{loc:Tr Key=Settings.RegistryMirrorBox.PlaceholderText}"
                                     Text="{x:Bind ViewModel.RegistryMirror, Mode=TwoWay}" />
-                                <Button Command="{x:Bind ViewModel.ResetMirrorCommand}" Content="恢复默认" />
+                                <Button Command="{x:Bind ViewModel.ResetMirrorCommand}" Content="{loc:Tr Key=Settings.RestoreDefault}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="Compose 文件与项目数据的默认存放目录" Header="Compose 目录">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.ComposeDirectoryHint}" Header="{loc:Tr Key=Settings.ComposeDirectoryLabel.Text}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBox
                                     Width="280"
-                                    PlaceholderText="Compose 文件默认工作目录"
+                                    PlaceholderText="{loc:Tr Key=Settings.ComposeDirectoryBox.PlaceholderText}"
                                     Text="{x:Bind ViewModel.ComposeDirectory, Mode=TwoWay}" />
-                                <Button Click="BrowseComposeDirectory_Click" Content="浏览..." />
+                                <Button Click="BrowseComposeDirectory_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
                             </StackPanel>
                         </controls:SettingsCard>
                     </StackPanel>
@@ -464,9 +464,9 @@
                         <TextBlock
                             Margin="1,4,0,6"
                             Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="启动行为" />
+                            Text="{loc:Tr Key=Settings.StartupGroup}" />
 
-                        <controls:SettingsCard Description="随系统登录自动启动" Header="开机自动启动 WSLCC">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StartupHint}" Header="{loc:Tr Key=Settings.StartupToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.StartupEnabled, Mode=TwoWay}"
@@ -474,7 +474,7 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="自动启动上次仍在运行的容器" Header="启动软件时自动拉起容器">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StartupContainersToggle.OnContent}" Header="{loc:Tr Key=Settings.StartupContainersToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.StartupContainersEnabled, Mode=TwoWay}"
@@ -482,7 +482,7 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="启动后直接最小化，仅保留托盘图标" Header="启动时最小化到托盘">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StartMinimizedTrayHint}" Header="{loc:Tr Key=Settings.StartMinimized}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.StartMinimized, Mode=TwoWay}"
@@ -490,7 +490,7 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="后台检查 GitHub 新版本发布" Header="启动时自动检查更新">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.AutoCheckUpdateHint}" Header="{loc:Tr Key=Settings.AutoCheckUpdateToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.AutoCheckUpdate, Mode=TwoWay}"
@@ -500,9 +500,9 @@
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="托盘与关闭" />
+                            Text="{loc:Tr Key=Settings.TrayCloseGroup}" />
 
-                        <controls:SettingsCard Description="最小化到托盘时弹出气泡提示" Header="最小化到托盘时显示通知">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.MinimizeTrayNotifyHint}" Header="{loc:Tr Key=Settings.MinimizeTrayNotifyToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.MinimizeTrayNotify, Mode=TwoWay}"
@@ -510,7 +510,7 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="关闭则左键点击托盘图标直接打开主窗口" Header="托盘左键打开迷你面板">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.TrayPanelOffHint}" Header="{loc:Tr Key=Settings.TrayPanel}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.TrayMiniPanel, Mode=TwoWay}"
@@ -518,7 +518,7 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="点击主窗口关闭按钮时的默认行为" Header="关闭行为">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.CloseBehaviorHint}" Header="{loc:Tr Key=Settings.CloseBehaviorLabel.Text}">
                             <ComboBox
                                 Width="220"
                                 DisplayMemberPath="Label"
@@ -550,7 +550,7 @@
                                 SelectedValuePath="Value" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="浅色、深色或跟随系统" Header="主题色">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.ThemeHint}" Header="{loc:Tr Key=Settings.ThemeLabel}">
                             <ComboBox
                                 Width="200"
                                 DisplayMemberPath="Label"
@@ -559,7 +559,7 @@
                                 SelectedValuePath="Value" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="亚克力透出下方窗口；纯色可降低串流或低配环境的渲染开销" Header="背景材质">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.BackdropMaterialHint}" Header="{loc:Tr Key=Settings.BackdropLabel}">
                             <ComboBox
                                 Width="200"
                                 DisplayMemberPath="Label"
@@ -567,7 +567,7 @@
                                 SelectedIndex="{x:Bind ViewModel.BackdropStyle, Mode=TwoWay}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="选择导航栏显示在左侧还是顶部" Header="导航布局">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.NavLayoutHint}" Header="{loc:Tr Key=Settings.NavLayout}">
                             <ComboBox
                                 Width="200"
                                 DisplayMemberPath="Label"
@@ -587,7 +587,7 @@
                             </TransitionCollection>
                         </StackPanel.ChildrenTransitions>
 
-                        <controls:SettingsCard Description="本机已安装版本与 GitHub 最新正式版对比" Header="版本信息">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.VersionInfoHint}" Header="{loc:Tr Key=Settings.VersionInfo}">
                             <StackPanel Orientation="Horizontal" Spacing="20">
                                 <ProgressRing
                                     Width="18"
@@ -598,27 +598,27 @@
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="当前版本" />
+                                        Text="{loc:Tr Key=About.CurrentVersion}" />
                                     <TextBlock Text="{x:Bind ViewModel.WslcCurrentVersion, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="最新版本" />
+                                        Text="{loc:Tr Key=About.LatestVersion}" />
                                     <TextBlock Text="{x:Bind ViewModel.WslcLatestVersion, Mode=OneWay}" />
                                 </StackPanel>
                                 <Button
                                     VerticalAlignment="Center"
                                     Command="{x:Bind ViewModel.CheckWslcCommand}"
-                                    Content="检查更新"
+                                    Content="{loc:Tr Key=About.CheckUpdateButton.Content}"
                                     IsEnabled="{x:Bind ViewModel.IsWslcBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
                             Description="{x:Bind ViewModel.WslcActionMessage, Mode=OneWay}"
-                            Header="安装与升级">
+                            Header="{loc:Tr Key=Settings.InstallAndUpgrade}">
                             <Button
                                 Command="{x:Bind ViewModel.InstallWslcCommand}"
                                 Content="{x:Bind ViewModel.WslcActionText, Mode=OneWay}"
@@ -637,7 +637,7 @@
                             </TransitionCollection>
                         </StackPanel.ChildrenTransitions>
 
-                        <controls:SettingsCard Description="本地 SQLite 中保存的操作与状态记录数量" Header="数据统计">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StatsHint}" Header="{loc:Tr Key=Settings.Stats}">
                             <StackPanel Orientation="Horizontal" Spacing="20">
                                 <ProgressRing
                                     Width="18"
@@ -648,46 +648,46 @@
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="审计记录" />
+                                        Text="{loc:Tr Key=Settings.AuditCountLabel.Text}" />
                                     <TextBlock Text="{x:Bind ViewModel.AuditCount, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="拉取历史" />
+                                        Text="{loc:Tr Key=Settings.PullCountLabel.Text}" />
                                     <TextBlock Text="{x:Bind ViewModel.PullCount, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="容器快照" />
+                                        Text="{loc:Tr Key=Settings.SnapshotCountLabel.Text}" />
                                     <TextBlock Text="{x:Bind ViewModel.SnapshotCount, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
                                     <TextBlock
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        Text="文件大小" />
+                                        Text="{loc:Tr Key=Settings.FileSize}" />
                                     <TextBlock Text="{x:Bind ViewModel.DatabaseFileSize, Mode=OneWay}" />
                                 </StackPanel>
                                 <Button
                                     VerticalAlignment="Center"
                                     Command="{x:Bind ViewModel.RefreshDatabaseStatsCommand}"
-                                    Content="刷新"
+                                    Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
                                     IsEnabled="{x:Bind ViewModel.IsDatabaseBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </StackPanel>
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="{x:Bind ViewModel.DatabasePath, Mode=OneWay}" Header="数据库文件">
-                            <Button Command="{x:Bind ViewModel.OpenDatabaseFolderCommand}" Content="打开所在文件夹" />
+                        <controls:SettingsCard Description="{x:Bind ViewModel.DatabasePath, Mode=OneWay}" Header="{loc:Tr Key=Settings.DatabasePathLabel.Text}">
+                            <Button Command="{x:Bind ViewModel.OpenDatabaseFolderCommand}" Content="{loc:Tr Key=Settings.OpenContainingFolder}" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="清除本地记录的所有操作审计日志（不影响容器与设置）" Header="清空审计记录">
+                        <controls:SettingsCard Description="{loc:Tr Key=Settings.ClearAuditHint}" Header="{loc:Tr Key=Settings.ClearAudit}">
                             <Button
                                 Click="ClearAudit_Click"
-                                Content="清空"
+                                Content="{loc:Tr Key=Settings.ClearButton}"
                                 Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                 IsEnabled="{x:Bind ViewModel.IsDatabaseBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                         </controls:SettingsCard>

@@ -59,12 +59,12 @@ public sealed partial class OnboardingPage : Page
     {
         var dialog = new ContentDialog
         {
-            Title = "初始化尚未完成",
+            Title = L.Get("Onboarding.IncompleteTitle"),
             Content = string.IsNullOrEmpty(ViewModel.RebootHintText)
-                ? "WSL 容器环境还没有就绪。可以现在完成安装，或先跳过，下次启动时会再次提示。"
+                ? L.Get("Onboarding.IncompleteMessage")
                 : ViewModel.RebootHintText,
-            PrimaryButtonText = "继续处理",
-            CloseButtonText = "稍后再说",
+            PrimaryButtonText = L.Get("Onboarding.IncompleteContinue"),
+            CloseButtonText = L.Get("Onboarding.Later"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };

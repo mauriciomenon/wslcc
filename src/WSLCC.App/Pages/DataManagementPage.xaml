@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:loc="using:WSLCC_App"
     xmlns:vm="using:WSLCC.App.ViewModels"
     mc:Ignorable="d"
     x:DataType="vm:DataManagementViewModel">
@@ -22,7 +23,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="数据管理" />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=DataManagement.Title}" />
                 <TextBlock
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -33,7 +34,7 @@
                 Orientation="Horizontal"
                 Spacing="8"
                 VerticalAlignment="Center">
-                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="刷新" />
+                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=HomePage.RefreshButton.Content}" />
             </StackPanel>
         </Grid>
 
@@ -43,13 +44,13 @@
                 IsOpen="{x:Bind ViewModel.HasMessage, Mode=OneWay}"
                 Message="{x:Bind ViewModel.Message, Mode=OneWay}"
                 Severity="Informational"
-                Title="结果" />
+                Title="{loc:Tr Key=DataManagement.ResultTitle}" />
             <InfoBar
                 IsClosable="True"
                 IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                 Severity="Error"
-                Title="操作失败" />
+                Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}" />
             <ProgressBar IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
         </StackPanel>
 
@@ -57,7 +58,7 @@
             <StackPanel Spacing="12">
                 <Grid Padding="16" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="会话数据" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=DataManagement.SessionData}" />
                         <TextBlock
                             Style="{StaticResource SecondaryForegroundTextStyle}"
                             Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" />
@@ -80,65 +81,65 @@
 
                 <Grid Padding="16" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="备份与恢复" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=DataManagement.BackupRestore}" />
                         <TextBlock
                             Style="{StaticResource SecondaryForegroundTextStyle}"
-                            Text="备份会复制全部会话 VHDX 与 settings.yaml 到指定目录。"
+                            Text="{loc:Tr Key=DataManagement.BackupHint}"
                             TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
                                 x:Name="BackupPathBox"
-                                Header="备份目录"
-                                PlaceholderText="如 D:\WSLCC-Backup" />
+                                Header="{loc:Tr Key=DataManagement.BackupPath}"
+                                PlaceholderText="{loc:Tr Key=DataManagement.BackupPathExample}" />
                             <Button
                                 VerticalAlignment="Bottom"
                                 Command="{x:Bind ViewModel.BackupCommand}"
-                                Content="备份" />
+                                Content="{loc:Tr Key=DataManagement.BackupButton}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
                                 x:Name="RestorePathBox"
-                                Header="恢复来源"
-                                PlaceholderText="选择备份目录" />
+                                Header="{loc:Tr Key=DataManagement.RestorePath}"
+                                PlaceholderText="{loc:Tr Key=DataManagement.RestorePathHint}" />
                             <Button
                                 VerticalAlignment="Bottom"
                                 Command="{x:Bind ViewModel.RestoreCommand}"
-                                Content="恢复" />
+                                Content="{loc:Tr Key=DataManagement.RestoreButton}" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
 
                 <Grid Padding="16" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="迁移存储路径" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=DataManagement.Migrate}" />
                         <TextBlock
                             Style="{StaticResource SecondaryForegroundTextStyle}"
-                            Text="官方说明：修改 storagePath 不会移动已有数据。本操作会先复制会话数据到新路径并校验大小，再更新配置；原数据保留，确认无误后可手动删除。"
+                            Text="{loc:Tr Key=DataManagement.MigrateHint}"
                             TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox
                                 Width="360"
                                 x:Name="MigratePathBox"
-                                Header="新存储路径"
-                                PlaceholderText="必须是真实目录，不能是 junction 或符号链接" />
+                                Header="{loc:Tr Key=DataManagement.MigratePath}"
+                                PlaceholderText="{loc:Tr Key=DataManagement.MigratePathHint}" />
                             <Button
                                 VerticalAlignment="Bottom"
                                 Command="{x:Bind ViewModel.MigrateCommand}"
-                                Content="迁移" />
+                                Content="{loc:Tr Key=DataManagement.MigrateButton}" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
 
                 <Grid Padding="16" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="清理孤儿目录" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=DataManagement.CleanOrphans}" />
                         <TextBlock
                             Style="{StaticResource SecondaryForegroundTextStyle}"
                             Text="{x:Bind ViewModel.OrphanText, Mode=OneWay}"
                             TextWrapping="Wrap" />
-                        <Button Command="{x:Bind ViewModel.CleanOrphansCommand}" Content="清理" />
+                        <Button Command="{x:Bind ViewModel.CleanOrphansCommand}" Content="{loc:Tr Key=DataManagement.CleanButton}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>
