@@ -1553,7 +1553,7 @@ public static class AppStrings
         ["ContainersPage.CreateCommandPlaceholder"] = "Ex.: nginx -g 'daemon off;' (vazio: padrao da imagem)",
         ["ContainersPage.CreateContainerTitle"] = "Criar conteiner",
         ["ContainersPage.CreateDetached"] = "Executar em segundo plano (-d)",
-        ["ContainersPage.CreateEnvPlaceholder"] = "Variaveis de ambiente, ex.: TZ=Asia/Shanghai (separe por virgulas)",
+        ["ContainersPage.CreateEnvPlaceholder"] = "Variaveis, ex.: TZ=America/Sao_Paulo (separe por virgulas)",
         ["ContainersPage.CreateImagePlaceholder"] = "Imagem, ex.: nginx:latest",
         ["ContainersPage.CreateNamePlaceholder"] = "Nome do conteiner (opcional)",
         ["ContainersPage.CreatePortsPlaceholder"] = "Mapeamento de portas, ex.: 8080:80 (separe por virgulas)",
