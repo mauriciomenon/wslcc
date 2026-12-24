@@ -1,8 +1,9 @@
 <div align="center">
   <img src="src/WSLCC.App/Assets/AppIcon.png" alt="WSLCC" width="120" />
-  <p><strong>WSLCC | 仅用于翻译的分支</strong></p>
+  <p><strong>WSLCC | 支持葡萄牙语 (pt-BR) 的分支，包含自己的修复和功能</strong></p>
   <h1><a href="https://github.com/iwvw/wslcc">原项目：iwvw/wslcc</a></h1>
-  <p>WSLCC 由 iwvw 和原项目的贡献者开发。本分支将界面和文档翻译为巴西葡萄牙语和英语。</p>
+  <p>WSLCC 由 iwvw 和原项目的贡献者开发。本分支将界面和文档翻译为巴西葡萄牙语和英语，并修复缺陷、增加功能。</p>
+  <p>应用语言：portugues (pt-BR)、English、简体中文</p>
 </div>
 
 [Portugues (Brasil)](README.md) | [English](README.en.md) | [简体中文](README.zh-CN.md)

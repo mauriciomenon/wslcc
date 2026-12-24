@@ -1,8 +1,9 @@
 <div align="center">
   <img src="src/WSLCC.App/Assets/AppIcon.png" alt="WSLCC" width="120" />
-  <p><strong>WSLCC | Fork dedicado exclusivamente a traducao pt-br/en, sem alteracoes no codigo</strong></p>
+  <p><strong>WSLCC | Fork em portugues (pt-BR), com correcoes e recursos proprios</strong></p>
   <h1><a href="https://github.com/iwvw/wslcc">Projeto original: iwvw/wslcc</a></h1>
-  <p>O WSLCC foi desenvolvido por iwvw e pelos colaboradores do projeto original. Este fork traduz a interface e a documentacao para portugues do Brasil e ingles.</p>
+  <p>O WSLCC foi desenvolvido por iwvw e pelos colaboradores do projeto original. Este fork traduz a interface e a documentacao para portugues do Brasil e ingles, corrige defeitos e acrescenta recursos.</p>
+  <p>Idiomas do aplicativo: portugues (pt-BR), English, 简体中文</p>
 </div>
 
 [Portugues (Brasil)](README.md) | [English](README.en.md) | [简体中文](README.zh-CN.md)
