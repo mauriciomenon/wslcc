@@ -9,6 +9,8 @@ using WSLCC.Data;
 // but they start the WSL container session when it is stopped). CI has no wslc and never passes --live.
 const string LiveSwitch = "--live";
 
+if (args.Contains(ProcessTests.HoldSwitch)) return ProcessTests.HoldHandles();
+
 // Several tests hold a file for as long as the operation takes: it must give up soon.
 HeldFile.Patience = TimeSpan.FromMilliseconds(300);
 
@@ -24,11 +26,16 @@ List<(string Name, Action Run)> tests =
     ("runner: a non-zero exit code is a failure in any language", RunnerTests.NonZeroExitCodeIsFailure),
     ("runner: the error code is found without the translated label", RunnerTests.FindsErrorCodeWithoutLabel),
     ("runner: a lower-case name on the error stream is not an error code", RunnerTests.LowerCaseNameIsNotAnErrorCode),
+    ("runner: access denied is not the network, and a missing container is not a missing wslc", RunnerTests.TellsCausesApart),
+    ("runner: a code in parts is read whole, and a code of wslc wins over the labelled one", RunnerTests.ReadsLabelledCodes),
+    ("runner: a name with a number after E_ is not an error code", RunnerTests.NameWithNumberIsNotAnErrorCode),
     ("process: a non-zero exit code throws, also with nothing on the error stream", ProcessTests.NonZeroExitCodeThrows),
     ("process: a probe returns the output whatever the exit code", ProcessTests.ProbeReturnsOutput),
     ("process: the lines of both streams and the exit code reach the caller", ProcessTests.StreamsLinesAndExitCode),
     ("process: an exception of a line callback reaches the caller", ProcessTests.CallbackExceptionReachesCaller),
     ("process: a cancelled stream stops the program", ProcessTests.CancelStopsTheProgram),
+    ("process: a cancelled program has ended when its caller is back", ProcessTests.CancelWaitsForTheEnd),
+    ("process: a program in a folder that does not exist is not found", ProcessTests.MissingFolderIsNotFound),
     ("process: an error at the start of a long stream is a failure", ProcessTests.EarlyErrorIsKept),
     ("history: only the last listing says which containers were running", HistoryTests.OnlyTheLastListingCounts),
     ("images: an image without a repository is named by its ID", ImageTests.ImageWithoutRepositoryIsNamedByItsId),
@@ -225,6 +232,34 @@ internal static class RunnerTests
             WslcErrorText.ExtractCode("NODE_E_1 nao encontrado. WSLC_E_CONTAINER_NOT_FOUND"),
             "code of a message that also has the name NODE_E_1");
     }
+
+    public static void TellsCausesApart()
+    {
+        Check.True(!WslcErrorText.MayBeNetwork("拒绝访问。"), "access denied is not the network");
+        foreach (var refused in new[] { "由于目标计算机积极拒绝，无法连接。", "连接被拒绝", "服务器拒绝连接", "connection refused" })
+            Check.True(WslcErrorText.MayBeNetwork(refused), $"a refused connection: {refused}");
+
+        Check.True(!WslcErrorText.IsWslcMissing("Container 'web-1' not found."), "a container that is missing");
+        Check.True(WslcErrorText.IsWslcMissing("bash: wslc: command not found"), "a command that is missing");
+        foreach (var table in new[] { WSLCC.Core.CoreStrings.Zh, WSLCC.Core.CoreStrings.En, WSLCC.Core.CoreStrings.PtBr })
+            Check.True(WslcErrorText.IsWslcMissing(table["Runner.NotFound"]), $"the text of this app: {table["Runner.NotFound"]}");
+    }
+
+    public static void ReadsLabelledCodes()
+    {
+        Check.Equal("Wsl/Service/E_FAIL", WslcErrorText.ExtractCode("Error code: Wsl/Service/E_FAIL"), "a code in parts");
+        Check.Equal(
+            "WSLC_E_CONTAINER_NOT_FOUND",
+            WslcErrorText.ExtractCode("Error code: Wsl/E_FAIL\nWSLC_E_CONTAINER_NOT_FOUND"),
+            "the code of wslc after another labelled one");
+        Check.Equal(
+            "WSLC_E_IMAGE_NOT_FOUND",
+            WslcErrorText.ExtractCode("WSLC_E_NAME not found. Error code: WSLC_E_IMAGE_NOT_FOUND"),
+            "of two codes of wslc, the labelled one");
+    }
+
+    public static void NameWithNumberIsNotAnErrorCode()
+        => Check.Equal(null, WslcErrorText.ExtractCode("NODE_E_1 nao encontrado."), "a message whose only candidate is a name");
 }
 
 /// <summary>The process code of the runner, with cmd.exe and ping.exe in the place of wslc: CI has no wslc.</summary>
@@ -237,6 +272,9 @@ internal static class ProcessTests
 
     // ping would run for 60 seconds; the test passes only when the cancellation stops it.
     private static readonly string[] LongPing = ["-n", "60", "127.0.0.1"];
+
+    public const string HoldSwitch = "--hold-handles";
+    private const int HeldHandles = 400_000;
 
     private static WslcRunner Shell() => new(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe");
 
@@ -312,6 +350,70 @@ internal static class ProcessTests
             return;
         }
         throw new InvalidOperationException("the cancelled stream ended without an OperationCanceledException");
+    }
+
+    /// <summary>This program in the place of one that Windows needs a moment to end, because of all it has open.</summary>
+    public static int HoldHandles()
+    {
+        var handles = Enumerable.Range(0, HeldHandles).Select(_ => new EventWaitHandle(false, EventResetMode.ManualReset)).ToList();
+        Thread.Sleep(StopLimit);
+        GC.KeepAlive(handles);
+        return 0;
+    }
+
+    public static void CancelWaitsForTheEnd()
+    {
+        WaitsForTheEnd((runner, ct) => runner.RunAsync([HoldSwitch], ct: ct));
+        WaitsForTheEnd((runner, ct) => runner.StreamLinesAsync([HoldSwitch], _ => { }, _ => { }, ct));
+
+        static void WaitsForTheEnd(Func<WslcRunner, CancellationToken, Task> run)
+        {
+            var program = Environment.ProcessPath!;
+            using var cancel = new CancellationTokenSource();
+            var running = run(new WslcRunner(program), cancel.Token);
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            System.Diagnostics.Process? holder;
+            while ((holder = Array.Find(
+                System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(program)),
+                process => process.HandleCount > HeldHandles)) is null)
+                Check.True(started.Elapsed < StopLimit, "the program did not start");
+
+            cancel.Cancel();
+            var cancelled = false;
+            try { running.GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { cancelled = true; }
+            // Not HasExited: that is true as soon as Windows accepts the kill.
+            Check.True(cancelled && holder.WaitForExit(0), "the program has ended when the caller gets the cancellation");
+        }
+    }
+
+    public static void MissingFolderIsNotFound()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "wslcc-no-such-folder", "wslc.exe");
+        IsNotFound(missing);
+
+        // Windows says "file not found" for the path itself, and "path not found" for a link that leads to it.
+        var link = Path.Combine(Path.GetTempPath(), $"wslcc-link-{Guid.NewGuid():N}.exe");
+        try
+        {
+            File.CreateSymbolicLink(link, missing);
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine($"      the case of the link did not run: {ex.Message}");
+            return;
+        }
+
+        try { IsNotFound(link); }
+        finally { File.Delete(link); }
+
+        static void IsNotFound(string program)
+        {
+            var message = string.Empty;
+            try { new WslcRunner(program).RunAsync([]).GetAwaiter().GetResult(); }
+            catch (WslcCliException ex) { message = ex.Message; }
+            Check.Equal(WSLCC.Core.CoreText.Get("Runner.NotFound", program), message, "message");
+        }
     }
 
     private static HashSet<int> RunningPings()

@@ -21,6 +21,13 @@ public sealed class WslcRunner
     // Characters kept from the end of each stream of a streamed command.
     private const int StreamTailLimit = 8192;
 
+    // Windows errors of a program that is not there.
+    private const int FileNotFoundError = 2;
+    private const int PathNotFoundError = 3;
+
+    // The most that a cancellation waits for the program to end.
+    private static readonly TimeSpan KillLimit = TimeSpan.FromSeconds(5);
+
     private readonly string? _executable;
 
     private string? _session;
@@ -52,7 +59,7 @@ public sealed class WslcRunner
         }
         catch (OperationCanceledException)
         {
-            KillProcessTree(process);
+            KillAndWait(process);
             throw;
         }
 
@@ -141,7 +148,7 @@ public sealed class WslcRunner
         }
         catch (OperationCanceledException)
         {
-            KillProcessTree(process);
+            KillAndWait(process);
             throw;
         }
 
@@ -190,7 +197,7 @@ public sealed class WslcRunner
             return Process.Start(psi)
                 ?? throw new WslcCliException(CoreText.Get("Runner.StartFailed"));
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 2)
+        catch (Win32Exception ex) when (ex.NativeErrorCode is FileNotFoundError or PathNotFoundError)
         {
             throw new WslcCliException(CoreText.Get("Runner.NotFound", psi.FileName));
         }
@@ -243,6 +250,14 @@ public sealed class WslcRunner
             if (File.Exists(candidate)) return candidate;
         }
         return null;
+    }
+
+    // Whoever cancels may delete the files of the program next. Not WaitForExitAsync: it is content as soon as Windows
+    // accepts the kill, while the program still has its files open.
+    private static void KillAndWait(Process process)
+    {
+        KillProcessTree(process);
+        process.WaitForExit(KillLimit);
     }
 
     internal static void KillProcessTree(Process process)

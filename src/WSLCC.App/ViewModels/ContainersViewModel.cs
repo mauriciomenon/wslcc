@@ -142,6 +142,7 @@ public partial class ContainersViewModel : ObservableObject
 
             // 软刷新时统计失败不应影响列表展示，单独兜住。
             IReadOnlyDictionary<string, ContainerStats> stats;
+            string? statsError = null;
             try
             {
                 stats = await _containers.GetStatsAsync();
@@ -149,12 +150,12 @@ public partial class ContainersViewModel : ObservableObject
             catch (Exception ex)
             {
                 stats = new Dictionary<string, ContainerStats>(StringComparer.OrdinalIgnoreCase);
+                statsError = ex.Message;
                 if (ex.Message != _lastStatsError)
                 {
                     _lastStatsError = ex.Message;
                     global::WSLCC_App.App.WriteLog($"容器统计获取失败：{ex}");
                 }
-                CheckReparseWarning(ex.Message);
             }
 
             var snapshotPorts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -166,6 +167,7 @@ public partial class ContainersViewModel : ObservableObject
             }
 
             if (load != _lastLoad) return;
+            if (statsError is not null) CheckReparseWarning(statsError);
             MergeContainers(list, snapshotPorts);
             foreach (var item in Containers)
             {

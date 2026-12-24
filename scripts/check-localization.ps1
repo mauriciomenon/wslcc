@@ -24,8 +24,10 @@ $xamlCommentPattern = '(?s)<!--.*?-->'
 # A key can also reach L.Get through a variable or a ?: operator. Every literal with the shape of a key counts, when its
 # first part is one that the tables use.
 $literalKeyPattern = '"([A-Z][A-Za-z]+(?:\.[A-Za-z0-9]+)+)"'
-$plainCallPattern = '\b(?:L|CoreText)\.Get\s*\(\s*"([^"]+)"\s*\)'
-$formatCallPattern = '\b(?:L\.GetFormat\s*\(\s*"([^"]+)"|CoreText\.Get\s*\(\s*"([^"]+)"\s*,)'
+$plainCallPattern = '\b(?:L\.Get(?:Format)?|CoreText\.Get)\s*\(\s*"([^"]+)"\s*\)'
+$argumentPattern = '(?:[^,()]|\([^()]*\))*'
+$formatCallPattern = "\b(?:L\.GetFormat|CoreText\.Get)\s*\(\s*($argumentPattern),"
+$typeArgumentsPattern = '<(?:[^<>]|<[^<>]*>)*>'
 # Chinese text in the Core is allowed where the output of wslc is compared, and in the issue report, which goes to the upstream project.
 $coreTextPattern = '"[^"]*[\u4e00-\u9fff][^"]*"'
 $coreAllowedPattern = '^\s*(//|\*|/\*)'
@@ -33,8 +35,8 @@ $coreAllowedPattern = '^\s*(//|\*|/\*)'
 # and in the comments of a new settings.yaml. It is found by a capital word with two lower-case words after it.
 $coreSentencePattern = '"[^"]*\b[A-Z][a-z]+( [a-z]+){2,}'
 $coreSentenceAllowedPattern = '^\s*(//|\*|/\*)|InvalidOperationException\(|nameof\(|"# '
-# PowerShell fills the placeholder of this one in, inside the elevated script.
-$filledLaterKeys = @('Provision.MsiNotSigned')
+# PowerShell fills the placeholder of this one in, inside the elevated script of this file.
+$filledLaterKeys = @{ 'Provision.MsiNotSigned' = 'WslcProvisioningService.cs' }
 $coreAllowedFiles = @('IssueReportBuilder.cs', 'WslcErrorText.cs')
 
 $problems = [System.Collections.Generic.List[string]]::new()
@@ -44,6 +46,21 @@ function Get-FormatIndices([string]$value) {
         if ($match.Groups[1].Success) { [int]$match.Groups[1].Value }
     }
     return (@($indices) | Sort-Object -Unique) -join ','
+}
+
+# The literals in the first argument of a call. When it is a variable: the ones that the file puts in it, with an
+# assignment or, for a parameter, in the calls of its method.
+function Get-KeyLiterals([string]$content, [string]$argument) {
+    $texts = @($argument)
+    if ($argument -match '^\w+$') {
+        $texts = @([regex]::Matches($content, "\b$argument\s*=(?![=>])[^;]*") | ForEach-Object { $_.Value })
+        foreach ($method in [regex]::Matches($content, "\b(\w+)\s*\(([^()]*)\bstring\s+$argument\b")) {
+            $position = ($method.Groups[2].Value -replace $typeArgumentsPattern).Split(',').Count - 1
+            $callPattern = "\b$($method.Groups[1].Value)\s*\((?:$argumentPattern,){$position}($argumentPattern)"
+            $texts += [regex]::Matches($content, $callPattern) | ForEach-Object { $_.Groups[1].Value }
+        }
+    }
+    foreach ($text in $texts) { [regex]::Matches($text, '"([^"]+)"') | ForEach-Object { $_.Groups[1].Value } }
 }
 
 $keyCount = 0
@@ -109,11 +126,15 @@ foreach ($project in $projects) {
             }
             foreach ($match in [regex]::Matches($content, $plainCallPattern)) {
                 $key = $match.Groups[1].Value
-                if ($key -notin $filledLaterKeys -and $reference.ContainsKey($key) -and (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' has a placeholder and gets no value") }
+                if ($filledLaterKeys[$key] -ne $file.Name -and $reference.ContainsKey($key) -and (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' has a placeholder and gets no value") }
             }
             foreach ($match in [regex]::Matches($content, $formatCallPattern)) {
-                $key = $match.Groups[1].Value + $match.Groups[2].Value
-                if ($reference.ContainsKey($key) -and -not (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' gets a value and has no placeholder") }
+                $argument = $match.Groups[1].Value.Trim()
+                $keys = @(Get-KeyLiterals $content $argument)
+                if ($keys.Count -eq 0) { $problems.Add("${relative}: no key found in the file for '$argument'") }
+                foreach ($key in $keys) {
+                    if ($reference.ContainsKey($key) -and -not (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' gets a value and has no placeholder") }
+                }
             }
         }
         if ($project.Dir -eq 'WSLCC.Core' -and $file.Name -notin $coreAllowedFiles) {

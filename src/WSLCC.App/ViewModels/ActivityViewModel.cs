@@ -11,7 +11,12 @@ namespace WSLCC.App.ViewModels;
 internal static class ResultText
 {
     /// <summary>The database keeps the result in English.</summary>
-    public static string Of(string result) => result == "success" ? L.Get("Result.success") : L.Get("Result.failure");
+    public static string Of(string result) => result switch
+    {
+        "success" => L.Get("Result.success"),
+        "failure" => L.Get("Result.failure"),
+        _ => result,
+    };
 }
 
 public sealed partial class AuditLogItemViewModel : ObservableObject

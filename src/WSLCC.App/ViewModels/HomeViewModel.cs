@@ -14,6 +14,8 @@ public partial class HomeViewModel : ObservableObject
     private static readonly TimeSpan SessionPollInterval = TimeSpan.FromSeconds(2);
 
     private readonly WslcHost _host;
+    private Task _load = Task.CompletedTask;
+    private bool _loadAgain;
     private bool _measureAgain;
 
     [ObservableProperty]
@@ -170,9 +172,35 @@ public partial class HomeViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
 
-    public async Task LoadAsync()
+    /// <summary>What is asked for during a load runs once after it, and whoever asked waits for that one.</summary>
+    public Task LoadAsync()
+    {
+        _loadAgain = IsLoading;
+        return IsLoading ? _load : _load = LoadUntilCurrentAsync();
+    }
+
+    private async Task LoadUntilCurrentAsync()
     {
         IsLoading = true;
+        try
+        {
+            do
+            {
+                _loadAgain = false;
+                await LoadOnceAsync();
+            }
+            while (_loadAgain);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+        // Takes some seconds: the rest of the page does not wait for it.
+        _ = MeasureUsageAsync();
+    }
+
+    private async Task LoadOnceAsync()
+    {
         HasError = false;
         HasGuidance = false;
         HasStatus = false;
@@ -227,12 +255,6 @@ public partial class HomeViewModel : ObservableObject
             HasError = true;
             BuildGuidance(ex.Message);
         }
-        finally
-        {
-            IsLoading = false;
-        }
-        // Takes some seconds: the rest of the page does not wait for it.
-        _ = MeasureUsageAsync();
     }
 
     private async Task MeasureUsageAsync()

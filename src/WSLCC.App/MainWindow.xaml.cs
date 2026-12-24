@@ -74,6 +74,7 @@ public sealed partial class MainWindow : Window
     }
 
     private int _pendingBackdropStyle = -1;
+    private bool _hasBackdropStyle;
 
     private void CreateTrayIcon()
     {
@@ -384,6 +385,7 @@ public sealed partial class MainWindow : Window
     /// <summary>背景材质：0=亚克力，1=Mica，2=纯色。不支持的会回退。</summary>
     public void ApplyBackdropStyle(int style)
     {
+        _hasBackdropStyle = true;
         if (Content is not FrameworkElement root || !root.IsLoaded)
         {
             _pendingBackdropStyle = style;
@@ -421,7 +423,9 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            ApplyBackdropStyle(await WslcHost.Default.Settings.GetBackdropStyleAsync());
+            var saved = await WslcHost.Default.Settings.GetBackdropStyleAsync();
+            // One that the user chose while this was read is newer.
+            if (!_hasBackdropStyle) ApplyBackdropStyle(saved);
             var theme = await WslcHost.Default.Settings.GetThemeAsync();
             global::WSLCC_App.App.ApplyTheme(theme);
         }

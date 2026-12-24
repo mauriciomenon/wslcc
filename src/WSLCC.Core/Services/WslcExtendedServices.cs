@@ -174,7 +174,7 @@ public sealed class WslcSystemService : IWslcSystemService
             var sessions = await ListSessionsAsync(ct).ConfigureAwait(false);
             return sessions.Any(session => session.Name.Equals(configuredName, StringComparison.OrdinalIgnoreCase)) ? configuredName : null;
         }
-        catch (WslcCliException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // wslc that cannot list its sessions still has a default one.
             return null;

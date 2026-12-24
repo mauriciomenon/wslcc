@@ -37,31 +37,33 @@ public sealed class WslcUsageService : IWslcUsageService
 
     public async Task<UsageOverview> GetOverviewAsync(CancellationToken ct = default)
     {
-        var distrosTask = GuardAsync(() => MeasureDistrosAsync(ct));
-        var containersTask = GuardAsync(() => MeasureContainersAsync(ct));
-        var distros = await distrosTask.ConfigureAwait(false);
-        var containers = await containersTask.ConfigureAwait(false);
-
-        var errors = new[] { distros.Error, containers.Error }.OfType<string>().ToList();
+        var parts = await Task.WhenAll(
+            GuardAsync(() => MeasureDistrosAsync(ct), ct), GuardAsync(() => MeasureContainersAsync(ct), ct)).ConfigureAwait(false);
+        var (distros, containers) = (parts[0], parts[1]);
         return new UsageOverview(
             [.. distros.Rows.Concat(containers.Rows).OrderByDescending(row => row.MemoryBytes)],
             distros.Vm,
             containers.Vm,
-            errors.Count > 0 ? string.Join(Environment.NewLine, errors) : null);
+            JoinErrors(distros.Error, containers.Error));
     }
 
     // WSL that does not answer must not hide what the containers use, nor the other way round.
-    private static async Task<Part> GuardAsync(Func<Task<Part>> measure)
+    private static async Task<Part> GuardAsync(Func<Task<Part>> measure, CancellationToken ct)
     {
         try
         {
             return await measure().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return new Part([], null, ex.Message);
+            // A cancellation that the caller did not ask for is the time limit of this part.
+            return new Part([], null, ex is OperationCanceledException ? CoreText.Get("Usage.TimedOut") : ex.Message);
         }
     }
+
+    // Two questions to one program that does not answer fail with the same words: these are shown once.
+    private static string? JoinErrors(params IEnumerable<string?> errors)
+        => string.Join(Environment.NewLine, errors.OfType<string>().Distinct()) is { Length: > 0 } text ? text : null;
 
     private async Task<Part> MeasureDistrosAsync(CancellationToken ct)
     {
@@ -72,23 +74,28 @@ public sealed class WslcUsageService : IWslcUsageService
         {
             var usage = await _distros.GetUsageAsync(distro.Name, ct).ConfigureAwait(false);
             return new Part([new UsageRow(distro.Name, false, usage.CpuPercent, usage.MemoryBytes)], usage.Vm);
-        }))).ConfigureAwait(false);
-        var errors = running.Zip(parts).Where(pair => pair.Second.Error is not null).Select(pair => $"{pair.First.Name}: {pair.Second.Error}").ToList();
+        }, ct))).ConfigureAwait(false);
         return new Part(
             [.. parts.SelectMany(part => part.Rows)],
             parts.Select(part => part.Vm).FirstOrDefault(vm => vm is not null),
-            errors.Count > 0 ? string.Join(Environment.NewLine, errors) : null);
+            JoinErrors(running.Zip(parts).Where(pair => pair.Second.Error is not null).Select(pair => $"{pair.First.Name}: {pair.Second.Error}")));
     }
 
     private async Task<Part> MeasureContainersAsync(CancellationToken ct)
     {
         if ((await _system.ListSessionsAsync(ct).ConfigureAwait(false)).Count == 0) return new Part([], null);
-        var statsTask = _containers.GetStatsAsync(ct);
-        var memory = await _runner.RunAsync(["system", "session", "run", "cat", "/proc/meminfo"], ct: ct).ConfigureAwait(false);
-        var stats = await statsTask.ConfigureAwait(false);
-        return new Part(
-            [.. stats.Values.Select(stat => new UsageRow(stat.Name, true, ParsePercent(stat.CpuPerc), ByteSize.Parse(stat.MemUsage.Split('/')[0])))],
-            LinuxProcessSampler.ParseMemory(memory));
+        // Each question on its own: the containers count without the memory of their virtual machine, and it without them.
+        var parts = await Task.WhenAll(
+            GuardAsync(async () =>
+            {
+                var stats = await _containers.GetStatsAsync(ct).ConfigureAwait(false);
+                return new Part(
+                    [.. stats.Values.Select(stat => new UsageRow(stat.Name, true, ParsePercent(stat.CpuPerc), ByteSize.Parse(stat.MemUsage.Split('/')[0])))],
+                    null);
+            }, ct),
+            GuardAsync(async () => new Part([], LinuxProcessSampler.ParseMemory(await _runner.RunAsync(
+                ["system", "session", "run", "cat", "/proc/meminfo"], ct: ct).ConfigureAwait(false))), ct)).ConfigureAwait(false);
+        return new Part(parts[0].Rows, parts[1].Vm, JoinErrors(parts[0].Error, parts[1].Error));
     }
 
     private static double ParsePercent(string text)

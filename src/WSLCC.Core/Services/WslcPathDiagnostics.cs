@@ -73,6 +73,9 @@ public static class WslcStorageLocations
     // A copy or a new settings.yaml is written under this name beside its target and renamed when complete.
     internal const string PartialSuffix = ".partial";
 
+    // A file that a copy replaces waits under this name until every copy of the operation is in its place.
+    internal const string ReplacedSuffix = ".replaced";
+
     /// <summary>The base folder wslc uses when storagePath is not set.</summary>
     public static string DefaultRoot
         => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -98,8 +101,12 @@ public static class WslcStorageLocations
     {
         try
         {
-            if (Directory.Exists(path)) Directory.Delete(path);
-            else File.Delete(path);
+            HeldFile.Retry(() =>
+            {
+                if (Directory.Exists(path)) Directory.Delete(path);
+                else File.Delete(path);
+                return true;
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

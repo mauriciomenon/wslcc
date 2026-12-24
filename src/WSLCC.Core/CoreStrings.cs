@@ -72,6 +72,7 @@ public static class CoreStrings
         ["Data.NoOrphans"] = "没有发现孤儿会话目录。",
         ["Data.NoSessionData"] = "当前存储路径下没有会话数据：{0}",
         ["Data.NotEnoughSpace"] = "{0} 的可用空间不足：需要 {1}，可用 {2}。",
+        ["Data.NotPutBack"] = "{0} 旧数据无法放回原位，保留在：{1}",
         ["Data.NothingToBackUp"] = "没有可备份的会话数据（{0}）。",
         ["Data.NothingToRestore"] = "备份目录中没有可恢复的会话。",
         ["Data.OriginalKept"] = "原数据仍保留在原位置，确认新会话可正常启动后可手动删除。",
@@ -181,6 +182,7 @@ public static class CoreStrings
         ["Update.NoInstaller"] = "发布中未找到安装包（{0}）",
         ["CommandLine.OpenQuote"] = "引号未闭合：{0}",
         ["Usage.NoShell"] = "容器 {0} 的镜像没有 sh，因此无法列出其进程。",
+        ["Usage.TimedOut"] = "测量用时过长，已停止。",
         ["Usage.Unreadable"] = "无法读取进程信息：系统返回了意外的内容。",
     };
 
@@ -253,6 +255,7 @@ public static class CoreStrings
         ["Data.NoOrphans"] = "No orphan session folder was found.",
         ["Data.NoSessionData"] = "There is no session data in the current storage path: {0}",
         ["Data.NotEnoughSpace"] = "Not enough free space for {0}: {1} needed, {2} free.",
+        ["Data.NotPutBack"] = "{0} The old data could not go back to its place and is kept in: {1}",
         ["Data.NothingToBackUp"] = "There is no session data to back up ({0}).",
         ["Data.NothingToRestore"] = "The backup folder has no session to restore.",
         ["Data.OriginalKept"] = "The original data is still in its old place. Delete it by hand after you confirm that the new session starts.",
@@ -362,6 +365,7 @@ public static class CoreStrings
         ["Update.NoInstaller"] = "The release has no installer ({0})",
         ["CommandLine.OpenQuote"] = "A quote is not closed: {0}",
         ["Usage.NoShell"] = "The image of container {0} has no sh, so its processes cannot be listed.",
+        ["Usage.TimedOut"] = "The measurement took too long and was stopped.",
         ["Usage.Unreadable"] = "The processes could not be read: Linux answered with something else.",
     };
 
@@ -434,6 +438,7 @@ public static class CoreStrings
         ["Data.NoOrphans"] = "Nenhuma pasta de sessao orfa foi encontrada.",
         ["Data.NoSessionData"] = "Nao ha dados de sessao no caminho de armazenamento atual: {0}",
         ["Data.NotEnoughSpace"] = "Espaco livre insuficiente para {0}: sao necessarios {1} e ha {2} livres.",
+        ["Data.NotPutBack"] = "{0} Os dados antigos nao puderam voltar ao lugar e estao em: {1}",
         ["Data.NothingToBackUp"] = "Nao ha dados de sessao para o backup ({0}).",
         ["Data.NothingToRestore"] = "A pasta de backup nao tem sessao para restaurar.",
         ["Data.OriginalKept"] = "Os dados originais continuam no lugar antigo. Exclua-os manualmente depois de confirmar que a nova sessao inicia.",
@@ -543,6 +548,7 @@ public static class CoreStrings
         ["Update.NoInstaller"] = "A versao publicada nao tem o instalador ({0})",
         ["CommandLine.OpenQuote"] = "Uma aspa nao foi fechada: {0}",
         ["Usage.NoShell"] = "A imagem do container {0} nao tem o programa sh, entao nao da para listar os processos.",
+        ["Usage.TimedOut"] = "A medicao demorou demais e foi interrompida.",
         ["Usage.Unreadable"] = "Nao foi possivel ler os processos: o Linux respondeu outra coisa.",
     };
 }

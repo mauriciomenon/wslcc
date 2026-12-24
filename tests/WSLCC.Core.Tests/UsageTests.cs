@@ -16,6 +16,7 @@ internal static class UsageTests
         if "%~1"=="--distribution" type "%~dp0sample.txt"
         if "%~1"=="--unregister" (echo There is no distribution with that name.& exit /b 1)
         if "%~1"=="--export" >"%~3" echo the export
+        if exist "%~dp0slow%~1.txt" ping -n 30 127.0.0.1 >nul
         if "%~2"=="Broken" exit /b 1
         if "%~2"=="--online" type "%~dp0online.txt"
         if "%~1"=="stats" type "%~dp0stats.txt"
@@ -38,7 +39,15 @@ internal static class UsageTests
         ("usage: the overview joins what runs, the largest first", OverviewJoinsWhatRuns),
         ("usage: the overview starts nothing that is stopped", OverviewStartsNothing),
         ("usage: a container without a shell says so", ContainerWithoutShell),
+        ("usage: containers that take too long do not hide the distributions", SlowContainersHideNothing),
+        ("usage: containers stay when the memory of their virtual machine cannot be read", UnreadableMemoryKeepsTheRows),
+        ("distros: an export that fails or is cancelled leaves no empty file", FailedExportLeavesNoEmptyFile),
+        ("distros: a disk at a path that cannot be read has no size", UnreadableDiskPathHasNoSize),
+        ("sessions: a listing that fails in any way means the default session", FailedListingMeansDefaultSession),
     ];
+
+    // Long enough for the program to start, far less than it would run.
+    private const int ShortLimitMs = 500;
 
     private static string Stat(int pid, string name, long ticks, long pages, long startedAt = 0)
     {
@@ -205,6 +214,76 @@ internal static class UsageTests
         Check.Equal(CoreText("Usage.NoShell", "hello"), message, "message");
     }
 
+    private static void SlowContainersHideNothing()
+    {
+        using var ws = new Workspace(ShortLimitMs);
+        ws.Disks["Debian"] = ws.In("ext4.vhdx");
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
+        File.WriteAllText(ws.In("slowstats.txt"), string.Empty);
+
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal("Debian", string.Join(',', overview.Rows.Select(row => row.Name)), "rows");
+        Check.Equal(CoreText("Usage.TimedOut"), overview.Error, "error");
+        Check.Equal(new VmMemory(1000 * 1024, 4000 * 1024), overview.Containers, "virtual machine of wslc");
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        var threw = false;
+        try { Run(ws.Usage.GetOverviewAsync(cancelled.Token)); }
+        catch (OperationCanceledException) { threw = true; }
+        Check.True(threw, "a cancellation of the caller is not a failure of one part");
+    }
+
+    private static void UnreadableMemoryKeepsTheRows()
+    {
+        using var ws = new Workspace();
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
+        File.WriteAllText(ws.In("meminfo.txt"), "cat: not found\n");
+
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal("web", string.Join(',', overview.Rows.Select(row => row.Name)), "rows");
+        Check.True(overview.Containers is null, "no memory of the virtual machine");
+        Check.Equal(CoreText("Usage.Unreadable"), overview.Error, "error");
+    }
+
+    private static void FailedExportLeavesNoEmptyFile()
+    {
+        using var ws = new Workspace();
+        var target = ws.In("copy.tar");
+
+        // The dialog that asks where to save makes the file.
+        File.WriteAllText(target, string.Empty);
+        var failed = false;
+        try { ws.Distros.ExportAsync("Broken", target).GetAwaiter().GetResult(); }
+        catch (WslcCliException) { failed = true; }
+        Check.True(failed, "the failure reaches the caller");
+        Check.Equal(0, Directory.GetFiles(ws.In(), "copy*").Length, "files after an export that failed");
+
+        File.WriteAllText(target, string.Empty);
+        File.WriteAllText(ws.In("slow--export.txt"), string.Empty);
+        using var cancel = new CancellationTokenSource(ShortLimitMs);
+        var cancelled = false;
+        try { ws.Distros.ExportAsync("Debian", target, ct: cancel.Token).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { cancelled = true; }
+        Check.True(cancelled, "the cancellation reaches the caller");
+        Check.Equal(0, Directory.GetFiles(ws.In(), "copy*").Length, "files after a cancelled export");
+    }
+
+    private static void UnreadableDiskPathHasNoSize()
+    {
+        var disks = new Dictionary<string, string> { ["Debian"] = "D:\\bad\0path\\ext4.vhdx" };
+        var distros = WslDistroService.ParseList("  NAME      STATE      VERSION\n* Debian    Running    2\n  Other     Stopped    2\n", disks);
+        Check.Equal("Debian:0,Other:0", string.Join(',', distros.Select(distro => $"{distro.Name}:{distro.DiskBytes}")), "distributions");
+    }
+
+    private static void FailedListingMeansDefaultSession()
+    {
+        using var ws = new Workspace();
+        // Windows cannot start a text file: that is not a failure that wslc reports.
+        var system = new WslcSystemService(new WslcRunner(ws.In("distros.txt")), null!, null!, ws.Audit);
+        Check.Equal(null, Run(system.FindSessionAsync("mine")), "session");
+    }
+
     private static string CoreText(string key, params object[] args) => WSLCC.Core.CoreText.Get(key, args);
 
     private static T Run<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -213,7 +292,7 @@ internal static class UsageTests
     {
         private readonly string _folder = Directory.CreateTempSubdirectory("wslcc-usage-").FullName;
 
-        public Workspace()
+        public Workspace(int statsLimitMs = 5000)
         {
             File.WriteAllText(In("wsl.cmd"), Program.ReplaceLineEndings("\r\n"));
             File.WriteAllText(In("distros.txt"), "  NAME      STATE           VERSION\n* Debian    Running         2\n  Old       Stopped         1\n  Gone      Stopped         2\n");
@@ -225,7 +304,10 @@ internal static class UsageTests
             var program = new WslcRunner(In("wsl.cmd"));
             Distros = new WslDistroService(program, Audit) { ReadDisks = () => Disks };
             Usage = new WslcUsageService(
-                program, new WslcSystemService(program, program, null!, Audit), new WslcContainerService(program, null!, null!, null!), Distros);
+                program,
+                new WslcSystemService(program, program, null!, Audit),
+                new WslcContainerService(program, null!, null!, null!) { StatsLimit = TimeSpan.FromMilliseconds(statsLimitMs) },
+                Distros);
         }
 
         public Dictionary<string, string> Disks { get; } = new(StringComparer.OrdinalIgnoreCase);

@@ -26,6 +26,9 @@ public sealed class WslcContainerService : IWslcContainerService
     private readonly IWslcHistoryService _history;
     private readonly IWslcCapabilities _capabilities;
 
+    // Tests shorten it: one of them waits for it.
+    internal TimeSpan StatsLimit { get; init; } = TimeSpan.FromSeconds(5);
+
     public WslcContainerService(
         WslcRunner runner, IWslcAuditService audit, IWslcHistoryService history, IWslcCapabilities capabilities)
     {
@@ -212,7 +215,7 @@ public sealed class WslcContainerService : IWslcContainerService
     public async Task<IReadOnlyDictionary<string, ContainerStats>> GetStatsAsync(CancellationToken ct = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+        timeoutCts.CancelAfter(StatsLimit);
         var lines = await _runner.RunJsonLinesAsync(["stats", "--format", "json"], timeoutCts.Token).ConfigureAwait(false);
 
         var result = new Dictionary<string, ContainerStats>(StringComparer.OrdinalIgnoreCase);

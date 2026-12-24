@@ -115,6 +115,12 @@ public sealed class WslDistroService : IWslDistroService
                     IsDisk(path) ? ["--export", name, partial, "--format", "vhd"] : ["--export", name, partial], progress, ct).ConfigureAwait(false);
                 HeldFile.Replace(partial, path);
             }
+            catch
+            {
+                // The dialog that asks where to save makes the file, empty.
+                if (new FileInfo(path) is { Exists: true, Length: 0 }) WslcStorageLocations.DeleteIncomplete(path);
+                throw;
+            }
             finally
             {
                 WslcStorageLocations.DeleteIncomplete(partial);
@@ -165,9 +171,9 @@ public sealed class WslDistroService : IWslDistroService
         {
             return disk is null ? 0 : new FileInfo(disk).Length;
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            // Registered, but its disk is on a drive that is not there now.
+            // Registered, but its disk is on a drive that is not there now, or at a path that cannot be read.
             return 0;
         }
     }

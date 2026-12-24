@@ -74,6 +74,8 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     internal sealed record FileCopy(string Name, string Source, string Target, long Length)
     {
         public string Partial => Target + WslcStorageLocations.PartialSuffix;
+
+        public string Replaced => Target + WslcStorageLocations.ReplacedSuffix;
     }
 
     /// <summary>
@@ -348,22 +350,25 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     }
 
     // swap.vhdx and the disks of named volumes (volumes\*.vhdx) live in the session folder too.
+    // After a power cut in the middle of an exchange, the only disk may be the one that waits under another name.
     // A junction is not followed, as the delete does not follow it either.
     internal static bool ContainsDisk(string directory)
         => Directory.EnumerateFiles(directory, DiskFilePattern).Any()
+            || Directory.EnumerateFiles(directory, DiskFilePattern + WslcStorageLocations.ReplacedSuffix).Any()
             || Directory.EnumerateDirectories(directory)
                 .Any(sub => !WslcPathDiagnostics.IsReparsePoint(sub) && ContainsDisk(sub));
 
     /// <summary>
-    /// Writes every copy beside its target, and replaces the targets only when all copies are complete: an operation
-    /// that stops halfway leaves each old file as it was and removes what it created.
+    /// Writes every copy beside its target, and only when all copies are complete gives them the names of the targets.
+    /// Each old file waits under another name until the last copy is in its place: an operation that stops halfway
+    /// puts the old files back and removes what it created.
     /// </summary>
     internal static async Task ReplaceFilesAsync(IReadOnlyList<FileCopy> files, Action<FileCopy> onStart, CancellationToken ct)
     {
         foreach (var file in files) EnsureNotInUse(file);
 
         var written = new List<string>();
-        var complete = false;
+        var moved = new List<FileCopy>();
         try
         {
             foreach (var file in files)
@@ -377,16 +382,41 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
 
             foreach (var file in files)
             {
-                if (!File.Exists(file.Target)) written.Add(file.Target);
+                if (File.Exists(file.Target))
+                {
+                    HeldFile.Replace(file.Target, file.Replaced);
+                    moved.Add(file);
+                }
+                else
+                {
+                    written.Add(file.Target);
+                }
                 HeldFile.Replace(file.Partial, file.Target);
             }
-            complete = true;
         }
-        finally
+        catch (Exception failure)
         {
             // Newest first, so that a folder is empty when its turn comes.
-            if (!complete)
-                foreach (var path in written.AsEnumerable().Reverse()) WslcStorageLocations.DeleteIncomplete(path);
+            var lost = moved.AsEnumerable().Reverse().Where(file => !TryPutBack(file)).Select(file => file.Replaced).ToList();
+            foreach (var path in written.AsEnumerable().Reverse()) WslcStorageLocations.DeleteIncomplete(path);
+            if (lost.Count > 0)
+                throw new IOException(CoreText.Get("Data.NotPutBack", failure.Message, string.Join(", ", lost)), failure);
+            throw;
+        }
+
+        foreach (var file in moved) WslcStorageLocations.DeleteIncomplete(file.Replaced);
+    }
+
+    private static bool TryPutBack(FileCopy file)
+    {
+        try
+        {
+            HeldFile.Replace(file.Replaced, file.Target);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

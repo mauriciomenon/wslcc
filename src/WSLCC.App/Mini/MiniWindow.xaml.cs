@@ -18,6 +18,7 @@ public sealed partial class MiniWindow : Window
     private const int ShowDurationMs = 260;
     private const int HideDurationMs = 220;
     private const double DragDismissThresholdRatio = 0.28;
+    private const int MicaStyle = 1;
 
     private enum VisState
     {
@@ -98,21 +99,25 @@ public sealed partial class MiniWindow : Window
 
     private async Task ApplySavedBackdropAsync()
     {
+        var saved = MicaStyle;
         try
         {
-            ApplyBackdropStyle(await WslcHost.Default.Settings.GetBackdropStyleAsync());
+            saved = await WslcHost.Default.Settings.GetBackdropStyleAsync();
         }
         catch (Exception ex)
         {
             global::WSLCC_App.App.WriteLog($"The saved backdrop of the mini panel could not be read: {ex}");
-            ApplyBackdropStyle(1);
         }
+        // One that the user chose while this was read is newer.
+        if (!_hasBackdropStyle) ApplyBackdropStyle(saved);
     }
 
     private int _pendingBackdropStyle = -1;
+    private bool _hasBackdropStyle;
 
     public void ApplyBackdropStyle(int style)
     {
+        _hasBackdropStyle = true;
         if (Content is not FrameworkElement root || !root.IsLoaded)
         {
             _pendingBackdropStyle = style;
@@ -123,7 +128,7 @@ public sealed partial class MiniWindow : Window
         {
             switch (style)
             {
-                case 1 when Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported():
+                case MicaStyle when Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported():
                     SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
                     Panel.SetSolidBackground(false);
                     break;

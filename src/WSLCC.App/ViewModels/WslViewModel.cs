@@ -59,13 +59,15 @@ public sealed partial class WslViewModel : ObservableObject
     private readonly IWslcSystemService _system;
     private CancellationTokenSource? _operation;
     private int _lastRead;
+    private Task _load = Task.CompletedTask;
+    private bool _loadAgain;
 
     public ObservableCollection<DistroItemViewModel> Distros { get; } = new();
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
-    /// <summary>An operation that ends soon is running: the buttons of the page wait for it.</summary>
+    /// <summary>An operation is running, also one that was sent to the background: the buttons of the page wait for it.</summary>
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
@@ -99,22 +101,31 @@ public sealed partial class WslViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
 
-    public async Task LoadAsync()
+    /// <summary>What is asked for during a load runs once after it, and whoever asked waits for that one.</summary>
+    public Task LoadAsync()
+    {
+        _loadAgain = IsLoading;
+        return IsLoading ? _load : _load = LoadUntilCurrentAsync();
+    }
+
+    private async Task LoadUntilCurrentAsync()
     {
         IsLoading = true;
-        HasError = false;
-        try
+        do
         {
-            await ReadAsync();
+            _loadAgain = false;
+            HasError = false;
+            try
+            {
+                await ReadAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+            }
         }
-        catch (Exception ex)
-        {
-            ShowError(ex);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        while (_loadAgain);
+        IsLoading = false;
     }
 
     private async Task ReadAsync()
@@ -144,20 +155,43 @@ public sealed partial class WslViewModel : ObservableObject
 
     private async Task RunAsync(Func<Task> operation, string doneText)
     {
-        if (IsBusy) return;
+        try
+        {
+            await RunAsync(async () =>
+            {
+                await operation();
+                return doneText;
+            });
+        }
+        catch (Exception)
+        {
+            // The page shows it already, and no dialog waits for it.
+        }
+    }
+
+    /// <summary>
+    /// Runs one operation at a time. How it ended is said on the page, because the dialog of a long one may be closed by
+    /// then, and is also given to the caller for that dialog: the text of the result, or the exception.
+    /// </summary>
+    private async Task<string> RunAsync(Func<Task<string>> operation)
+    {
+        if (IsBusy) return string.Empty;
         IsBusy = true;
         HasError = false;
         HasStatus = false;
         try
         {
-            await operation();
-            StatusMessage = doneText;
+            var done = await operation();
+            StatusMessage = done;
             HasStatus = true;
             await ReadAsync();
+            return done;
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            // The user stopped it: that is not an error.
+            if (ex is not OperationCanceledException) ShowError(ex);
+            throw;
         }
         finally
         {
@@ -167,40 +201,40 @@ public sealed partial class WslViewModel : ObservableObject
 
     public Task<LinuxUsage> MeasureAsync(DistroItemViewModel distro) => _distros.GetUsageAsync(distro.Name);
 
-    // The operations below take minutes. The caller shows their progress, their result and their failure.
+    // The operations below take minutes. The caller shows their progress, their result and their failure in a dialog.
 
     /// <returns>What the disk took before and what it takes now.</returns>
-    public async Task<string> CompactAsync(DistroItemViewModel distro, IProgress<string> progress)
-    {
-        await _distros.CompactAsync(distro.Name, progress);
-        await ReadAsync();
-        var now = Distros.FirstOrDefault(item => item.Name == distro.Name)?.Source.DiskBytes ?? 0;
-        return L.GetFormat("WslPage.CompactDone", distro.Name, UsageText.Memory(distro.Source.DiskBytes), UsageText.Memory(now));
-    }
+    public Task<string> CompactAsync(DistroItemViewModel distro, IProgress<string> progress)
+        => RunAsync(async () =>
+        {
+            await _distros.CompactAsync(distro.Name, progress);
+            var now = distro.Source.DiskPath is { } disk ? new FileInfo(disk).Length : 0;
+            return L.GetFormat("WslPage.CompactDone", distro.Name, UsageText.Memory(distro.Source.DiskBytes), UsageText.Memory(now));
+        });
 
-    public async Task<string> ExportAsync(DistroItemViewModel distro, string path, IProgress<string> progress)
-    {
-        await _distros.ExportAsync(distro.Name, path, progress, BeginOperation());
-        await ReadAsync();
-        return L.GetFormat("WslPage.ExportDone", distro.Name, path, UsageText.Memory(new FileInfo(path).Length));
-    }
+    public Task<string> ExportAsync(DistroItemViewModel distro, string path, IProgress<string> progress)
+        => RunAsync(async () =>
+        {
+            await _distros.ExportAsync(distro.Name, path, progress, BeginOperation());
+            return L.GetFormat("WslPage.ExportDone", distro.Name, path, UsageText.Memory(new FileInfo(path).Length));
+        });
 
     public Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync() => _distros.ListOnlineAsync();
 
     /// <param name="name">Null keeps the name of the distribution.</param>
-    public async Task<string> InstallAsync(string distro, string? name, IProgress<string> progress)
-    {
-        await _distros.InstallAsync(distro, name, progress, BeginOperation());
-        await ReadAsync();
-        return L.GetFormat("WslPage.InstallDone", name ?? distro);
-    }
+    public Task<string> InstallAsync(string distro, string? name, IProgress<string> progress)
+        => RunAsync(async () =>
+        {
+            await _distros.InstallAsync(distro, name, progress, BeginOperation());
+            return L.GetFormat("WslPage.InstallDone", name ?? distro);
+        });
 
-    public async Task<string> ImportAsync(string name, string folder, string file, IProgress<string> progress)
-    {
-        await _distros.ImportAsync(name, folder, file, progress, BeginOperation());
-        await ReadAsync();
-        return L.GetFormat("WslPage.ImportDone", name);
-    }
+    public Task<string> ImportAsync(string name, string folder, string file, IProgress<string> progress)
+        => RunAsync(async () =>
+        {
+            await _distros.ImportAsync(name, folder, file, progress, BeginOperation());
+            return L.GetFormat("WslPage.ImportDone", name);
+        });
 
     private CancellationToken BeginOperation()
     {
