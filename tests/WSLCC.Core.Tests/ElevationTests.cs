@@ -50,7 +50,7 @@ internal static class ElevationTests
 
     private static void ArgumentsArriveUnchanged() => InFolder(() =>
     {
-        string[] values = ["{A-1}", "it's", "a;b", "a&b", "$HOME", "(x)", "a,b", "two words"];
+        string[] values = ["{A-1}", "it's", "it\u2019s", "a;b", "a&b", "$HOME", "(x)", "a,b", "two words"];
         var echo = Script("echo.vbs", "For Each a In WScript.Arguments: WScript.Echo \"[\" & a & \"]\": Next: WScript.Quit " + ExitCode);
         var result = NotElevated().RunAsync("cscript.exe", ["//Nologo", echo, .. values]).GetAwaiter().GetResult();
         Check.Equal(ExitCode, result.ExitCode, "exit code");
