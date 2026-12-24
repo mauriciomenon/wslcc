@@ -815,7 +815,7 @@ public sealed class WslcComposeService : IWslcComposeService
     }
 
     private static InvalidDataException UnsupportedForm(string serviceName, string key)
-        => new($"Service '{serviceName}': '{key}' must be a list of plain strings. The long (mapping) syntax is not supported.");
+        => new(CoreText.Get("Compose.UnsupportedForm", serviceName, key));
 
     private static IReadOnlyList<string> GetEnvironment(YamlMappingNode svc)
     {

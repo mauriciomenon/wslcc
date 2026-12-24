@@ -9,10 +9,9 @@ namespace WSLCC.Core.Cli;
 
 public sealed partial class WslcRunner
 {
-    /// <param name="ThrowOnWslcError">False: a failed command returns its output instead of throwing.</param>
     /// <param name="CheckOutputForErrors">False: the call is a probe. Neither the exit code nor the
     /// error text is checked and the caller reads whatever wslc wrote.</param>
-    public sealed record RunOptions(bool ThrowOnWslcError = true, bool CheckOutputForErrors = true);
+    public sealed record RunOptions(bool CheckOutputForErrors = true);
 
     public const int SuccessExitCode = 0;
 
@@ -60,20 +59,19 @@ public sealed partial class WslcRunner
         var stderr = await stderrTask.ConfigureAwait(false);
 
         if (options?.CheckOutputForErrors != false && IsFailure(process.ExitCode, stderr))
-        {
-            if (options?.ThrowOnWslcError == false) return stdout;
             throw CreateFailure(process.ExitCode, (stderr + "\n" + stdout).Trim());
-        }
         return stdout;
     }
 
     public async Task RunStreamingAsync(
-        IReadOnlyList<string> args, RunOptions? options, IProgress<string>? progress, CancellationToken ct = default)
+        IReadOnlyList<string> args, IProgress<string>? progress, CancellationToken ct = default)
     {
         // The caller receives every line through progress. Only the end of each stream is kept here,
-        // for the error check and the failure message, so a long pull or run uses constant memory.
+        // for the failure message, so a long pull or run uses constant memory. The first line that reports
+        // an error is kept apart: the end of a long stream may no longer have it.
         var stdoutTail = new StringBuilder();
         var stderrTail = new StringBuilder();
+        var firstError = string.Empty;
 
         var exitCode = await StreamLinesAsync(
             args,
@@ -85,13 +83,15 @@ public sealed partial class WslcRunner
             line =>
             {
                 AppendTail(stderrTail, line);
+                if (firstError.Length == 0 && IsWslcError(line)) firstError = line;
                 progress?.Report(line);
             },
             ct).ConfigureAwait(false);
 
+        if (!IsFailure(exitCode, firstError)) return;
         var errorText = stderrTail.ToString();
-        if (options?.CheckOutputForErrors != false && IsFailure(exitCode, errorText))
-            throw CreateFailure(exitCode, string.Concat(errorText, stdoutTail));
+        if (!errorText.Contains(firstError, StringComparison.Ordinal)) errorText = firstError + Environment.NewLine + errorText;
+        throw CreateFailure(exitCode, string.Concat(errorText, stdoutTail));
     }
 
     private static void AppendTail(StringBuilder tail, string line)
@@ -311,16 +311,17 @@ public sealed partial class WslcRunner
         {
             if (line.TrimStart().StartsWith("error:", StringComparison.OrdinalIgnoreCase)) return true;
         }
-        if (HresultPattern().IsMatch(combined)) return true;
-        return false;
+        return WslcCodePattern().IsMatch(combined);
     }
 
     internal static string? ExtractErrorCode(string combined)
     {
         var match = ErrorCodePattern().Match(combined);
         if (match.Success) return match.Groups[1].Value;
-        // The label before the code is translated ("Código de erro:"); the code itself is not.
-        var token = ErrorCodeTokenPattern().Match(combined);
+        // The label before the code is translated ("Código de erro:"); the code itself is not. A container named
+        // NODE_E_1 looks like a code of another component, so a code of wslc goes first.
+        var token = WslcCodePattern().Match(combined);
+        if (!token.Success) token = ErrorCodeTokenPattern().Match(combined);
         return token.Success ? token.Value : null;
     }
 
@@ -330,7 +331,7 @@ public sealed partial class WslcRunner
     [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
     private static partial Regex ErrorCodeTokenPattern();
 
-    // Case matters: an HRESULT name is upper case (E_FAIL), "e_shop" in a progress line is a name.
-    [GeneratedRegex(@"\bE_[A-Z0-9]+\b")]
-    private static partial Regex HresultPattern();
+    // WSLC_E_CONTAINER_NOT_FOUND or the name of an HRESULT (E_FAIL). Case matters: "e_shop" in a progress line is a name.
+    [GeneratedRegex(@"\b(?:WSLC_)?E_[A-Z0-9_]+\b")]
+    private static partial Regex WslcCodePattern();
 }

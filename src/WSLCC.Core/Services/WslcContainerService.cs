@@ -343,7 +343,7 @@ public sealed class WslcContainerService : IWslcContainerService
             if (progress is null)
                 await _runner.RunAsync(args, ct: ct).ConfigureAwait(false);
             else
-                await _runner.RunStreamingAsync(args, null, progress, ct).ConfigureAwait(false);
+                await _runner.RunStreamingAsync(args, progress, ct).ConfigureAwait(false);
             await SafeRecordAsync(() => _audit.RecordAsync("container", action, target, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
         }
         catch (Exception ex)

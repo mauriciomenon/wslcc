@@ -58,7 +58,7 @@ public sealed class WslcImageService : IWslcImageService
         args.Add(imageRef);
         try
         {
-            await _runner.RunStreamingAsync(args, null, progress, ct).ConfigureAwait(false);
+            await _runner.RunStreamingAsync(args, progress, ct).ConfigureAwait(false);
             await SafeRecordAsync(async () =>
             {
                 await _audit.RecordAsync("image", "pull", imageRef, true, durationMs: ElapsedMs(started)).ConfigureAwait(false);

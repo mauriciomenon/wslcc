@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.WSL.Containers;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
+using static WSLCC.Core.Services.ServiceSupport;
 
 namespace WSLCC.Core.Services;
 
@@ -69,7 +70,4 @@ public sealed class WslcEnvironmentService : IWslcEnvironmentService
 
         return new WslcEnvironmentInfo(client, server, missing, apiAvailable, error);
     }
-
-    private static string? JsonGet(JsonElement element, string name)
-        => element.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

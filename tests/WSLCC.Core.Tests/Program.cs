@@ -26,6 +26,7 @@ List<(string Name, Action Run)> tests =
     ("process: the lines of both streams and the exit code reach the caller", ProcessTests.StreamsLinesAndExitCode),
     ("process: an exception of a line callback reaches the caller", ProcessTests.CallbackExceptionReachesCaller),
     ("process: a cancelled stream stops the program", ProcessTests.CancelStopsTheProgram),
+    ("process: an error at the start of a long stream is a failure", ProcessTests.EarlyErrorIsKept),
     ("history: only the last listing says which containers were running", HistoryTests.OnlyTheLastListingCounts),
     ("images: an image without a repository is named by its ID", ImageTests.ImageWithoutRepositoryIsNamedByItsId),
     ("logs: the two streams merge in the order of their timestamps", LogTests.MergesStreamsByTime),
@@ -211,6 +212,12 @@ internal static class RunnerTests
     {
         Check.True(!WslcRunner.IsFailure(0, "pulling acme/e_shop"), "a progress line with the name e_shop");
         Check.True(WslcRunner.IsFailure(0, "E_FAIL"), "an HRESULT name alone on the error stream");
+        Check.True(!WslcRunner.IsFailure(0, "stopping NODE_E_1"), "a container named NODE_E_1");
+        Check.True(WslcRunner.IsFailure(0, "Codigo de erro: WSLC_E_IMAGE_NOT_FOUND"), "a wslc code after a translated label");
+        Check.Equal(
+            "WSLC_E_CONTAINER_NOT_FOUND",
+            WslcRunner.ExtractErrorCode("NODE_E_1 nao encontrado. WSLC_E_CONTAINER_NOT_FOUND"),
+            "code of a message that also has the name NODE_E_1");
     }
 }
 
@@ -280,6 +287,7 @@ internal static class ProcessTests
 
     public static void CancelStopsTheProgram()
     {
+        var before = RunningPings();
         using var cancel = new CancellationTokenSource(CancelAfter);
         var started = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -289,9 +297,42 @@ internal static class ProcessTests
         catch (OperationCanceledException)
         {
             Check.True(started.Elapsed < StopLimit, $"stopped after {started.Elapsed.TotalSeconds:F1} s");
+            // The caller is back; the program itself must end too, and not run on without anyone reading it.
+            while (RunningPings().Except(before).Any())
+            {
+                Check.True(started.Elapsed < StopLimit, "ping still runs after the cancellation");
+                Thread.Sleep(50);
+            }
             return;
         }
         throw new InvalidOperationException("the cancelled stream ended without an OperationCanceledException");
+    }
+
+    private static HashSet<int> RunningPings()
+        => [.. System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Ping)).Select(process => process.Id)];
+
+    public static void EarlyErrorIsKept()
+    {
+        // More text than the runner keeps of a stream, all on the error stream, and exit code 0.
+        const string Noise = "for /L %i in (1,1,2000) do @echo line %i of the progress of a long pull 1>&2";
+        var lines = 0;
+        try
+        {
+            Shell().RunStreamingAsync(["/c", $"echo WSLC_E_IMAGE_NOT_FOUND 1>&2& {Noise}"], new Counter(() => Interlocked.Increment(ref lines)))
+                .GetAwaiter().GetResult();
+        }
+        catch (WslcCliException ex)
+        {
+            Check.Equal("WSLC_E_IMAGE_NOT_FOUND", ex.WslcErrorCode, "error code");
+            Check.Equal(2001, lines, "lines reported");
+            return;
+        }
+        throw new InvalidOperationException("the error at the start of the stream was lost");
+    }
+
+    private sealed class Counter(Action count) : IProgress<string>
+    {
+        public void Report(string value) => count();
     }
 }
 

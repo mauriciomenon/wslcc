@@ -53,6 +53,15 @@ internal static class ComposeTests
         Check.Equal("sh|-c|echo \"a b\"", Join(CommandLine.Split("sh -c 'echo \"a b\"'")), "one kind of quote inside the other");
         Check.Equal("--name=my app|x", Join(CommandLine.Split("  --name=\"my app\"\t x ")), "a quote in the middle of a word");
         Check.True(CommandLine.Split("  ") is null, "a blank text has no arguments");
+        Check.Equal("a b|c\"d|e\\f|$x|\\n", Join(CommandLine.Split("""a\ b "c\"d" 'e\f' "\$x" "\n" """)), "a backslash outside and inside quotes");
+        Check.Equal("x||y", Join(CommandLine.Split("x \"\" y")), "an argument with no text");
+        foreach (var open in new[] { "sh -c 'echo", "echo \"a b" })
+        {
+            var refused = false;
+            try { CommandLine.Split(open); }
+            catch (InvalidDataException) { refused = true; }
+            Check.True(refused, $"a quote that is not closed is refused: {open}");
+        }
     }
 
     private static void ResolvesProjectName()

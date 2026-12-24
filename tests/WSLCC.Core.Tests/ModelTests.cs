@@ -12,7 +12,19 @@ internal static class ModelTests
         ("environment: a failed wslc info says why", EnvironmentCarriesTheError),
         ("app data: a one-file build leaves no folder beside the program", OneFileBuildUsesTheUserFolder),
         ("phrases: the states and ages of wslc are read in the three languages", PhrasesAreTranslated),
+        ("update: the updater of the app asks nothing and runs nothing while it is off", UpdaterIsOff),
     ];
+
+    private static void UpdaterIsOff()
+    {
+        var service = new WslcUpdateService();
+        var found = service.CheckAsync().GetAwaiter().GetResult();
+        Check.True(!found.HasUpdate && found.LatestVersion is null && found.Error is null, "the check found nothing and failed at nothing");
+        // A port that nothing listens on: a download would come back as an error.
+        var installed = service.DownloadAndInstallAsync("http://127.0.0.1:9/setup.exe").GetAwaiter().GetResult();
+        Check.True(installed.Error is null, $"nothing was downloaded: {installed.Error}");
+        Check.Equal(CoreText.Get("Update.Disabled"), installed.Notice, "what the page can say");
+    }
 
     private static void WebUrlOfPublishedPort()
     {
@@ -25,6 +37,7 @@ internal static class ModelTests
             (":::8080->80/tcp", "http://localhost:8080"),
             ("80/tcp, 192.168.0.5:81->80/tcp", "http://192.168.0.5:81"),
             ("0.0.0.0:70000->80/tcp", null),
+            ("::1:8080->80/tcp", "http://[::1]:8080"),
             ("[::1]", null),
             ("", null),
         ];

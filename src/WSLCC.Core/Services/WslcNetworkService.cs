@@ -129,18 +129,6 @@ public sealed class WslcNetworkService : INetworkService
             JsonGet(e, "Labels", "labels") ?? "",
             JsonGet(e, "CreatedAt", "createdAt"));
 
-    private static string? JsonGet(JsonElement element, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            if (element.TryGetProperty(name, out var v))
-            {
-                if (v.ValueKind == JsonValueKind.String) return v.GetString();
-                if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean().ToString();
-            }
-        }
-        return null;
-    }
 }
 
 public interface IWslcPruneService

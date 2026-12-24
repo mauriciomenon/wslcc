@@ -15,6 +15,7 @@ public static class PublishedPort
             if (colon < 0 || colon < binding.LastIndexOf(']')) continue;
             var host = binding[..colon];
             if (host is "" or "0.0.0.0" or "::" or "[::]") host = LocalHost;
+            else if (host.Contains(':') && host[0] != '[') host = $"[{host}]";
             if (!ushort.TryParse(binding[(colon + 1)..], out var port)) continue;
             var url = $"http://{host}:{port}";
             // The callers open the address in the browser, so a text that is not one stops here.

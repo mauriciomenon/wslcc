@@ -84,7 +84,7 @@ public sealed partial class AboutPage : Page
 
         UpdateActionsPanel.Visibility = Visibility.Collapsed;
         UpdateStatusText.Text = info.LatestVersion is null
-            ? L.Get("About.NoReleaseInfo")
+            ? info.Notice ?? L.Get("About.NoReleaseInfo")
             : L.GetFormat("About.UpToDate", info.LatestVersion);
     }
 

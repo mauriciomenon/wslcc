@@ -10,7 +10,8 @@ public sealed record UpdateInfo(
     string? ReleaseUrl,
     string? DownloadUrl,
     string? Error,
-    bool HasUpdate);
+    bool HasUpdate,
+    string? Notice = null);
 
 public interface IWslcUpdateService
 {
@@ -25,10 +26,21 @@ public sealed class WslcUpdateService : IWslcUpdateService
 
     public static string InstallerAssetName { get; set; } = "WSLCC-Setup.exe";
 
+    /// <summary>
+    /// Off in this fork: <see cref="ReleasesApi"/> has the releases of the original project, and its installer
+    /// replaces an installed copy of the fork. Turn it on together with an address that has the releases of the fork.
+    /// </summary>
+    public static bool Enabled { get; set; }
+
     public static UpdateInfo? LastResult { get; private set; }
+
+    // No request and no download: the pages show the version and this notice.
+    private static UpdateInfo Disabled()
+        => LastResult = new UpdateInfo(GetCurrentVersion(), null, null, null, null, false, CoreText.Get("Update.Disabled"));
 
     public async Task<UpdateInfo> CheckAsync(CancellationToken ct = default)
     {
+        if (!Enabled) return Disabled();
         var current = GetCurrentVersion();
         try
         {
@@ -75,6 +87,7 @@ public sealed class WslcUpdateService : IWslcUpdateService
 
     public async Task<UpdateInfo> DownloadAndInstallAsync(string? downloadUrl = null, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (!Enabled) return Disabled();
         var info = LastResult ?? await CheckAsync(ct);
         if (info.Error is not null)
             return info with { Error = CoreText.Get("Update.CheckFailed", info.Error) };
@@ -95,16 +108,19 @@ public sealed class WslcUpdateService : IWslcUpdateService
             response.EnsureSuccessStatusCode();
             var total = response.Content.Headers.ContentLength ?? -1;
             await using var source = await response.Content.ReadAsStreamAsync(ct);
-            await using var target = File.Create(dest);
-            var buffer = new byte[81920];
-            long readTotal = 0;
-            int read;
-            while ((read = await source.ReadAsync(buffer, ct)) > 0)
+            // Closed before the start below: Windows does not run a file that is still open for writing.
+            await using (var target = File.Create(dest))
             {
-                await target.WriteAsync(buffer.AsMemory(0, read), ct);
-                readTotal += read;
-                if (total > 0)
-                    progress?.Report((double)readTotal / total);
+                var buffer = new byte[81920];
+                long readTotal = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer, ct)) > 0)
+                {
+                    await target.WriteAsync(buffer.AsMemory(0, read), ct);
+                    readTotal += read;
+                    if (total > 0)
+                        progress?.Report((double)readTotal / total);
+                }
             }
 
             var psi = new ProcessStartInfo

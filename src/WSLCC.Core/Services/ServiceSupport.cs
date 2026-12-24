@@ -20,13 +20,14 @@ internal static class ServiceSupport
     public static long ElapsedMs(DateTimeOffset started)
         => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 
-    /// <summary>The text of the first of these fields that holds a string.</summary>
+    /// <summary>The text of the first of these fields that holds a string or a boolean.</summary>
     public static string? JsonGet(JsonElement element, params string[] names)
     {
         foreach (var name in names)
         {
-            if (element.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
-                return v.GetString();
+            if (!element.TryGetProperty(name, out var v)) continue;
+            if (v.ValueKind == JsonValueKind.String) return v.GetString();
+            if (v.ValueKind is JsonValueKind.True or JsonValueKind.False) return v.GetBoolean().ToString();
         }
         return null;
     }
