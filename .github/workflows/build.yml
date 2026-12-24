@@ -25,6 +25,10 @@ jobs:
         shell: powershell
         run: ./scripts/fetch-wslc-sdk.ps1
 
+      - name: Check texts and run tests
+        shell: powershell
+        run: ./scripts/test.ps1
+
       - name: Compute version
         id: version
         shell: powershell
