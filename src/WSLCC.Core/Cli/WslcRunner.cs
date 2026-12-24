@@ -10,6 +10,8 @@ public sealed partial class WslcRunner
 {
     public sealed record RunOptions(bool ThrowOnWslcError = true, bool CheckOutputForErrors = true);
 
+    private const int SuccessExitCode = 0;
+
     private string? _session;
 
     private static string? _executablePath;
@@ -40,10 +42,10 @@ public sealed partial class WslcRunner
         var stderr = await stderrTask.ConfigureAwait(false);
         var combined = (stderr + "\n" + stdout).Trim();
 
-        if (options?.CheckOutputForErrors != false && IsWslcError(combined))
+        if (options?.CheckOutputForErrors != false && IsFailure(process.ExitCode, combined))
         {
             if (options?.ThrowOnWslcError == false) return stdout;
-            throw WslcCliException.FromOutput(combined, ExtractErrorCode(combined));
+            throw CreateFailure(process.ExitCode, combined);
         }
         return stdout;
     }
@@ -51,22 +53,48 @@ public sealed partial class WslcRunner
     public async Task RunStreamingAsync(
         IReadOnlyList<string> args, RunOptions? options, IProgress<string>? progress, CancellationToken ct = default)
     {
-        using var process = StartProcess(args);
-
+        // The output is kept only to look for an error at the end, so a caller that skips the check stores nothing.
+        var checkErrors = options?.CheckOutputForErrors != false;
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
 
+        var exitCode = await StreamLinesAsync(
+            args,
+            line =>
+            {
+                if (checkErrors) stdout.AppendLine(line);
+                progress?.Report(line);
+            },
+            line =>
+            {
+                if (checkErrors) stderr.AppendLine(line);
+                progress?.Report(line);
+            },
+            ct).ConfigureAwait(false);
+
+        if (!checkErrors) return;
+        var combined = string.Concat(stderr, stdout);
+        if (IsFailure(exitCode, combined))
+            throw CreateFailure(exitCode, combined);
+    }
+
+    /// <summary>
+    /// Hands each line to the caller as wslc writes it and returns the exit code. Nothing is stored,
+    /// so a stream that never ends (<c>wslc events</c>) uses constant memory. The callbacks run on
+    /// thread-pool threads: the lines of one stream arrive in order, the two streams may interleave.
+    /// </summary>
+    public async Task<int> StreamLinesAsync(
+        IReadOnlyList<string> args, Action<string> onOutputLine, Action<string> onErrorLine, CancellationToken ct = default)
+    {
+        using var process = StartProcess(args);
+
         process.OutputDataReceived += (_, e) =>
         {
-            if (e.Data is null) return;
-            stdout.AppendLine(e.Data);
-            progress?.Report(e.Data);
+            if (e.Data is not null) onOutputLine(e.Data);
         };
         process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data is null) return;
-            stderr.AppendLine(e.Data);
-            progress?.Report(e.Data);
+            if (e.Data is not null) onErrorLine(e.Data);
         };
 
         process.BeginOutputReadLine();
@@ -82,10 +110,7 @@ public sealed partial class WslcRunner
         }
 
         process.WaitForExit();
-
-        var combined = string.Concat(stderr, stdout);
-        if (options?.CheckOutputForErrors != false && IsWslcError(combined))
-            throw WslcCliException.FromOutput(combined, ExtractErrorCode(combined));
+        return process.ExitCode;
     }
 
     public async Task<IReadOnlyList<JsonElement>> RunJsonLinesAsync(IReadOnlyList<string> args, CancellationToken ct = default)
@@ -218,6 +243,20 @@ public sealed partial class WslcRunner
         return text.Length <= max ? text : text[..max] + "…";
     }
 
+    /// <summary>
+    /// wslc translates its messages to the Windows display language, so the exit code is the only
+    /// signal that works in every language. The text check stays for output that reports an error
+    /// and still exits with 0.
+    /// </summary>
+    internal static bool IsFailure(int exitCode, string combined)
+        => exitCode != SuccessExitCode || IsWslcError(combined);
+
+    internal static WslcCliException CreateFailure(int exitCode, string combined)
+    {
+        var message = string.IsNullOrWhiteSpace(combined) ? $"wslc exit code {exitCode}" : combined;
+        return WslcCliException.FromOutput(message, ExtractErrorCode(combined));
+    }
+
     private static bool IsWslcError(string combined)
     {
         if (string.IsNullOrWhiteSpace(combined)) return false;
@@ -233,14 +272,20 @@ public sealed partial class WslcRunner
         return false;
     }
 
-    private static string? ExtractErrorCode(string combined)
+    internal static string? ExtractErrorCode(string combined)
     {
         var match = ErrorCodePattern().Match(combined);
-        return match.Success ? match.Groups[1].Value : null;
+        if (match.Success) return match.Groups[1].Value;
+        // The label before the code is translated ("Código de erro:"); the code itself is not.
+        var token = ErrorCodeTokenPattern().Match(combined);
+        return token.Success ? token.Value : null;
     }
 
     [GeneratedRegex(@"(?:错误代码|Error code)\s*[：:]\s*([A-Za-z0-9_]+)", RegexOptions.IgnoreCase)]
     private static partial Regex ErrorCodePattern();
+
+    [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
+    private static partial Regex ErrorCodeTokenPattern();
 
     [GeneratedRegex(@"\bE_[A-Z0-9]+\b", RegexOptions.IgnoreCase)]
     private static partial Regex HresultPattern();
