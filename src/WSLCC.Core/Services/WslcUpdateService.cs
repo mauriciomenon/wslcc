@@ -128,7 +128,8 @@ public sealed class WslcUpdateService : IWslcUpdateService
     {
         try
         {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
+            // The version of the app, not of this library: only the app project sets one.
+            var version = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version;
             return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
         }
         catch

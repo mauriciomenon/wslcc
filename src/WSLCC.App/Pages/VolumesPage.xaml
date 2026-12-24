@@ -37,7 +37,7 @@
                 VerticalAlignment="Center">
                 <Button
                     Click="Prune_Click"
-                    Content="{loc:Tr Key=ImagesPage.PruneButton.Content}" />
+                    Content="{loc:Tr Key=Prune.VolumesButton.Content}" />
                 <Button
                     Command="{x:Bind ViewModel.RefreshCommand}"
                     Content="{loc:Tr Key=VolumesPage.RefreshButton.Content}" />
