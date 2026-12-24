@@ -25,7 +25,7 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public string Result => Source.Result;
 
-    public string DurationText => Source.DurationMs?.ToString() ?? string.Empty;
+    public string DurationText => Source.DurationMs is { } duration ? $"{duration} ms" : string.Empty;
 }
 
 public sealed partial class PullHistoryItemViewModel : ObservableObject

@@ -76,17 +76,17 @@
                 <DataTemplate x:DataType="vm:AuditLogItemViewModel">
                     <Grid ColumnSpacing="16" Padding="0,6">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="140" />
-                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="110" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="70" />
-                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="80" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText, Mode=OneWay}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Category, Mode=OneWay}" />
                         <TextBlock Grid.Column="2" Text="{x:Bind Action, Mode=OneWay}" />
-                        <TextBlock Grid.Column="3" IsTextSelectionEnabled="True" Text="{x:Bind Detail, Mode=OneWay}" />
+                        <TextBlock Grid.Column="3" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="{x:Bind Detail, Mode=OneWay}" />
                         <TextBlock
                             Grid.Column="4"
                             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
