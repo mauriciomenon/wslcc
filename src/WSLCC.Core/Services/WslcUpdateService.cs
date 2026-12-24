@@ -77,10 +77,10 @@ public sealed class WslcUpdateService : IWslcUpdateService
     {
         var info = LastResult ?? await CheckAsync(ct);
         if (info.Error is not null)
-            return info with { Error = "无法获取更新信息：" + info.Error };
+            return info with { Error = CoreText.Get("Update.CheckFailed", info.Error) };
 
         if (string.IsNullOrEmpty(info.DownloadUrl) && string.IsNullOrEmpty(downloadUrl))
-            return info with { Error = $"发布中未找到安装包（{InstallerAssetName}）" };
+            return info with { Error = CoreText.Get("Update.NoInstaller", InstallerAssetName) };
 
         var url = !string.IsNullOrEmpty(downloadUrl) ? downloadUrl : info.DownloadUrl;
         var dest = Path.Combine(
@@ -120,7 +120,7 @@ public sealed class WslcUpdateService : IWslcUpdateService
         }
         catch (Exception ex)
         {
-            return info with { Error = "下载或启动安装失败：" + ex.Message };
+            return info with { Error = CoreText.Get("Update.InstallFailed", ex.Message) };
         }
     }
 

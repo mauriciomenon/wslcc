@@ -1,4 +1,5 @@
 using System.Globalization;
+using WSLCC.Core;
 
 namespace WSLCC_App;
 
@@ -9,13 +10,12 @@ public static class L
     public static void SetLanguage(string preference)
     {
         var language = preference == "system" ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName : preference;
-        var (tag, strings) = language switch
+        (var tag, Table, CoreText.Table) = language switch
         {
-            "zh" or "zh-Hans" => ("zh-Hans", AppStrings.Zh),
-            "pt" or "pt-BR" => ("pt-BR", AppStrings.PtBr),
-            _ => ("en-US", AppStrings.En)
+            "zh" or "zh-Hans" => ("zh-Hans", AppStrings.Zh, CoreStrings.Zh),
+            "pt" or "pt-BR" => ("pt-BR", AppStrings.PtBr, CoreStrings.PtBr),
+            _ => ("en-US", AppStrings.En, CoreStrings.En)
         };
-        Table = strings;
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = tag;
     }
 

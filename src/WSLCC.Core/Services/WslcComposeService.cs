@@ -145,16 +145,16 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         await LeaveCallerThread();
         if (!File.Exists(composeFilePath))
-            throw new FileNotFoundException("Compose 文件不存在。", composeFilePath);
+            throw new FileNotFoundException(CoreText.Get("Compose.FileNotFound"), composeFilePath);
 
         var content = await File.ReadAllTextAsync(composeFilePath, ct).ConfigureAwait(false);
         var baseDirectory = Path.GetDirectoryName(Path.GetFullPath(composeFilePath))!;
-        progress?.Report($"解析 compose 文件（{Path.GetFileName(composeFilePath)}）...");
+        progress?.Report(CoreText.Get("Compose.ReadingFile", Path.GetFileName(composeFilePath)));
         var services = ParseContent(content, out var projectName, baseDirectory);
         var persistentPath = await PersistComposeFileAsync(projectName, content).ConfigureAwait(false);
 
         var ordered = TopologicalSort(services);
-        progress?.Report($"共 {ordered.Count} 个服务，开始部署...");
+        progress?.Report(CoreText.Get("Compose.DeployStart", ordered.Count));
         return await DeployServicesAsync(
             ordered, projectName, persistentPath, baseDirectory, progress, registryMirror, forcePull, ct).ConfigureAwait(false);
     }
@@ -165,19 +165,19 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         await LeaveCallerThread();
         if (string.IsNullOrWhiteSpace(content))
-            throw new InvalidDataException("Compose 内容为空。");
+            throw new InvalidDataException(CoreText.Get("Compose.Empty"));
 
         var originalDirectory = !string.IsNullOrEmpty(composeFilePath) && File.Exists(composeFilePath)
             ? Path.GetDirectoryName(Path.GetFullPath(composeFilePath))!
             : null;
-        progress?.Report("解析 compose 内容...");
+        progress?.Report(CoreText.Get("Compose.ReadingContent"));
         var services = ParseContent(content, out var projectName, originalDirectory ?? Path.GetTempPath());
         if (!string.IsNullOrWhiteSpace(overrideProjectName))
             projectName = SanitizeProjectName(overrideProjectName.Trim());
         composeFilePath = await PersistComposeFileAsync(projectName, content).ConfigureAwait(false);
 
         var ordered = TopologicalSort(services);
-        progress?.Report($"项目「{projectName}」共 {ordered.Count} 个服务，开始部署...");
+        progress?.Report(CoreText.Get("Compose.DeployProjectStart", projectName, ordered.Count));
         return await DeployServicesAsync(
             ordered, projectName, composeFilePath, originalDirectory, progress, registryMirror, forcePull, ct).ConfigureAwait(false);
     }
@@ -195,7 +195,7 @@ public sealed class WslcComposeService : IWslcComposeService
         {
             ct.ThrowIfCancellationRequested();
             index++;
-            progress?.Report($"[{index}/{ordered.Count}] 部署 {service.ContainerName}（{ApplyMirror(service.Image, registryMirror)}）...");
+            progress?.Report(CoreText.Get("Compose.Deploying", index, ordered.Count, service.ContainerName, ApplyMirror(service.Image, registryMirror)));
             var started = DateTimeOffset.Now;
             try
             {
@@ -204,20 +204,20 @@ public sealed class WslcComposeService : IWslcComposeService
                 await SafeRecordAsync(() => _deployments.AddAsync(projectName, service.Name, service.ContainerName, composeFilePath, originalDirectory)).ConfigureAwait(false);
                 await SafeRecordAsync(() => _audit.RecordAsync("compose", "deploy", $"{projectName}/{service.Name}", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
                 var restartNote = IsUnsupportedRestartPolicy(service.Restart)
-                    ? $"（restart 策略 '{service.Restart}' 在 wslc 3.0.5 不受支持，仅接受 always/no，未应用）"
+                    ? CoreText.Get("Compose.RestartNotApplied", service.Restart)
                     : string.Empty;
                 results.Add(new ComposeDeploymentResult(service.Name, service.ContainerName, true, restartNote));
-                progress?.Report($"[{index}/{ordered.Count}] 已部署 {service.ContainerName} {restartNote}".Trim());
+                progress?.Report(CoreText.Get("Compose.Deployed", index, ordered.Count, service.ContainerName, restartNote).Trim());
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 await SafeRecordAsync(() => _audit.RecordAsync("compose", "deploy", $"{projectName}/{service.Name}", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, service.ContainerName, false, ex.Message));
-                progress?.Report($"[{index}/{ordered.Count}] 部署 {service.ContainerName} 失败：{ex.Message}");
+                progress?.Report(CoreText.Get("Compose.DeployFailed", index, ordered.Count, service.ContainerName, ex.Message));
             }
         }
         var ok = results.Count(r => r.Success);
-        progress?.Report($"部署结束：成功 {ok}，失败 {results.Count - ok}，共 {results.Count}。");
+        progress?.Report(CoreText.Get("Compose.DeployEnd", ok, results.Count - ok, results.Count));
         return results;
     }
 
@@ -271,7 +271,7 @@ public sealed class WslcComposeService : IWslcComposeService
         await LeaveCallerThread();
         var entries = await ProjectEntriesAsync(projectName).ConfigureAwait(false);
         var results = new List<ComposeDeploymentResult>();
-        progress?.Report($"共 {entries.Count} 个服务，开始重建...");
+        progress?.Report(CoreText.Get("Compose.RebuildStart", entries.Count));
 
         var files = new Dictionary<string, (IReadOnlyList<ComposeServiceDefinition> Services, string? Error)>(StringComparer.OrdinalIgnoreCase);
         var localImages = await ListLocalImagesAsync(forcePull, ct).ConfigureAwait(false);
@@ -282,8 +282,8 @@ public sealed class WslcComposeService : IWslcComposeService
             index++;
             if (string.IsNullOrEmpty(entry.ComposeFilePath) || !File.Exists(entry.ComposeFilePath))
             {
-                results.Add(new ComposeDeploymentResult(entry.ServiceName, entry.ContainerName, false, "compose 文件缺失，无法重建"));
-                progress?.Report($"[{index}/{entries.Count}] 跳过 {entry.ContainerName}：compose 文件缺失");
+                results.Add(new ComposeDeploymentResult(entry.ServiceName, entry.ContainerName, false, CoreText.Get("Compose.FileMissing")));
+                progress?.Report(CoreText.Get("Compose.SkippedFileMissing", index, entries.Count, entry.ContainerName));
                 continue;
             }
 
@@ -297,13 +297,13 @@ public sealed class WslcComposeService : IWslcComposeService
                 ?? services.FirstOrDefault(s => s.ContainerName == entry.ContainerName);
             if (service is null)
             {
-                var reason = file.Error ?? "compose 文件中找不到该服务";
+                var reason = file.Error ?? CoreText.Get("Compose.ServiceNotInFile");
                 results.Add(new ComposeDeploymentResult(entry.ServiceName, entry.ContainerName, false, reason));
-                progress?.Report($"[{index}/{entries.Count}] 重建 {entry.ContainerName} 失败：{reason}");
+                progress?.Report(CoreText.Get("Compose.RebuildFailed", index, entries.Count, entry.ContainerName, reason));
                 continue;
             }
 
-            progress?.Report($"[{index}/{entries.Count}] 强制重建 {entry.ContainerName} ...");
+            progress?.Report(CoreText.Get("Compose.Rebuilding", index, entries.Count, entry.ContainerName));
             await StopAndRemoveAsync(entry.ContainerName, ct).ConfigureAwait(false);
 
             var directory = VolumeBaseDirectory(entry.BaseDirectory, entry.ComposeFilePath);
@@ -314,13 +314,13 @@ public sealed class WslcComposeService : IWslcComposeService
                 await _containers.RunAsync(options, progress, ct).ConfigureAwait(false);
                 await SafeRecordAsync(() => _audit.RecordAsync("compose", "rebuild", $"{projectName}/{service.Name}", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, service.ContainerName, true, null));
-                progress?.Report($"[{index}/{entries.Count}] 已重建 {entry.ContainerName}");
+                progress?.Report(CoreText.Get("Compose.Rebuilt", index, entries.Count, entry.ContainerName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 await SafeRecordAsync(() => _audit.RecordAsync("compose", "rebuild", $"{projectName}/{service.Name}", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, entry.ContainerName, false, ex.Message));
-                progress?.Report($"[{index}/{entries.Count}] 重建 {entry.ContainerName} 失败：{ex.Message}");
+                progress?.Report(CoreText.Get("Compose.RebuildFailed", index, entries.Count, entry.ContainerName, ex.Message));
             }
         }
         return results;
@@ -339,7 +339,7 @@ public sealed class WslcComposeService : IWslcComposeService
         foreach (var name in targets)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report($"下线 {name} ...");
+            progress?.Report(CoreText.Get("Compose.TakingDown", name));
             stopped.AddRange(await StopContainerAsync(name, progress, ct).ConfigureAwait(false));
         }
         return stopped;
@@ -366,7 +366,7 @@ public sealed class WslcComposeService : IWslcComposeService
                     e.ContainerName,
                     container?.Image ?? "-",
                     container?.State ?? "missing",
-                    container?.Status ?? "容器不存在（已被手动删除）",
+                    container?.Status ?? CoreText.Get("Compose.ContainerGone"),
                     container?.State.Equals("running", StringComparison.OrdinalIgnoreCase) == true);
             }).ToList();
             var filePath = entries.Select(e => e.ComposeFilePath).FirstOrDefault(f => !string.IsNullOrEmpty(f));
@@ -380,29 +380,29 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         var entries = await ProjectEntriesAsync(projectName).ConfigureAwait(false);
         var stopped = new List<string>();
-        progress?.Report($"共 {entries.Count} 个服务，开始停止...");
+        progress?.Report(CoreText.Get("Compose.StopStart", entries.Count));
         var index = 0;
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             index++;
-            progress?.Report($"[{index}/{entries.Count}] 停止 {entry.ContainerName} ...");
+            progress?.Report(CoreText.Get("Compose.Stopping", index, entries.Count, entry.ContainerName));
             try
             {
                 await _containers.StopAsync(entry.ContainerName, ct).ConfigureAwait(false);
                 stopped.Add(entry.ContainerName);
-                progress?.Report($"[{index}/{entries.Count}] 已停止 {entry.ContainerName}");
+                progress?.Report(CoreText.Get("Compose.Stopped", index, entries.Count, entry.ContainerName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 if (IsContainerMissing(ex))
                 {
                     stopped.Add(entry.ContainerName);
-                    progress?.Report($"[{index}/{entries.Count}] 已停止 {entry.ContainerName}（容器不存在/未运行）");
+                    progress?.Report(CoreText.Get("Compose.StoppedNotRunning", index, entries.Count, entry.ContainerName));
                 }
                 else
                 {
-                    progress?.Report($"[{index}/{entries.Count}] 停止 {entry.ContainerName} 失败：{ex.Message}");
+                    progress?.Report(CoreText.Get("Compose.StopFailed", index, entries.Count, entry.ContainerName, ex.Message));
                 }
             }
         }
@@ -414,25 +414,25 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         var entries = await ProjectEntriesAsync(projectName).ConfigureAwait(false);
         var deleted = new List<string>();
-        progress?.Report($"共 {entries.Count} 个服务，开始删除...");
+        progress?.Report(CoreText.Get("Compose.RemoveStart", entries.Count));
         var index = 0;
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             index++;
-            progress?.Report($"[{index}/{entries.Count}] 删除 {entry.ContainerName} ...");
+            progress?.Report(CoreText.Get("Compose.Removing", index, entries.Count, entry.ContainerName));
             var (gone, failure) = await StopAndRemoveAsync(entry.ContainerName, ct).ConfigureAwait(false);
             if (gone)
             {
                 await _deployments.RemoveAsync(entry.ContainerName).ConfigureAwait(false);
                 deleted.Add(entry.ContainerName);
                 progress?.Report(failure is null
-                    ? $"[{index}/{entries.Count}] 已删除 {entry.ContainerName}"
-                    : $"[{index}/{entries.Count}] 已删除 {entry.ContainerName}（容器不存在）");
+                    ? CoreText.Get("Compose.Removed", index, entries.Count, entry.ContainerName)
+                    : CoreText.Get("Compose.RemovedNotFound", index, entries.Count, entry.ContainerName));
             }
             else
             {
-                progress?.Report($"[{index}/{entries.Count}] 删除 {entry.ContainerName} 失败：{failure?.Message}");
+                progress?.Report(CoreText.Get("Compose.RemoveFailed", index, entries.Count, entry.ContainerName, failure?.Message));
             }
         }
         return deleted;
@@ -443,28 +443,28 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         var entries = await ProjectEntriesAsync(projectName).ConfigureAwait(false);
         var started = new List<string>();
-        progress?.Report($"共 {entries.Count} 个服务，开始启动...");
+        progress?.Report(CoreText.Get("Compose.StartStart", entries.Count));
         var index = 0;
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             index++;
-            progress?.Report($"[{index}/{entries.Count}] 启动 {entry.ContainerName} ...");
+            progress?.Report(CoreText.Get("Compose.Starting", index, entries.Count, entry.ContainerName));
             try
             {
                 await _containers.StartAsync(entry.ContainerName, ct).ConfigureAwait(false);
                 started.Add(entry.ContainerName);
-                progress?.Report($"[{index}/{entries.Count}] 已启动 {entry.ContainerName}");
+                progress?.Report(CoreText.Get("Compose.Started", index, entries.Count, entry.ContainerName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 if (IsContainerMissing(ex))
                 {
-                    progress?.Report($"[{index}/{entries.Count}] 跳过 {entry.ContainerName}（容器不存在）");
+                    progress?.Report(CoreText.Get("Compose.SkippedNotFound", index, entries.Count, entry.ContainerName));
                 }
                 else
                 {
-                    progress?.Report($"[{index}/{entries.Count}] 启动 {entry.ContainerName} 失败：{ex.Message}");
+                    progress?.Report(CoreText.Get("Compose.StartFailed", index, entries.Count, entry.ContainerName, ex.Message));
                 }
             }
         }
@@ -476,43 +476,43 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         var entries = await ProjectEntriesAsync(projectName).ConfigureAwait(false);
         var restarted = new List<string>();
-        progress?.Report($"共 {entries.Count} 个服务，开始重启...");
+        progress?.Report(CoreText.Get("Compose.RestartStart", entries.Count));
         var index = 0;
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             index++;
-            progress?.Report($"[{index}/{entries.Count}] 重启 {entry.ContainerName} ...");
+            progress?.Report(CoreText.Get("Compose.Restarting", index, entries.Count, entry.ContainerName));
             try
             {
                 await _containers.RestartAsync(entry.ContainerName, ct).ConfigureAwait(false);
                 restarted.Add(entry.ContainerName);
-                progress?.Report($"[{index}/{entries.Count}] 已重启 {entry.ContainerName}");
+                progress?.Report(CoreText.Get("Compose.Restarted", index, entries.Count, entry.ContainerName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException && IsContainerMissing(ex))
             {
-                progress?.Report($"[{index}/{entries.Count}] {entry.ContainerName} 未运行，改为启动 ...");
+                progress?.Report(CoreText.Get("Compose.NotRunningStarting", index, entries.Count, entry.ContainerName));
                 try
                 {
                     await _containers.StartAsync(entry.ContainerName, ct).ConfigureAwait(false);
                     restarted.Add(entry.ContainerName);
-                    progress?.Report($"[{index}/{entries.Count}] 已启动 {entry.ContainerName}");
+                    progress?.Report(CoreText.Get("Compose.Started", index, entries.Count, entry.ContainerName));
                 }
                 catch (Exception ex2) when (ex2 is not OperationCanceledException)
                 {
                     if (IsContainerMissing(ex2))
                     {
-                        progress?.Report($"[{index}/{entries.Count}] 跳过 {entry.ContainerName}（容器不存在）");
+                        progress?.Report(CoreText.Get("Compose.SkippedNotFound", index, entries.Count, entry.ContainerName));
                     }
                     else
                     {
-                        progress?.Report($"[{index}/{entries.Count}] 启动 {entry.ContainerName} 失败：{ex2.Message}");
+                        progress?.Report(CoreText.Get("Compose.StartFailed", index, entries.Count, entry.ContainerName, ex2.Message));
                     }
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                progress?.Report($"[{index}/{entries.Count}] 重启 {entry.ContainerName} 失败：{ex.Message}");
+                progress?.Report(CoreText.Get("Compose.RestartFailed", index, entries.Count, entry.ContainerName, ex.Message));
             }
         }
         return restarted;
@@ -534,11 +534,11 @@ public sealed class WslcComposeService : IWslcComposeService
             await _deployments.RemoveAsync(name).ConfigureAwait(false);
         if (failure is null)
         {
-            progress?.Report($"已删除 {name}");
+            progress?.Report(CoreText.Get("Compose.ItemRemoved", name));
             await SafeRecordAsync(() => _audit.RecordAsync("compose", "down", name, true)).ConfigureAwait(false);
             return new[] { name };
         }
-        progress?.Report($"删除 {name} 失败：{failure.Message}");
+        progress?.Report(CoreText.Get("Compose.ItemRemoveFailed", name, failure.Message));
         await SafeRecordAsync(() => _audit.RecordAsync("compose", "down", name, false, failure.Message)).ConfigureAwait(false);
         return Array.Empty<string>();
     }
@@ -586,7 +586,7 @@ public sealed class WslcComposeService : IWslcComposeService
         yaml.Load(reader);
 
         if (yaml.Documents.Count == 0 || yaml.Documents[0].RootNode is not YamlMappingNode root)
-            throw new InvalidDataException("Compose 内容格式无效。");
+            throw new InvalidDataException(CoreText.Get("Compose.InvalidContent"));
 
         var services = ParseServices(root);
         projectName = ResolveProjectName(GetScalar(root, "name"), baseDirectory, services.Count > 0 ? services[0].Name : null);
@@ -609,7 +609,7 @@ public sealed class WslcComposeService : IWslcComposeService
     private IReadOnlyList<ComposeServiceDefinition> ParseFile(string composeFilePath, out string projectName)
     {
         if (!File.Exists(composeFilePath))
-            throw new FileNotFoundException("Compose 文件不存在。", composeFilePath);
+            throw new FileNotFoundException(CoreText.Get("Compose.FileNotFound"), composeFilePath);
 
         return ParseContent(
             File.ReadAllText(composeFilePath), out projectName, Path.GetDirectoryName(Path.GetFullPath(composeFilePath))!);
@@ -619,7 +619,7 @@ public sealed class WslcComposeService : IWslcComposeService
     {
         if (!root.Children.TryGetValue(new YamlScalarNode("services"), out var servicesNode)
             || servicesNode is not YamlMappingNode services)
-            throw new InvalidDataException("Compose 缺少 services 定义。");
+            throw new InvalidDataException(CoreText.Get("Compose.NoServices"));
 
         var result = new List<ComposeServiceDefinition>();
         foreach (var entry in services.Children)
@@ -628,7 +628,7 @@ public sealed class WslcComposeService : IWslcComposeService
                 continue;
             var name = nameNode.Value!;
             var image = GetScalar(svc, "image")
-                ?? throw new InvalidDataException($"服务 {name} 缺少 image 定义。");
+                ?? throw new InvalidDataException(CoreText.Get("Compose.NoImage", name));
             var containerName = GetScalar(svc, "container_name") ?? name;
             var ports = GetStringList(svc, name, "ports");
             var environment = GetEnvironment(svc);
@@ -659,7 +659,7 @@ public sealed class WslcComposeService : IWslcComposeService
         {
             if (visited.Contains(service.ContainerName)) return;
             if (!visiting.Add(service.ContainerName))
-                throw new InvalidDataException($"服务依赖存在循环：{service.ContainerName}。");
+                throw new InvalidDataException(CoreText.Get("Compose.DependencyCycle", service.ContainerName));
             foreach (var dep in service.DependsOn)
             {
                 if (byName.TryGetValue(dep, out var depService))

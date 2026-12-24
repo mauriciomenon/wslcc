@@ -107,23 +107,23 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         string newRoot, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(newRoot))
-            return new DataOperationResult(false, "目标路径为空。", []);
+            return new DataOperationResult(false, CoreText.Get("Data.TargetEmpty"), []);
 
         var oldRoot = ResolveStorageRoot();
         var target = ExpandPath(newRoot);
 
         if (string.Equals(Path.GetFullPath(oldRoot), target, StringComparison.OrdinalIgnoreCase))
-            return new DataOperationResult(false, "目标路径与当前路径相同。", []);
+            return new DataOperationResult(false, CoreText.Get("Data.TargetSame"), []);
 
         if (WslcPathDiagnostics.FindReparsePoint(target) is { } link)
             return new DataOperationResult(false,
-                "目标路径是重解析点（junction/符号链接），新版 wslc 的安全策略会拒绝遍历，请选择真实目录。", [link]);
+                CoreText.Get("Data.TargetReparse"), [link]);
 
         var sourceSessions = WslcStorageLocations.SessionsDirectory(oldRoot);
         var targetSessions = WslcStorageLocations.SessionsDirectory(target);
 
         if (!Directory.Exists(sourceSessions))
-            return new DataOperationResult(false, $"当前存储路径下没有会话数据：{sourceSessions}", []);
+            return new DataOperationResult(false, CoreText.Get("Data.NoSessionData", sourceSessions), []);
 
         if (InvalidSettings(_settingsFile.FilePath) is { } refusal)
             return new DataOperationResult(false, refusal, []);
@@ -140,7 +140,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 var vhdx = Path.Combine(dir, WslcStorageLocations.StorageDiskName);
                 if (!File.Exists(vhdx))
                 {
-                    details.Add($"跳过 {name}（无 storage.vhdx）");
+                    details.Add(CoreText.Get("Data.SkippedNoDisk", name));
                     continue;
                 }
 
@@ -148,27 +148,27 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 Directory.CreateDirectory(destination);
                 var targetVhdx = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
-                progress?.Report($"复制会话 {name}（{WslcDataInventory.FormatBytes(new FileInfo(vhdx).Length)}）...");
+                progress?.Report(CoreText.Get("Data.CopyingSession", name, WslcDataInventory.FormatBytes(new FileInfo(vhdx).Length)));
                 await CopyFileAsync(vhdx, targetVhdx, ct).ConfigureAwait(false);
 
                 var sourceSize = new FileInfo(vhdx).Length;
                 var targetSize = new FileInfo(targetVhdx).Length;
                 if (sourceSize != targetSize)
                     return new DataOperationResult(false,
-                        $"会话 {name} 复制后大小不一致（{sourceSize} != {targetSize}），已中止，原数据未改动。", details);
+                        CoreText.Get("Data.CopySizeMismatch", name, sourceSize, targetSize), details);
 
-                details.Add($"已复制 {name}（{WslcDataInventory.FormatBytes(targetSize)}）");
+                details.Add(CoreText.Get("Data.Copied", name, WslcDataInventory.FormatBytes(targetSize)));
             }
 
-            progress?.Report("正在更新 settings.yaml 的 storagePath...");
+            progress?.Report(CoreText.Get("Data.UpdatingStoragePath"));
             var current = _settingsFile.Read();
             _settingsFile.Write(new WslcSessionFileSettings(
                 current.CpuCount, current.MemorySize, current.MaxStorageSize, target,
                 current.DefaultBindingAddress, current.HostLoopback, current.IdleTimeout, current.CredentialStore));
 
-            details.Add($"已将 storagePath 更新为 {target}");
-            details.Add("原数据仍保留在原位置，确认新会话可正常启动后可手动删除。");
-            return new DataOperationResult(true, "会话数据迁移完成。", details);
+            details.Add(CoreText.Get("Data.StoragePathUpdated", target));
+            details.Add(CoreText.Get("Data.OriginalKept"));
+            return new DataOperationResult(true, CoreText.Get("Data.MigrationDone"), details);
         }
         catch (OperationCanceledException)
         {
@@ -176,7 +176,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         }
         catch (Exception ex)
         {
-            return new DataOperationResult(false, $"迁移失败：{ex.Message}", details);
+            return new DataOperationResult(false, CoreText.Get("Data.MigrationFailed", ex.Message), details);
         }
     }
 
@@ -184,11 +184,11 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         string targetDirectory, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(targetDirectory))
-            return new DataOperationResult(false, "备份目录为空。", []);
+            return new DataOperationResult(false, CoreText.Get("Data.BackupFolderEmpty"), []);
 
         var inventory = await InspectAsync(ct).ConfigureAwait(false);
         if (inventory.Sessions.Count == 0)
-            return new DataOperationResult(false, $"没有可备份的会话数据（{inventory.StorageRoot}）。", []);
+            return new DataOperationResult(false, CoreText.Get("Data.NothingToBackUp", inventory.StorageRoot), []);
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var backupRoot = Path.Combine(ExpandPath(targetDirectory), $"wslc-backup-{stamp}");
@@ -210,14 +210,14 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 Directory.CreateDirectory(destination);
                 var target = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
-                progress?.Report($"备份 {session.SessionName}（{WslcDataInventory.FormatBytes(session.SizeBytes)}）...");
+                progress?.Report(CoreText.Get("Data.BackingUp", session.SessionName, WslcDataInventory.FormatBytes(session.SizeBytes)));
                 await CopyFileAsync(session.VhdxPath, target, ct).ConfigureAwait(false);
 
                 if (new FileInfo(target).Length != session.SizeBytes)
                     return new DataOperationResult(false,
-                        $"备份 {session.SessionName} 大小校验失败，备份可能不完整。", details);
+                        CoreText.Get("Data.BackupSizeMismatch", session.SessionName), details);
 
-                details.Add($"已备份 {session.SessionName}");
+                details.Add(CoreText.Get("Data.BackedUp", session.SessionName));
             }
 
             var settingsPath = _settingsFile.FilePath;
@@ -225,12 +225,12 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             {
                 var settingsCopy = Path.Combine(backupRoot, WslcSettingsFileService.FileName);
                 File.Copy(settingsPath, settingsCopy, overwrite: true);
-                details.Add("已备份 settings.yaml");
+                details.Add(CoreText.Get("Data.SettingsBackedUp"));
             }
 
-            details.Add($"备份目录：{backupRoot}");
+            details.Add(CoreText.Get("Data.BackupFolder", backupRoot));
             complete = true;
-            return new DataOperationResult(true, "备份完成。", details);
+            return new DataOperationResult(true, CoreText.Get("Data.BackupDone"), details);
         }
         catch (OperationCanceledException)
         {
@@ -238,7 +238,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         }
         catch (Exception ex)
         {
-            return new DataOperationResult(false, $"备份失败：{ex.Message}", details);
+            return new DataOperationResult(false, CoreText.Get("Data.BackupFailed", ex.Message), details);
         }
         finally
         {
@@ -252,7 +252,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     {
         if (!string.IsNullOrWhiteSpace(backupDirectory)) backupDirectory = ExpandPath(backupDirectory);
         if (string.IsNullOrWhiteSpace(backupDirectory) || !Directory.Exists(backupDirectory))
-            return new DataOperationResult(false, "备份目录不存在。", []);
+            return new DataOperationResult(false, CoreText.Get("Data.BackupFolderMissing"), []);
 
         var settingsCopy = Path.Combine(backupDirectory, WslcSettingsFileService.FileName);
         if (InvalidSettings(settingsCopy) is { } refusal)
@@ -276,9 +276,9 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 Directory.CreateDirectory(destination);
                 var target = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
-                progress?.Report($"恢复会话 {name}...");
+                progress?.Report(CoreText.Get("Data.Restoring", name));
                 await CopyFileAsync(vhdx, target, ct).ConfigureAwait(false);
-                details.Add($"已恢复 {name}");
+                details.Add(CoreText.Get("Data.Restored", name));
             }
 
             if (File.Exists(settingsCopy))
@@ -297,13 +297,13 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                     WslcStorageLocations.DeleteIncomplete(staged.FilePath);
                 }
 
-                details.Add("已恢复 settings.yaml");
+                details.Add(CoreText.Get("Data.SettingsRestored"));
             }
 
             if (details.Count == 0)
-                return new DataOperationResult(false, "备份目录中没有可恢复的会话。", []);
+                return new DataOperationResult(false, CoreText.Get("Data.NothingToRestore"), []);
 
-            return new DataOperationResult(true, "恢复完成。", details);
+            return new DataOperationResult(true, CoreText.Get("Data.RestoreDone"), details);
         }
         catch (OperationCanceledException)
         {
@@ -311,7 +311,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         }
         catch (Exception ex)
         {
-            return new DataOperationResult(false, $"恢复失败：{ex.Message}", details);
+            return new DataOperationResult(false, CoreText.Get("Data.RestoreFailed", ex.Message), details);
         }
     }
 
@@ -320,7 +320,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     {
         var inventory = await InspectAsync(ct).ConfigureAwait(false);
         if (inventory.Orphans.Count == 0)
-            return new DataOperationResult(true, "没有发现孤儿会话目录。", []);
+            return new DataOperationResult(true, CoreText.Get("Data.NoOrphans"), []);
 
         var sessionsDir = WslcStorageLocations.SessionsDirectory(inventory.StorageRoot);
         var details = new List<string>();
@@ -331,7 +331,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             var path = Path.Combine(sessionsDir, name);
             try
             {
-                progress?.Report($"清理孤儿目录 {name}...");
+                progress?.Report(CoreText.Get("Data.CleaningOrphan", name));
                 if (WslcPathDiagnostics.IsReparsePoint(path))
                 {
                     Directory.Delete(path, recursive: false);
@@ -340,17 +340,17 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 {
                     Directory.Delete(path, recursive: true);
                 }
-                details.Add($"已删除 {name}");
+                details.Add(CoreText.Get("Compose.ItemRemoved", name));
                 removed++;
             }
             catch (Exception ex)
             {
-                details.Add($"删除 {name} 失败：{ex.Message}");
+                details.Add(CoreText.Get("Compose.ItemRemoveFailed", name, ex.Message));
             }
         }
 
         return new DataOperationResult(removed > 0,
-            $"清理完成，共处理 {details.Count} 项。", details);
+            CoreText.Get("Data.CleanDone", details.Count), details);
     }
 
     // swap.vhdx and the disks of named volumes (volumes\*.vhdx) live in the session folder too.

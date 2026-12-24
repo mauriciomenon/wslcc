@@ -218,7 +218,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         var packagePresent = await Task.Run(() => WslcRunner.FindExecutable() is not null, ct).ConfigureAwait(false);
         if (!packagePresent)
         {
-            return new WslcRuntimeProbe(false, false, false, "未检测到 wslc，WSL 容器组件尚未安装。");
+            return new WslcRuntimeProbe(false, false, false, CoreText.Get("Provision.NotInstalled"));
         }
 
         var sessionManagerReachable = false;
@@ -249,9 +249,9 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         var summary = (sessionManagerReachable, dataPlaneResponsive) switch
         {
-            (true, true) => "WSL 容器运行正常。",
-            (true, false) => "会话管理器可达但数据面命令失败（常见于会话虚拟机残留），通常需要重启系统恢复。",
-            (false, _) => "会话管理器不可达，容器功能暂不可用。",
+            (true, true) => CoreText.Get("Provision.Healthy"),
+            (true, false) => CoreText.Get("Provision.DataPlaneDown"),
+            (false, _) => CoreText.Get("Provision.ManagerDown"),
         };
 
         return new WslcRuntimeProbe(true, sessionManagerReachable, dataPlaneResponsive, summary);
@@ -300,37 +300,37 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
             var components = await EnableComponentsAsync(progress, ct).ConfigureAwait(false);
             if (!components.Success) return components;
             if (components.RebootRequired)
-                return new ProvisioningResult(true, "已启用所需系统组件，请重启后再继续安装 WSL 容器。", true);
+                return new ProvisioningResult(true, CoreText.Get("Provision.ComponentsOnRestart"), true);
         }
 
-        progress?.Report("正在通过 wsl --install 安装 WSL 容器组件（可能需要几分钟）...");
+        progress?.Report(CoreText.Get("Provision.Installing"));
         var result = await RunInstallerAsync(_elevated.RunAsync(
             "wsl.exe", ["--install", "--no-distribution", "--no-launch"], ct)).ConfigureAwait(false);
 
         if (result.Success)
-            return new ProvisioningResult(true, "WSL 容器组件安装完成。", false);
+            return new ProvisioningResult(true, CoreText.Get("Provision.Installed"), false);
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
-        progress?.Report("wsl --install 失败，尝试改用 Web 下载通道重试...");
+        progress?.Report(CoreText.Get("Provision.InstallRetryWeb"));
         var webRetry = await RunInstallerAsync(_elevated.RunAsync(
             "wsl.exe", ["--install", "--no-distribution", "--no-launch", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
-            return new ProvisioningResult(true, "WSL 容器组件安装完成（Web 下载通道）。", false);
+            return new ProvisioningResult(true, CoreText.Get("Provision.InstalledWeb"), false);
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
-        progress?.Report("两条官方通道均失败，回退到 MSI 静默安装...");
+        progress?.Report(CoreText.Get("Provision.InstallMsiFallback"));
         var fallback = await InstallFromMsiAsync(progress, ct).ConfigureAwait(false);
         if (fallback.Success) return fallback;
 
         return new ProvisioningResult(false,
-            $"安装失败。wsl --install：{Truncate(result.Output)}；MSI：{Truncate(fallback.Message)}", false);
+            CoreText.Get("Provision.InstallFailed", Truncate(result.Output), Truncate(fallback.Message)), false);
     }
 
     private async Task<ProvisioningResult> InstallFromMsiAsync(IProgress<string>? progress, CancellationToken ct)
     {
         var (version, _) = await _install.GetLatestVersionAsync(ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(version))
-            return new ProvisioningResult(false, "无法确定可用的 WSL 版本，MSI 回退中止。", false);
+            return new ProvisioningResult(false, CoreText.Get("Provision.NoVersion"), false);
 
         var fileName = MsiFileName(version, RuntimeInformation.OSArchitecture);
         var url = $"https://github.com/microsoft/WSL/releases/download/{version}/{fileName}";
@@ -349,7 +349,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     private async Task<ProvisioningResult> DownloadAndInstallMsiAsync(
         string version, string url, string target, IProgress<string>? progress, CancellationToken ct)
     {
-        progress?.Report($"下载 WSL {version} MSI 安装包...");
+        progress?.Report(CoreText.Get("Provision.DownloadingMsi", version));
         try
         {
             // HttpClient.Timeout ends when the headers arrive: the body needs a limit of its own.
@@ -370,10 +370,10 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new ProvisioningResult(false, $"下载 MSI 失败：{ex.Message}", false);
+            return new ProvisioningResult(false, CoreText.Get("Provision.DownloadMsiFailed", ex.Message), false);
         }
 
-        progress?.Report("静默安装 MSI...");
+        progress?.Report(CoreText.Get("Provision.InstallingMsi"));
         var result = await RunInstallerAsync(_elevated.RunScriptAsync(
             BuildMsiInstallScript(target, MsiStagingDirectory, MsiExec), ct)).ConfigureAwait(false);
 
@@ -381,39 +381,39 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         {
             var reboot = result.ExitCode == RebootRequiredExitCode;
             return new ProvisioningResult(true,
-                reboot ? "MSI 安装完成，需要重启系统。" : "MSI 安装完成。", reboot);
+                reboot ? CoreText.Get("Provision.MsiInstalledRestart") : CoreText.Get("Provision.MsiInstalled"), reboot);
         }
 
-        return new ProvisioningResult(false, $"MSI 安装失败（退出码 {result.ExitCode}）：{Truncate(result.Output)}", false);
+        return new ProvisioningResult(false, CoreText.Get("Provision.MsiFailed", result.ExitCode, Truncate(result.Output)), false);
     }
 
     public async Task<ProvisioningResult> UpgradeAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
-        progress?.Report("正在通过 wsl --update 升级 WSL 容器组件...");
+        progress?.Report(CoreText.Get("Provision.Updating"));
         var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--update"], ct)).ConfigureAwait(false);
         if (result.Success)
-            return new ProvisioningResult(true, "WSL 容器组件已更新到最新版。", false);
+            return new ProvisioningResult(true, CoreText.Get("Provision.Updated"), false);
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
-        progress?.Report("wsl --update 失败，尝试改用 Web 下载通道重试...");
+        progress?.Report(CoreText.Get("Provision.UpdateRetryWeb"));
         var webRetry = await RunInstallerAsync(
             _elevated.RunAsync("wsl.exe", ["--update", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
-            return new ProvisioningResult(true, "WSL 容器组件已更新到最新版（Web 下载通道）。", false);
+            return new ProvisioningResult(true, CoreText.Get("Provision.UpdatedWeb"), false);
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
-        progress?.Report("两条官方通道均失败，回退到 MSI 升级...");
+        progress?.Report(CoreText.Get("Provision.UpdateMsiFallback"));
         var fallback = await InstallFromMsiAsync(progress, ct).ConfigureAwait(false);
         if (fallback.Success) return fallback;
 
         return new ProvisioningResult(false,
-            $"升级失败。wsl --update：{Truncate(result.Output)}；MSI：{Truncate(fallback.Message)}", false);
+            CoreText.Get("Provision.UpdateFailed", Truncate(result.Output), Truncate(fallback.Message)), false);
     }
 
     public async Task<ProvisioningResult> UninstallAsync(
         bool removeData, IProgress<string>? progress = null, CancellationToken ct = default)
     {
-        progress?.Report("正在停止 WSL 会话...");
+        progress?.Report(CoreText.Get("Provision.StoppingSessions"));
         try
         {
             await _runner.RunAsync(
@@ -424,7 +424,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         {
         }
 
-        progress?.Report("正在卸载 WSL 容器组件...");
+        progress?.Report(CoreText.Get("Provision.Uninstalling"));
         var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--uninstall"], ct)).ConfigureAwait(false);
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
@@ -433,31 +433,31 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         if (!uninstalled)
         {
             // MSI 安装的 WSL 没有 wsl --uninstall 路径，按注册表卸载项走 msiexec。
-            progress?.Report("wsl --uninstall 不可用，尝试按 MSI 卸载...");
+            progress?.Report(CoreText.Get("Provision.UninstallMsiFallback"));
             var productCode = FindWslProductCode();
             if (productCode is null)
-                return new ProvisioningResult(false, $"卸载失败：{Truncate(result.Output)}", false);
+                return new ProvisioningResult(false, CoreText.Get("Provision.UninstallFailed", Truncate(result.Output)), false);
 
             var msi = await RunInstallerAsync(_elevated.RunAsync(
                 MsiExec, ["/x", productCode, "/qn", "/norestart"], ct)).ConfigureAwait(false);
             uninstalled = msi.ExitCode is 0 or RebootRequiredExitCode;
-            detail = uninstalled ? "（MSI 卸载）" : $"（msiexec 退出码 {msi.ExitCode}）";
+            detail = uninstalled ? CoreText.Get("Provision.DetailMsi") : CoreText.Get("Provision.DetailMsiExitCode", msi.ExitCode);
             if (!uninstalled)
-                return new ProvisioningResult(false, $"卸载失败：{Truncate(msi.Output)}", false);
+                return new ProvisioningResult(false, CoreText.Get("Provision.UninstallFailed", Truncate(msi.Output)), false);
         }
 
         if (removeData)
         {
-            progress?.Report("正在删除容器数据目录...");
+            progress?.Report(CoreText.Get("Provision.DeletingData"));
             var (removed, failed) = RemoveDataDirectories(_settingsFile);
             var message = removed.Count == 0
-                ? $"WSL 容器组件已卸载{detail}。"
-                : $"WSL 容器组件已卸载{detail}，并删除数据目录：{string.Join("、", removed)}。";
+                ? CoreText.Get("Provision.Uninstalled", detail)
+                : CoreText.Get("Provision.UninstalledDataDeleted", detail, string.Join(", ", removed));
             if (failed.Count > 0) message += $" Could not delete: {string.Join("; ", failed)}";
             return new ProvisioningResult(true, message, false);
         }
 
-        return new ProvisioningResult(true, $"WSL 容器组件已卸载{detail}，容器数据保留。", false);
+        return new ProvisioningResult(true, CoreText.Get("Provision.UninstalledDataKept", detail), false);
     }
 
     // Any user can read this key: no UAC prompt just to look the code up.
@@ -515,9 +515,9 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         var features = await ReadFeaturesAsync(ct).ConfigureAwait(false);
         var disabled = features.Where(f => !f.Enabled).Select(f => f.FeatureName).ToList();
         if (disabled.Count == 0)
-            return new ProvisioningResult(true, "所需系统组件已全部启用。", IsRebootPending());
+            return new ProvisioningResult(true, CoreText.Get("Provision.ComponentsAlreadyOn"), IsRebootPending());
 
-        progress?.Report($"正在启用系统组件：{string.Join("、", disabled)}...");
+        progress?.Report(CoreText.Get("Provision.EnablingComponents", string.Join(", ", disabled)));
         var args = new List<string> { "/online", "/enable-feature" };
         foreach (var feature in disabled)
         {
@@ -530,15 +530,15 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         var reboot = result.ExitCode == RebootRequiredExitCode || IsRebootPending();
         if (result.ExitCode is 0 or RebootRequiredExitCode)
             return new ProvisioningResult(true,
-                reboot ? "系统组件已启用，需要重启系统后生效。" : "系统组件已启用。", reboot);
+                reboot ? CoreText.Get("Provision.ComponentsRestart") : CoreText.Get("Provision.ComponentsOn"), reboot);
 
-        return new ProvisioningResult(false, $"启用系统组件失败（退出码 {result.ExitCode}）：{Truncate(result.Output)}", false);
+        return new ProvisioningResult(false, CoreText.Get("Provision.EnableFailed", result.ExitCode, Truncate(result.Output)), false);
     }
 
-    private static readonly (string FeatureName, string FallbackDisplay)[] TrackedFeatures =
+    private static (string FeatureName, string FallbackDisplay)[] TrackedFeatures =>
     [
-        (VmPlatformFeature, "虚拟机平台"),
-        (WslFeature, "适用于 Linux 的 Windows 子系统"),
+        (VmPlatformFeature, CoreText.Get("Provision.FeatureVmPlatform")),
+        (WslFeature, CoreText.Get("Provision.FeatureWsl")),
     ];
 
     // Kept only when both are on: a component that is off can be turned on while the app runs.
@@ -711,7 +711,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     private static string Truncate(string text, int max = 300)
     {
         text = text.Trim();
-        if (text.Length == 0) return "无输出";
+        if (text.Length == 0) return CoreText.Get("Provision.NoOutput");
         return text.Length <= max ? text : text[..max] + "…";
     }
 }

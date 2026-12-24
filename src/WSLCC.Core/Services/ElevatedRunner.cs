@@ -72,7 +72,7 @@ public sealed class ElevatedRunner : IElevatedRunner
             // The start returns only when the UAC prompt is answered: on the caller's thread it would freeze the window.
             using var process = await Task.Run(() => StartProcess(psi), ct).ConfigureAwait(false);
             if (process is null)
-                return ElevatedResult.Failed("未能启动提权进程。");
+                return ElevatedResult.Failed(CoreText.Get("Elevated.StartFailed"));
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(Timeout);
@@ -84,25 +84,25 @@ public sealed class ElevatedRunner : IElevatedRunner
             {
                 try { process.Kill(entireProcessTree: true); } catch { }
                 if (ct.IsCancellationRequested) throw;
-                return ElevatedResult.Failed($"操作超时（{Timeout.TotalMinutes:0} 分钟）。", ElevatedFailure.TimedOut);
+                return ElevatedResult.Failed(CoreText.Get("Elevated.TimedOut", Timeout.TotalMinutes), ElevatedFailure.TimedOut);
             }
 
             var output = await ReadTextAsync(outputPath).ConfigureAwait(false);
             var exitCode = await ReadExitCodeAsync(exitPath).ConfigureAwait(false);
             if (exitCode is null)
                 return ElevatedResult.Failed(string.IsNullOrWhiteSpace(output)
-                    ? "提权操作未返回退出码，可能被用户取消。"
+                    ? CoreText.Get("Elevated.NoExitCode")
                     : output);
 
             return new ElevatedResult(exitCode.Value, output);
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == UacDeclinedError)
         {
-            return ElevatedResult.Failed("用户取消了管理员权限请求。", ElevatedFailure.Declined);
+            return ElevatedResult.Failed(CoreText.Get("Elevated.Declined"), ElevatedFailure.Declined);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ElevatedResult.Failed($"提权执行失败：{ex.Message}");
+            return ElevatedResult.Failed(CoreText.Get("Elevated.Failed", ex.Message));
         }
         finally
         {

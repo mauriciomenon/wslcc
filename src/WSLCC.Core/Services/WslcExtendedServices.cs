@@ -208,7 +208,7 @@ public sealed class WslcSystemService : IWslcSystemService
         foreach (var arg in args) psi.ArgumentList.Add(arg);
 
         using var process = System.Diagnostics.Process.Start(psi)
-            ?? throw new InvalidOperationException("无法启动 wsl.exe。");
+            ?? throw new InvalidOperationException(CoreText.Get("Wsl.StartFailed"));
 
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
@@ -229,7 +229,7 @@ public sealed class WslcSystemService : IWslcSystemService
             var detail = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
             throw new InvalidOperationException(
                 string.IsNullOrWhiteSpace(detail)
-                    ? $"wsl.exe {string.Join(' ', args)} 执行失败（退出码 {process.ExitCode}）。"
+                    ? CoreText.Get("Wsl.CommandFailed", string.Join(' ', args), process.ExitCode)
                     : detail);
         }
     }

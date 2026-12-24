@@ -1,12 +1,11 @@
 #Requires -Version 5.1
-# Checks the language tables in src/WSLCC.App/AppStrings.cs and every key the app references.
+# Checks the language tables of the app (AppStrings.cs) and of the Core (CoreStrings.cs), and every key they reference.
 # Usage: .\scripts\check-localization.ps1
 # Exit code 0 when every check passes, 1 otherwise. Runs in Windows PowerShell 5.1 and PowerShell 7.
 
 $ErrorActionPreference = 'Stop'
 
-$appDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\WSLCC.App'
-$tablesFile = Join-Path $appDir 'AppStrings.cs'
+$sourceDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
 $referenceTable = 'Zh'
 $translatedTables = @('En', 'PtBr')
 # A language is listed by its own name, so this value keeps Chinese text in every table.
@@ -16,9 +15,16 @@ $tablePattern = 'IReadOnlyDictionary<string, string>\s+(\w+)\s*=\s*new Dictionar
 $entryPattern = '(?m)^\s*\["([^"]+)"\]\s*=\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$'
 $formatIndexPattern = '\{\{|\{(\d+)(?=[,:}])'
 $cjkPattern = '[\u4e00-\u9fff]'
-$codeKeyPattern = '\bL\.Get(?:Format)?\s*\(\s*"([^"]+)"'
+$projects = @(
+    @{ Dir = 'WSLCC.App'; Tables = 'AppStrings.cs'; CodeKeyPattern = '\bL\.Get(?:Format)?\s*\(\s*"([^"]+)"' }
+    @{ Dir = 'WSLCC.Core'; Tables = 'CoreStrings.cs'; CodeKeyPattern = '\bCoreText\.Get\s*\(\s*"([^"]+)"' }
+)
 $xamlKeyPattern = '\{\w+:Tr\s+Key\s*=\s*([^\s,}]+)\s*\}'
 $xamlCommentPattern = '(?s)<!--.*?-->'
+# Chinese text in the Core is allowed where the output of wslc is compared, and in the issue report, which goes to the upstream project.
+$coreTextPattern = '"[^"]*[\u4e00-\u9fff][^"]*"'
+$coreAllowedPattern = '^\s*(//|\*|/\*)|\.Contains\(|GeneratedRegex'
+$coreAllowedFiles = @('IssueReportBuilder.cs')
 
 $problems = [System.Collections.Generic.List[string]]::new()
 
@@ -29,66 +35,81 @@ function Get-FormatIndices([string]$value) {
     return (@($indices) | Sort-Object -Unique) -join ','
 }
 
-$source = [IO.File]::ReadAllText($tablesFile, [Text.Encoding]::UTF8)
-$tables = @{}
-foreach ($table in [regex]::Matches($source, $tablePattern, 'Singleline')) {
-    $name = $table.Groups[1].Value
-    $entries = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-    foreach ($entry in [regex]::Matches($table.Groups[2].Value, $entryPattern)) {
-        $key = $entry.Groups[1].Value
-        if ($entries.ContainsKey($key)) { $problems.Add("${name}: duplicate key '$key' (the later entry silently wins)") }
-        $entries[$key] = $entry.Groups[2].Value
-    }
-    $tables[$name] = $entries
-}
-
-foreach ($name in @($referenceTable) + $translatedTables) {
-    if (-not $tables.ContainsKey($name) -or $tables[$name].Count -eq 0) {
-        Write-Host "check-localization: table '$name' not found or empty in $tablesFile" -ForegroundColor Red
-        exit 1
-    }
-}
-
-$reference = $tables[$referenceTable]
-foreach ($name in $translatedTables) {
-    $table = $tables[$name]
-    foreach ($key in $reference.Keys) {
-        if (-not $table.ContainsKey($key)) { $problems.Add("${name}: missing key '$key'"); continue }
-        $value = $table[$key]
-        if ([string]::IsNullOrWhiteSpace($value)) { $problems.Add("${name}: empty value for '$key'") }
-        if ((Get-FormatIndices $value) -ne (Get-FormatIndices $reference[$key])) {
-            $problems.Add("${name}: format placeholders of '$key' differ from $referenceTable")
-        }
-        if ($value -match $cjkPattern -and $key -notin $nativeNameKeys) { $problems.Add("${name}: value of '$key' still has Chinese text") }
-    }
-    foreach ($key in $table.Keys) {
-        if (-not $reference.ContainsKey($key)) { $problems.Add("${name}: key '$key' does not exist in $referenceTable") }
-    }
-}
-
+$keyCount = 0
 $referenceCount = 0
-$sourceFiles = Get-ChildItem $appDir -Recurse -File -Include '*.cs', '*.xaml' |
-    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' -and $_.FullName -ne $tablesFile }
-foreach ($file in $sourceFiles) {
-    $content = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8)
-    $relative = $file.FullName.Substring($appDir.Length + 1)
-    $isXaml = $file.Extension -eq '.xaml'
-    $keyPattern = if ($isXaml) { $xamlKeyPattern } else { $codeKeyPattern }
-    foreach ($match in [regex]::Matches($content, $keyPattern)) {
-        $referenceCount++
-        $key = $match.Groups[1].Value
-        if (-not $reference.ContainsKey($key)) { $problems.Add("${relative}: references missing key '$key'") }
+foreach ($project in $projects) {
+    $projectDir = Join-Path $sourceDir $project.Dir
+    $tablesFile = Join-Path $projectDir $project.Tables
+    $source = [IO.File]::ReadAllText($tablesFile, [Text.Encoding]::UTF8)
+    $tables = @{}
+    foreach ($table in [regex]::Matches($source, $tablePattern, 'Singleline')) {
+        $name = $table.Groups[1].Value
+        $entries = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+        foreach ($entry in [regex]::Matches($table.Groups[2].Value, $entryPattern)) {
+            $key = $entry.Groups[1].Value
+            if ($entries.ContainsKey($key)) { $problems.Add("${name}: duplicate key '$key' (the later entry silently wins)") }
+            $entries[$key] = $entry.Groups[2].Value
+        }
+        $tables[$name] = $entries
     }
-    if ($isXaml) {
-        # A comment keeps its line breaks, so the reported line number matches the file.
-        $keepLineBreaks = [System.Text.RegularExpressions.MatchEvaluator] { param($comment) "`n" * ($comment.Value.Split("`n").Count - 1) }
-        $markup = [regex]::Replace($content, $xamlCommentPattern, $keepLineBreaks)
-        $lineNumber = 0
-        foreach ($line in $markup -split "`n") {
-            $lineNumber++
-            if ($line -match $cjkPattern) { $problems.Add("${relative}:${lineNumber}: untranslated text in markup: $($line.Trim())") }
+
+    foreach ($name in @($referenceTable) + $translatedTables) {
+        if (-not $tables.ContainsKey($name) -or $tables[$name].Count -eq 0) {
+            Write-Host "check-localization: table '$name' not found or empty in $tablesFile" -ForegroundColor Red
+            exit 1
         }
     }
+
+    $reference = $tables[$referenceTable]
+    foreach ($name in $translatedTables) {
+        $table = $tables[$name]
+        foreach ($key in $reference.Keys) {
+            if (-not $table.ContainsKey($key)) { $problems.Add("${name}: missing key '$key'"); continue }
+            $value = $table[$key]
+            if ([string]::IsNullOrWhiteSpace($value)) { $problems.Add("${name}: empty value for '$key'") }
+            if ((Get-FormatIndices $value) -ne (Get-FormatIndices $reference[$key])) {
+                $problems.Add("${name}: format placeholders of '$key' differ from $referenceTable")
+            }
+            if ($value -match $cjkPattern -and $key -notin $nativeNameKeys) { $problems.Add("${name}: value of '$key' still has Chinese text") }
+        }
+        foreach ($key in $table.Keys) {
+            if (-not $reference.ContainsKey($key)) { $problems.Add("${name}: key '$key' does not exist in $referenceTable") }
+        }
+    }
+
+    $sourceFiles = Get-ChildItem $projectDir -Recurse -File -Include '*.cs', '*.xaml' |
+        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' -and $_.FullName -ne $tablesFile }
+    foreach ($file in $sourceFiles) {
+        $content = [IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8)
+        $relative = $file.FullName.Substring($projectDir.Length + 1)
+        $isXaml = $file.Extension -eq '.xaml'
+        $keyPattern = if ($isXaml) { $xamlKeyPattern } else { $project.CodeKeyPattern }
+        foreach ($match in [regex]::Matches($content, $keyPattern)) {
+            $referenceCount++
+            $key = $match.Groups[1].Value
+            if (-not $reference.ContainsKey($key)) { $problems.Add("${relative}: references missing key '$key'") }
+        }
+        if ($project.Dir -eq 'WSLCC.Core' -and $file.Name -notin $coreAllowedFiles) {
+            $lineNumber = 0
+            foreach ($line in $content -split "`n") {
+                $lineNumber++
+                if ($line -match $coreTextPattern -and $line -notmatch $coreAllowedPattern) {
+                    $problems.Add("${relative}:${lineNumber}: untranslated text: $($line.Trim())")
+                }
+            }
+        }
+        if ($isXaml) {
+            # A comment keeps its line breaks, so the reported line number matches the file.
+            $keepLineBreaks = [System.Text.RegularExpressions.MatchEvaluator] { param($comment) "`n" * ($comment.Value.Split("`n").Count - 1) }
+            $markup = [regex]::Replace($content, $xamlCommentPattern, $keepLineBreaks)
+            $lineNumber = 0
+            foreach ($line in $markup -split "`n") {
+                $lineNumber++
+                if ($line -match $cjkPattern) { $problems.Add("${relative}:${lineNumber}: untranslated text in markup: $($line.Trim())") }
+            }
+        }
+    }
+    $keyCount += $reference.Count
 }
 
 if ($problems.Count -gt 0) {
@@ -97,5 +118,5 @@ if ($problems.Count -gt 0) {
     exit 1
 }
 
-Write-Host "check-localization: $($reference.Count) keys in each of $(1 + $translatedTables.Count) tables, $referenceCount references, no untranslated markup"
+Write-Host "check-localization: $keyCount keys in each of $(1 + $translatedTables.Count) tables, $referenceCount references, no untranslated markup"
 exit 0
