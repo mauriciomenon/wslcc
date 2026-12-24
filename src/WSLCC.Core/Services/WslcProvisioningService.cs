@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using WSLCC.Core.Cli;
 
 namespace WSLCC.Core.Services;
@@ -64,18 +66,49 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     private const string VmPlatformFeature = "VirtualMachinePlatform";
     private const string WslFeature = "Microsoft-Windows-Subsystem-Linux";
 
+    // Full path: an elevated process must not look for a program in the current directory or in PATH.
+    private static readonly string MsiExec = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+
+    // msiexec and dism end with this code when the change needs a restart to take effect.
+    private const int RebootRequiredExitCode = 3010;
+
+    private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    private const string WslProductName = "Windows Subsystem for Linux";
+
+    // "O=Microsoft Corporation" as a whole part of the signer's name, not as the start of a longer name.
+    private const string MsiSignerPattern = "(^|, )O=Microsoft Corporation(, |$)";
+
+    // wslc answers a probe in a fraction of a second; a session that hangs never answers.
+    private static readonly TimeSpan ClientProbeTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan DataPlaneProbeTimeout = TimeSpan.FromSeconds(2);
+
+    private static readonly TimeSpan MsiDownloadTimeout = TimeSpan.FromMinutes(15);
+
+    private static readonly string WindowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+    private static readonly string PendingXmlPath = Path.Combine(WindowsDirectory, "WinSxS", "pending.xml");
+
+    // A process that is not elevated cannot change a file an elevated one creates here.
+    private static readonly string MsiStagingDirectory = Path.Combine(WindowsDirectory, "Temp");
+
     private readonly WslcRunner _runner;
     private readonly IElevatedRunner _elevated;
     private readonly IWslcInstallService _install;
     private readonly IWslcSettingsFileService _settingsFile;
+    private readonly IWslcCapabilities _capabilities;
+    private IReadOnlyList<WslcFeatureState>? _enabledFeatures;
+
+    // Tests replace the WMI query, which takes 2 to 3 seconds.
+    internal Func<CancellationToken, Task<IReadOnlyList<WslcFeatureState>>> QueryFeatures { get; init; } = QueryFeaturesAsync;
 
     public WslcProvisioningService(
-        WslcRunner runner, IElevatedRunner elevated, IWslcInstallService install, IWslcSettingsFileService settingsFile)
+        WslcRunner runner, IElevatedRunner elevated, IWslcInstallService install, IWslcSettingsFileService settingsFile,
+        IWslcCapabilities capabilities)
     {
         _runner = runner;
         _elevated = elevated;
         _install = install;
         _settingsFile = settingsFile;
+        _capabilities = capabilities;
     }
 
     public async Task<WslcProvisioningState> GetStateAsync(CancellationToken ct = default)
@@ -111,8 +144,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         string? latest = null;
         if (includeLatestVersion)
         {
-            var installInfo = await _install.GetStatusAsync(ct).ConfigureAwait(false);
-            latest = installInfo.LatestWslVersion;
+            (latest, _) = await _install.GetLatestVersionAsync(ct).ConfigureAwait(false);
         }
 
         var hasUpdate = installed is not null
@@ -125,8 +157,9 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         var stage = DetermineStage(health, rebootPending, installed);
 
+        // A session that answers needs no restart, whatever else on the machine waits for one.
         return new WslcProvisioningState(
-            stage, installed, latest, hasUpdate, rebootPending, features, health);
+            stage, installed, latest, hasUpdate, rebootPending && stage != WslcLifecycleStage.Running, features, health);
     }
 
     private async Task<string?> ReadInstalledVersionAsync(CancellationToken ct)
@@ -134,7 +167,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         try
         {
             using var versionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            versionCts.CancelAfter(TimeSpan.FromSeconds(3));
+            versionCts.CancelAfter(ClientProbeTimeout);
             var json = await _runner.RunAsync(
                 ["version", "--format", "json"],
                 new WslcRunner.RunOptions(CheckOutputForErrors: false), versionCts.Token).ConfigureAwait(false);
@@ -146,14 +179,16 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
     }
 
-    private static WslcLifecycleStage DetermineStage(WslcHealthReport health, bool rebootPending, string? installed)
+    internal static WslcLifecycleStage DetermineStage(WslcHealthReport health, bool rebootPending, string? installed)
     {
         if (!health.PackagePresent) return WslcLifecycleStage.NotInstalled;
-        if (rebootPending) return WslcLifecycleStage.RebootRequired;
+        // Windows Update also sets the restart markers: they count only while the session does not answer.
+        if (rebootPending && !(health.SessionManagerReachable && health.DataPlaneResponsive))
+            return WslcLifecycleStage.RebootRequired;
         if (!health.ComponentsReady) return WslcLifecycleStage.Degraded;
         if (installed is null) return WslcLifecycleStage.Degraded;
-        if (!health.DataPlaneResponsive) return WslcLifecycleStage.Degraded;
-        return health.SessionManagerReachable ? WslcLifecycleStage.Running : WslcLifecycleStage.Installed;
+        if (!health.SessionManagerReachable) return WslcLifecycleStage.Installed;
+        return health.DataPlaneResponsive ? WslcLifecycleStage.Running : WslcLifecycleStage.Degraded;
     }
 
     public async Task<WslcHealthReport> DiagnoseHealthAsync(CancellationToken ct = default)
@@ -180,7 +215,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
     private async Task<WslcRuntimeProbe> ProbeWslcRuntimeAsync(CancellationToken ct)
     {
-        var packagePresent = await Task.Run(() => File.Exists(ResolveWslcPath()), ct).ConfigureAwait(false);
+        var packagePresent = await Task.Run(() => WslcRunner.FindExecutable() is not null, ct).ConfigureAwait(false);
         if (!packagePresent)
         {
             return new WslcRuntimeProbe(false, false, false, "未检测到 wslc，WSL 容器组件尚未安装。");
@@ -192,7 +227,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         try
         {
             using var infoCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            infoCts.CancelAfter(TimeSpan.FromSeconds(3));
+            infoCts.CancelAfter(ClientProbeTimeout);
             var info = await _runner.RunAsync(
                 ["info", "--format", "json"],
                 new WslcRunner.RunOptions(CheckOutputForErrors: false), infoCts.Token).ConfigureAwait(false);
@@ -208,19 +243,8 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         // 这里用短超时探测，避免僵尸会话状态下卡住。
         if (sessionManagerReachable)
         {
-            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            probeCts.CancelAfter(TimeSpan.FromSeconds(2));
-            try
-            {
-                await _runner.RunAsync(
-                    ["list", "--format", "json"],
-                    new WslcRunner.RunOptions(CheckOutputForErrors: false), probeCts.Token).ConfigureAwait(false);
-                dataPlaneResponsive = true;
-            }
-            catch
-            {
-                dataPlaneResponsive = false;
-            }
+            dataPlaneResponsive = await SucceedsAsync(
+                ["list", "--format", "json"], DataPlaneProbeTimeout, ct).ConfigureAwait(false);
         }
 
         var summary = (sessionManagerReachable, dataPlaneResponsive) switch
@@ -232,6 +256,41 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
         return new WslcRuntimeProbe(true, sessionManagerReachable, dataPlaneResponsive, summary);
     }
+
+    /// <summary>True when wslc ends the command with exit code 0 inside the time limit.</summary>
+    internal async Task<bool> SucceedsAsync(IReadOnlyList<string> args, TimeSpan limit, CancellationToken ct)
+    {
+        using var limitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limitCts.CancelAfter(limit);
+        try
+        {
+            // The exit code decides: run as a probe, RunAsync also returns the output of a command that failed.
+            return await _runner.StreamLinesAsync(args, static _ => { }, static _ => { }, limitCts.Token).ConfigureAwait(false)
+                == WslcRunner.SuccessExitCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // These commands replace or remove wslc, and not only when the exit code is 0 (3010, a timeout):
+    // what is cached about wslc is void after any of them.
+    private async Task<ElevatedResult> RunInstallerAsync(Task<ElevatedResult> installer)
+    {
+        try
+        {
+            return await installer.ConfigureAwait(false);
+        }
+        finally
+        {
+            _capabilities.Invalidate();
+        }
+    }
+
+    // A refused prompt or a timeout ends the chain: the next attempt would only open another prompt.
+    private static bool EndsChain(ElevatedResult result)
+        => result.Failure is ElevatedFailure.Declined or ElevatedFailure.TimedOut;
 
     public async Task<ProvisioningResult> InstallAsync(
         bool enableComponents, IProgress<string>? progress = null, CancellationToken ct = default)
@@ -245,17 +304,19 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
 
         progress?.Report("正在通过 wsl --install 安装 WSL 容器组件（可能需要几分钟）...");
-        var result = await _elevated.RunAsync(
-            "wsl.exe", ["--install", "--no-distribution", "--no-launch"], ct).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunAsync(
+            "wsl.exe", ["--install", "--no-distribution", "--no-launch"], ct)).ConfigureAwait(false);
 
         if (result.Success)
             return new ProvisioningResult(true, "WSL 容器组件安装完成。", false);
+        if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         progress?.Report("wsl --install 失败，尝试改用 Web 下载通道重试...");
-        var webRetry = await _elevated.RunAsync(
-            "wsl.exe", ["--install", "--no-distribution", "--no-launch", "--web-download"], ct).ConfigureAwait(false);
+        var webRetry = await RunInstallerAsync(_elevated.RunAsync(
+            "wsl.exe", ["--install", "--no-distribution", "--no-launch", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
             return new ProvisioningResult(true, "WSL 容器组件安装完成（Web 下载通道）。", false);
+        if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
         progress?.Report("两条官方通道均失败，回退到 MSI 静默安装...");
         var fallback = await InstallFromMsiAsync(progress, ct).ConfigureAwait(false);
@@ -267,39 +328,58 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
 
     private async Task<ProvisioningResult> InstallFromMsiAsync(IProgress<string>? progress, CancellationToken ct)
     {
-        var info = await _install.GetStatusAsync(ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(info.LatestWslVersion))
+        var (version, _) = await _install.GetLatestVersionAsync(ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(version))
             return new ProvisioningResult(false, "无法确定可用的 WSL 版本，MSI 回退中止。", false);
 
-        var version = info.LatestWslVersion;
-        var url = $"https://github.com/microsoft/WSL/releases/download/{version}/wsl.{version}.0.x64.msi";
-        var target = Path.Combine(Path.GetTempPath(), $"wsl.{version}.0.x64.msi");
+        var fileName = MsiFileName(version, RuntimeInformation.OSArchitecture);
+        var url = $"https://github.com/microsoft/WSL/releases/download/{version}/{fileName}";
+        var target = Path.Combine(Path.GetTempPath(), fileName);
+        try
+        {
+            return await DownloadAndInstallMsiAsync(version, url, target, progress, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Deleted here and not by the elevated script: an administrator must not delete a path the user controls.
+            ElevatedRunner.TryDelete(target);
+        }
+    }
 
+    private async Task<ProvisioningResult> DownloadAndInstallMsiAsync(
+        string version, string url, string target, IProgress<string>? progress, CancellationToken ct)
+    {
         progress?.Report($"下载 WSL {version} MSI 安装包...");
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("WSLCC/1.0");
-            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            // HttpClient.Timeout ends when the headers arrive: the body needs a limit of its own.
+            using var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            downloadCts.CancelAfter(MsiDownloadTimeout);
+            using var http = new HttpClient { Timeout = MsiDownloadTimeout };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(WslcInstallService.UserAgent);
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, downloadCts.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            await using var source = await response.Content.ReadAsStreamAsync(downloadCts.Token).ConfigureAwait(false);
             await using var targetStream = File.Create(target);
-            await source.CopyToAsync(targetStream, ct).ConfigureAwait(false);
+            await source.CopyToAsync(targetStream, downloadCts.Token).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new ProvisioningResult(false,
+                $"The download of the WSL installer did not finish in {MsiDownloadTimeout.TotalMinutes:0} minutes.", false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new ProvisioningResult(false, $"下载 MSI 失败：{ex.Message}", false);
         }
 
         progress?.Report("静默安装 MSI...");
-        var result = await _elevated.RunAsync(
-            "msiexec.exe",
-            ["/i", target, "/qn", "/norestart", "/L*v", Path.Combine(Path.GetTempPath(), "wslcc-wsl-msi.log")],
-            ct).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunScriptAsync(
+            BuildMsiInstallScript(target, MsiStagingDirectory, MsiExec), ct)).ConfigureAwait(false);
 
-        if (result.ExitCode is 0 or 3010)
+        if (result.ExitCode is 0 or RebootRequiredExitCode)
         {
-            var reboot = result.ExitCode == 3010;
+            var reboot = result.ExitCode == RebootRequiredExitCode;
             return new ProvisioningResult(true,
                 reboot ? "MSI 安装完成，需要重启系统。" : "MSI 安装完成。", reboot);
         }
@@ -310,14 +390,17 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     public async Task<ProvisioningResult> UpgradeAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
         progress?.Report("正在通过 wsl --update 升级 WSL 容器组件...");
-        var result = await _elevated.RunAsync("wsl.exe", ["--update"], ct).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--update"], ct)).ConfigureAwait(false);
         if (result.Success)
             return new ProvisioningResult(true, "WSL 容器组件已更新到最新版。", false);
+        if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         progress?.Report("wsl --update 失败，尝试改用 Web 下载通道重试...");
-        var webRetry = await _elevated.RunAsync("wsl.exe", ["--update", "--web-download"], ct).ConfigureAwait(false);
+        var webRetry = await RunInstallerAsync(
+            _elevated.RunAsync("wsl.exe", ["--update", "--web-download"], ct)).ConfigureAwait(false);
         if (webRetry.Success)
             return new ProvisioningResult(true, "WSL 容器组件已更新到最新版（Web 下载通道）。", false);
+        if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
         progress?.Report("两条官方通道均失败，回退到 MSI 升级...");
         var fallback = await InstallFromMsiAsync(progress, ct).ConfigureAwait(false);
@@ -342,7 +425,8 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         }
 
         progress?.Report("正在卸载 WSL 容器组件...");
-        var result = await _elevated.RunAsync("wsl.exe", ["--uninstall"], ct).ConfigureAwait(false);
+        var result = await RunInstallerAsync(_elevated.RunAsync("wsl.exe", ["--uninstall"], ct)).ConfigureAwait(false);
+        if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         var uninstalled = result.Success;
         var detail = string.Empty;
@@ -350,13 +434,13 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         {
             // MSI 安装的 WSL 没有 wsl --uninstall 路径，按注册表卸载项走 msiexec。
             progress?.Report("wsl --uninstall 不可用，尝试按 MSI 卸载...");
-            var productCode = await FindWslProductCodeAsync(ct).ConfigureAwait(false);
+            var productCode = FindWslProductCode();
             if (productCode is null)
                 return new ProvisioningResult(false, $"卸载失败：{Truncate(result.Output)}", false);
 
-            var msi = await _elevated.RunAsync(
-                "msiexec.exe", ["/x", productCode, "/qn", "/norestart"], ct).ConfigureAwait(false);
-            uninstalled = msi.ExitCode is 0 or 3010;
+            var msi = await RunInstallerAsync(_elevated.RunAsync(
+                MsiExec, ["/x", productCode, "/qn", "/norestart"], ct)).ConfigureAwait(false);
+            uninstalled = msi.ExitCode is 0 or RebootRequiredExitCode;
             detail = uninstalled ? "（MSI 卸载）" : $"（msiexec 退出码 {msi.ExitCode}）";
             if (!uninstalled)
                 return new ProvisioningResult(false, $"卸载失败：{Truncate(msi.Output)}", false);
@@ -365,31 +449,65 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         if (removeData)
         {
             progress?.Report("正在删除容器数据目录...");
-            var removed = RemoveDataDirectories(_settingsFile);
-            return new ProvisioningResult(true,
-                removed.Count == 0
-                    ? $"WSL 容器组件已卸载{detail}。"
-                    : $"WSL 容器组件已卸载{detail}，并删除数据目录：{string.Join("、", removed)}。", false);
+            var (removed, failed) = RemoveDataDirectories(_settingsFile);
+            var message = removed.Count == 0
+                ? $"WSL 容器组件已卸载{detail}。"
+                : $"WSL 容器组件已卸载{detail}，并删除数据目录：{string.Join("、", removed)}。";
+            if (failed.Count > 0) message += $" Could not delete: {string.Join("; ", failed)}";
+            return new ProvisioningResult(true, message, false);
         }
 
         return new ProvisioningResult(true, $"WSL 容器组件已卸载{detail}，容器数据保留。", false);
     }
 
-    private async Task<string?> FindWslProductCodeAsync(CancellationToken ct)
+    // Any user can read this key: no UAC prompt just to look the code up.
+    private static string? FindWslProductCode()
     {
-        const string script = @"
-$paths = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
-Get-ItemProperty $paths -ErrorAction SilentlyContinue |
-  Where-Object { $_.DisplayName -eq 'Windows Subsystem for Linux' } |
-  ForEach-Object { $_.PSChildName }";
-        var result = await _elevated.RunScriptAsync(script, ct).ConfigureAwait(false);
-        foreach (var line in result.Output.Split('\n'))
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
         {
-            var value = line.Trim();
-            if (value.StartsWith('{') && value.EndsWith('}')) return value;
+            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var products = machine.OpenSubKey(UninstallKey);
+            if (products is null) continue;
+            foreach (var code in products.GetSubKeyNames().Where(name => name.StartsWith('{') && name.EndsWith('}')))
+            {
+                using var product = products.OpenSubKey(code);
+                if (product?.GetValue("DisplayName") as string == WslProductName) return code;
+            }
         }
         return null;
     }
+
+    /// <summary>The name of the installer in a WSL release: wsl.2.6.1.0.x64.msi.</summary>
+    internal static string MsiFileName(string version, Architecture architecture)
+        => $"wsl.{version}.0.{(architecture == Architecture.Arm64 ? "arm64" : "x64")}.msi";
+
+    /// <summary>
+    /// The elevated script that installs a downloaded MSI. The download sits in a folder any program of the user
+    /// can write to, so the script checks and installs a copy that only an administrator can change. Modules load
+    /// from the Windows folder only: a module folder of the user must not run elevated.
+    /// </summary>
+    internal static string BuildMsiInstallScript(string msiPath, string stagingDirectory, string installer)
+        => $$"""
+            $ErrorActionPreference = 'Stop'
+            $env:PSModulePath = "$PSHOME\Modules"
+            $code = 1
+            $copy = Join-Path {{ElevatedRunner.Quote(stagingDirectory)}} ('wslcc-' + [guid]::NewGuid().ToString('N') + '.msi')
+            try {
+                Copy-Item -LiteralPath {{ElevatedRunner.Quote(msiPath)}} -Destination $copy
+                $signature = Get-AuthenticodeSignature -LiteralPath $copy
+                if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch {{ElevatedRunner.Quote(MsiSignerPattern)}}) {
+                    Write-Output "The installer is not signed by Microsoft (signature: $($signature.Status)). Nothing was installed."
+                } else {
+                    & {{ElevatedRunner.Quote(installer)}} /i $copy /qn /norestart | Out-Null
+                    $code = $LASTEXITCODE
+                }
+            } catch {
+                Write-Output "$_"
+            } finally {
+                Remove-Item -LiteralPath $copy -Force -ErrorAction SilentlyContinue
+            }
+            exit $code
+            """;
 
     public async Task<ProvisioningResult> EnableComponentsAsync(
         IProgress<string>? progress = null, CancellationToken ct = default)
@@ -409,8 +527,8 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
         args.Add("/norestart");
 
         var result = await _elevated.RunAsync("dism.exe", args, ct).ConfigureAwait(false);
-        var reboot = result.ExitCode == 3010 || IsRebootPending();
-        if (result.ExitCode is 0 or 3010)
+        var reboot = result.ExitCode == RebootRequiredExitCode || IsRebootPending();
+        if (result.ExitCode is 0 or RebootRequiredExitCode)
             return new ProvisioningResult(true,
                 reboot ? "系统组件已启用，需要重启系统后生效。" : "系统组件已启用。", reboot);
 
@@ -423,12 +541,21 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
         (WslFeature, "适用于 Linux 的 Windows 子系统"),
     ];
 
+    // Kept only when both are on: a component that is off can be turned on while the app runs.
+    private async Task<IReadOnlyList<WslcFeatureState>> ReadFeaturesAsync(CancellationToken ct)
+    {
+        if (_enabledFeatures is { } known) return known;
+        var features = await QueryFeatures(ct).ConfigureAwait(false);
+        if (features.All(f => f.Enabled)) _enabledFeatures = features;
+        return features;
+    }
+
     /// <summary>
     /// 查询系统组件状态。
     /// 关键：走 WMI（Win32_OptionalFeature），非提权即可读；
     /// 必须放在 Task.Run 后台线程中并合并为单次 WMI 查询，防止阻塞 UI 线程。
     /// </summary>
-    private static Task<IReadOnlyList<WslcFeatureState>> ReadFeaturesAsync(CancellationToken ct)
+    private static Task<IReadOnlyList<WslcFeatureState>> QueryFeaturesAsync(CancellationToken ct)
         => Task.Run<IReadOnlyList<WslcFeatureState>>(() =>
         {
             ct.ThrowIfCancellationRequested();
@@ -476,7 +603,7 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
             // 只看与系统组件/更新相关的标记。
             // PendingFileRenameOperations 常被第三方安装器（如 EdgeUpdate）写入，
             // 据此判定「需要重启」会误报，故不纳入。
-            if (File.Exists(@"C:\Windows\WinSxS\pending.xml")) return true;
+            if (File.Exists(PendingXmlPath)) return true;
 
             if (Microsoft.Win32.Registry.GetValue(
                     @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending",
@@ -496,34 +623,14 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
         return false;
     }
 
-    private static IReadOnlyList<string> RemoveDataDirectories(IWslcSettingsFileService settingsFile)
+    internal static (IReadOnlyList<string> Removed, IReadOnlyList<string> Failed) RemoveDataDirectories(IWslcSettingsFileService settingsFile)
     {
         var removed = new List<string>();
-        var candidates = new List<string>();
-
-        var defaultSessionsRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "wslc");
-        candidates.Add(defaultSessionsRoot);
+        var failed = new List<string>();
 
         // 自定义 storagePath 时数据在 <storagePath>\wslc；绝不能删到 %LOCALAPPDATA% 或盘符根。
-        try
-        {
-            var stored = settingsFile.Read().StoragePath;
-            if (!string.IsNullOrWhiteSpace(stored)
-                && !string.Equals(stored.Trim(), WslcSettingsFileService.DefaultSentinel, StringComparison.OrdinalIgnoreCase))
-            {
-                var root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(stored.Trim()));
-                var custom = Path.Combine(root, "wslc");
-                if (!string.Equals(Path.GetFullPath(custom), Path.GetFullPath(defaultSessionsRoot), StringComparison.OrdinalIgnoreCase)
-                    && IsSafeToDelete(custom))
-                {
-                    candidates.Add(custom);
-                }
-            }
-        }
-        catch
-        {
-        }
+        var candidates = WslcStorageLocations.Resolve(settingsFile.Read().StoragePath)
+            .Where((path, index) => index == 0 || IsSafeToDelete(path));
 
         foreach (var path in candidates)
         {
@@ -540,11 +647,12 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
                 info.Delete(recursive: true);
                 removed.Add(path);
             }
-            catch
+            catch (Exception ex)
             {
+                failed.Add($"{path} ({ex.Message})");
             }
         }
-        return removed;
+        return (removed, failed);
     }
 
     private static bool IsSafeToDelete(string path)
@@ -582,21 +690,6 @@ Get-ItemProperty $paths -ErrorAction SilentlyContinue |
         {
             return false;
         }
-    }
-
-    private static string ResolveWslcPath()
-    {
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        foreach (var candidate in new[]
-        {
-            Path.Combine(programFiles, "WSL", "wslc.exe"),
-            Path.Combine(localAppData, "Microsoft", "WindowsApps", "wslc.exe"),
-        })
-        {
-            if (File.Exists(candidate)) return candidate;
-        }
-        return "wslc.exe";
     }
 
     private static string? ParseClientVersion(string json)

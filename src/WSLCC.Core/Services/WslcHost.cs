@@ -95,7 +95,7 @@ public sealed class WslcHost
         Startup = new WslcStartupService();
 
         var elevated = new ElevatedRunner();
-        Provisioning = new WslcProvisioningService(Runner, elevated, Install, SettingsFile);
+        Provisioning = new WslcProvisioningService(Runner, elevated, Install, SettingsFile, Capabilities);
         DataManagement = new WslcDataManagementService(SettingsFile);
     }
 

@@ -35,12 +35,22 @@ public interface IWslcInstallService
 {
     Task<WslcInstallInfo> GetStatusAsync(CancellationToken ct = default);
 
+    /// <summary>The newest stable WSL release on GitHub. wslc is not called.</summary>
+    Task<(string? Version, string? Error)> GetLatestVersionAsync(CancellationToken ct = default);
+
     Task<string> RunInstallOrUpgradeAsync();
 }
 
 public sealed class WslcInstallService : IWslcInstallService
 {
     private const string WslReleasesApi = "https://api.github.com/repos/microsoft/WSL/releases?per_page=40";
+
+    internal const string UserAgent = "WSLCC";
+
+    private static readonly TimeSpan ReleasesTimeout = TimeSpan.FromSeconds(12);
+
+    // wslc answers in a fraction of a second; a session that hangs would hang the status read with it.
+    private static readonly TimeSpan InfoTimeout = TimeSpan.FromSeconds(10);
 
     private readonly WslcRunner _runner;
 
@@ -51,7 +61,9 @@ public sealed class WslcInstallService : IWslcInstallService
         string? current = null;
         try
         {
-            var json = await _runner.RunAsync(["info", "--format", "json"], ct: ct);
+            using var infoCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            infoCts.CancelAfter(InfoTimeout);
+            var json = await _runner.RunAsync(["info", "--format", "json"], ct: infoCts.Token);
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.TryGetProperty("Client", out var client)
                 && client.TryGetProperty("Version", out var ver))
@@ -61,11 +73,17 @@ public sealed class WslcInstallService : IWslcInstallService
         {
         }
 
+        var (latest, error) = await GetLatestVersionAsync(ct);
+        return new WslcInstallInfo(current, latest, error);
+    }
+
+    public async Task<(string? Version, string? Error)> GetLatestVersionAsync(CancellationToken ct = default)
+    {
         string? latest = null;
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("WSLCC/0.1.0");
+            using var http = new HttpClient { Timeout = ReleasesTimeout };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             var json = await http.GetStringAsync(WslReleasesApi, ct);
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind == JsonValueKind.Array)
@@ -84,15 +102,18 @@ public sealed class WslcInstallService : IWslcInstallService
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            return new WslcInstallInfo(current, latest, ex.Message);
+            return (latest, ex.Message);
         }
 
-        return new WslcInstallInfo(current, latest, null);
+        return (latest, null);
     }
 
-    public Task<string> RunInstallOrUpgradeAsync()
+    // The start returns only when the UAC prompt is answered: on the caller's thread it would freeze the window.
+    public Task<string> RunInstallOrUpgradeAsync() => Task.Run(StartInstallOrUpgrade);
+
+    private static Task<string> StartInstallOrUpgrade()
     {
         var psi = new ProcessStartInfo
         {
