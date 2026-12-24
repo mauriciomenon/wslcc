@@ -15,6 +15,9 @@ internal static class UsageTests
         if "%~1"=="--list" type "%~dp0distros.txt"
         if "%~1"=="--distribution" type "%~dp0sample.txt"
         if "%~1"=="--unregister" (echo There is no distribution with that name.& exit /b 1)
+        if "%~1"=="--export" >"%~3" echo the export
+        if "%~2"=="Broken" exit /b 1
+        if "%~2"=="--online" type "%~dp0online.txt"
         if "%~1"=="stats" type "%~dp0stats.txt"
         if "%~3"=="list" type "%~dp0sessions.txt"
         if "%~3"=="run" type "%~dp0meminfo.txt"
@@ -30,6 +33,8 @@ internal static class UsageTests
         ("distros: the list of wsl.exe has the default, the state and the disk", ReadsDistroList),
         ("distros: with none registered, wsl.exe is not asked", NoDistroIsNotAnError),
         ("distros: each operation is one command of wsl.exe and one audit record", OperationsAreRecorded),
+        ("distros: an export that fails keeps the earlier one", FailedExportKeepsTheEarlierOne),
+        ("distros: what Microsoft offers is read below the explanation in the language of Windows", ReadsOnlineList),
         ("usage: the overview joins what runs, the largest first", OverviewJoinsWhatRuns),
         ("usage: the overview starts nothing that is stopped", OverviewStartsNothing),
         ("usage: a container without a shell says so", ContainerWithoutShell),
@@ -110,19 +115,56 @@ internal static class UsageTests
         ws.Distros.TerminateAsync("Debian").GetAwaiter().GetResult();
         ws.Distros.SetDefaultAsync("Debian").GetAwaiter().GetResult();
         ws.Distros.CompactAsync("Debian").GetAwaiter().GetResult();
-        ws.Distros.ExportAsync("Debian", @"D:\copy.tar").GetAwaiter().GetResult();
-        ws.Distros.ExportAsync("Debian", @"D:\copy.VHDX").GetAwaiter().GetResult();
+        ws.Distros.ExportAsync("Debian", ws.In("copy.tar")).GetAwaiter().GetResult();
+        ws.Distros.ExportAsync("Debian", ws.In("copy.VHDX")).GetAwaiter().GetResult();
+        ws.Distros.InstallAsync("Ubuntu", null).GetAwaiter().GetResult();
+        ws.Distros.InstallAsync("Ubuntu", "work").GetAwaiter().GetResult();
+        ws.Distros.ImportAsync("two", ws.In("new", "two"), "copy.tar").GetAwaiter().GetResult();
+        ws.Distros.ImportAsync("two", ws.In("new", "two"), "copy.vhdx").GetAwaiter().GetResult();
         Check.Equal(
-            @"--terminate Debian|--set-default Debian|--manage Debian --compact|--export Debian D:\copy.tar|--export Debian D:\copy.VHDX --format vhd",
-            ws.Calls(), "commands");
+            "--terminate Debian|--set-default Debian|--manage Debian --compact|--export Debian <>copy.partial.tar"
+                + "|--export Debian <>copy.partial.VHDX --format vhd|--install Ubuntu --no-launch|--install Ubuntu --no-launch --name work"
+                + @"|--import two <>new\two copy.tar|--import two <>new\two copy.vhdx --vhd",
+            ws.Calls().Replace(ws.In() + Path.DirectorySeparatorChar, "<>"), "commands");
+        Check.True(Directory.Exists(ws.In("new")) && !Directory.Exists(ws.In("new", "two")), "wsl.exe makes the last folder itself");
 
         var message = string.Empty;
         try { ws.Distros.UnregisterAsync("Nothing").GetAwaiter().GetResult(); }
         catch (WslcCliException ex) { message = ex.Message; }
         Check.True(message.Contains("no distribution"), $"what wsl.exe wrote: {message}");
         Check.Equal(
-            "terminate:True,set-default:True,compact:True,export:True,export:True,unregister:False",
+            "terminate:True,set-default:True,compact:True,export:True,export:True,install:True,install:True,import:True,import:True,unregister:False",
             string.Join(',', ws.Audit.Records), "audit records");
+    }
+
+    private static void FailedExportKeepsTheEarlierOne()
+    {
+        using var ws = new Workspace();
+        var target = ws.In("copy.tar");
+        File.WriteAllText(target, "the export of yesterday");
+
+        var failed = false;
+        try { ws.Distros.ExportAsync("Broken", target).GetAwaiter().GetResult(); }
+        catch (WslcCliException) { failed = true; }
+        Check.True(failed, "the failure reaches the caller");
+        Check.Equal("the export of yesterday", File.ReadAllText(target), "the earlier export");
+        Check.Equal(1, Directory.GetFiles(ws.In(), "copy*").Length, "no partial file stays");
+
+        ws.Distros.ExportAsync("Debian", target).GetAwaiter().GetResult();
+        Check.Equal("the export", File.ReadAllText(target).Trim(), "the new export");
+        Check.Equal(1, Directory.GetFiles(ws.In(), "copy*").Length, "no partial file stays after a complete export");
+    }
+
+    private static void ReadsOnlineList()
+    {
+        using var ws = new Workspace();
+        File.WriteAllText(ws.In("online.txt"),
+            "A seguir esta uma lista de distribuicoes validas.\nInstale usando 'wsl.exe --install <Distro>'.\n\n"
+                + "NAME               FRIENDLY NAME\nUbuntu-24.04       Ubuntu 24.04 LTS\narchlinux          Arch Linux\n");
+        Check.Equal(
+            "Ubuntu-24.04=Ubuntu 24.04 LTS,archlinux=Arch Linux",
+            string.Join(',', Run(ws.Distros.ListOnlineAsync()).Select(distro => $"{distro.Name}={distro}")), "distributions");
+        Check.Equal(0, WslDistroService.ParseOnlineList("no list at all").Count, "text without the titles");
     }
 
     private static void OverviewJoinsWhatRuns()

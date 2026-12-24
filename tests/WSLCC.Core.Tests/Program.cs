@@ -9,6 +9,9 @@ using WSLCC.Data;
 // but they start the WSL container session when it is stopped). CI has no wslc and never passes --live.
 const string LiveSwitch = "--live";
 
+// Several tests hold a file for as long as the operation takes: it must give up soon.
+HeldFile.Patience = TimeSpan.FromMilliseconds(300);
+
 List<(string Name, Action Run)> tests =
 [
     ("events: a JSON line becomes type, action, target, time and attributes", EventTests.ParsesJsonLine),

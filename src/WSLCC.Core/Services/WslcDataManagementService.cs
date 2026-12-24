@@ -49,9 +49,6 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     private const string VolumesFolderName = "volumes";
     private const string StagedSettingsSuffix = ".restore";
 
-    // ERROR_SHARING_VIOLATION, in the low word of the HRESULT.
-    private const int SharingViolation = 32;
-
     private readonly IWslcSettingsFileService _settingsFile;
     private readonly string _defaultRoot;
     private readonly Func<string, long?> _availableBytes;
@@ -379,7 +376,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             foreach (var file in files)
             {
                 if (!File.Exists(file.Target)) written.Add(file.Target);
-                File.Move(file.Partial, file.Target, overwrite: true);
+                HeldFile.Replace(file.Partial, file.Target);
             }
             complete = true;
         }
@@ -402,9 +399,9 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     {
         try
         {
-            return new FileStream(path, FileMode.Open, access, share, CopyBufferSize, useAsync: true);
+            return HeldFile.Retry(() => new FileStream(path, FileMode.Open, access, share, CopyBufferSize, useAsync: true));
         }
-        catch (IOException ex) when ((ex.HResult & 0xFFFF) == SharingViolation)
+        catch (IOException ex) when (HeldFile.IsInUse(ex))
         {
             throw new IOException(CoreText.Get("Data.FileInUse", path), ex);
         }

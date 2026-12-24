@@ -12,6 +12,12 @@ public sealed record WslDistro(string Name, string State, int Version, bool IsDe
     public bool IsRunning => State == "Running";
 }
 
+/// <param name="Name">What wsl --install takes.</param>
+public sealed record OnlineDistro(string Name, string FriendlyName)
+{
+    public override string ToString() => FriendlyName;
+}
+
 /// <summary>The Linux distributions of WSL. They run in another virtual machine than the containers of wslc.</summary>
 public interface IWslDistroService
 {
@@ -22,10 +28,20 @@ public interface IWslDistroService
     Task SetDefaultAsync(string name, CancellationToken ct = default);
 
     /// <summary>Gives the space that files no longer use back to Windows. WSL stops the distribution first.</summary>
-    Task CompactAsync(string name, CancellationToken ct = default);
+    Task CompactAsync(string name, IProgress<string>? progress = null, CancellationToken ct = default);
 
     /// <summary>Writes the distribution to a .tar file, or to a copy of its disk when the path ends in .vhdx. WSL stops it first.</summary>
-    Task ExportAsync(string name, string path, CancellationToken ct = default);
+    Task ExportAsync(string name, string path, IProgress<string>? progress = null, CancellationToken ct = default);
+
+    /// <summary>What Microsoft offers for download now. Asks the internet.</summary>
+    Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync(CancellationToken ct = default);
+
+    /// <summary>Downloads and registers a distribution. Its first terminal asks for the name of the Linux user.</summary>
+    /// <param name="name">Null keeps the name of the distribution.</param>
+    Task InstallAsync(string distro, string? name, IProgress<string>? progress = null, CancellationToken ct = default);
+
+    /// <summary>Registers a copy of an exported distribution, whose disk goes to the folder.</summary>
+    Task ImportAsync(string name, string folder, string file, IProgress<string>? progress = null, CancellationToken ct = default);
 
     /// <summary>Removes the distribution and deletes its disk.</summary>
     Task UnregisterAsync(string name, CancellationToken ct = default);
@@ -39,6 +55,7 @@ public sealed class WslDistroService : IWslDistroService
     private const string DistrosKey = @"Software\Microsoft\Windows\CurrentVersion\Lxss";
     private const string DefaultDiskName = "ext4.vhdx";
     private const string DiskExtension = ".vhdx";
+    private const string OnlineListHeader = "NAME ";
 
     // Lets a path be longer than 260 characters; the page shows the path without it.
     private const string LongPathPrefix = @"\\?\";
@@ -78,44 +95,73 @@ public sealed class WslDistroService : IWslDistroService
     }
 
     public Task TerminateAsync(string name, CancellationToken ct = default)
-        => ExecuteAsync("terminate", name, ["--terminate", name], ct);
+        => ExecuteAsync("terminate", name, () => _wsl.RunAsync(["--terminate", name], ct: ct));
 
     public Task SetDefaultAsync(string name, CancellationToken ct = default)
-        => ExecuteAsync("set-default", name, ["--set-default", name], ct);
+        => ExecuteAsync("set-default", name, () => _wsl.RunAsync(["--set-default", name], ct: ct));
 
-    public Task CompactAsync(string name, CancellationToken ct = default)
-        => ExecuteAsync("compact", name, ["--manage", name, "--compact"], ct);
+    public Task CompactAsync(string name, IProgress<string>? progress = null, CancellationToken ct = default)
+        => ExecuteAsync("compact", name, () => _wsl.RunStreamingAsync(["--manage", name, "--compact"], progress, ct));
 
-    public async Task ExportAsync(string name, string path, CancellationToken ct = default)
-    {
-        string[] args = path.EndsWith(DiskExtension, StringComparison.OrdinalIgnoreCase)
-            ? ["--export", name, path, "--format", "vhd"]
-            : ["--export", name, path];
-        try
+    public Task ExportAsync(string name, string path, IProgress<string>? progress = null, CancellationToken ct = default)
+        => ExecuteAsync("export", name, async () =>
         {
-            await ExecuteAsync("export", name, args, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
+            // wsl.exe empties the file it writes to, and deletes it when the export fails. Under a name of its own first,
+            // an earlier export in the same place is lost only when a complete one replaces it.
+            var partial = Path.ChangeExtension(path, WslcStorageLocations.PartialSuffix + Path.GetExtension(path));
+            try
+            {
+                await _wsl.RunStreamingAsync(
+                    IsDisk(path) ? ["--export", name, partial, "--format", "vhd"] : ["--export", name, partial], progress, ct).ConfigureAwait(false);
+                HeldFile.Replace(partial, path);
+            }
+            finally
+            {
+                WslcStorageLocations.DeleteIncomplete(partial);
+            }
+        });
+
+    public async Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync(CancellationToken ct = default)
+        => ParseOnlineList(await _wsl.RunAsync(["--list", "--online"], ct: ct).ConfigureAwait(false));
+
+    internal static IReadOnlyList<OnlineDistro> ParseOnlineList(string output)
+        // Before the titles of the columns comes an explanation in the language of Windows.
+        => [.. output.Split('\n')
+            .SkipWhile(line => !line.StartsWith(OnlineListHeader, StringComparison.Ordinal))
+            .Skip(1)
+            .Select(line => line.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(parts => parts.Length == 2)
+            .Select(parts => new OnlineDistro(parts[0], parts[1]))];
+
+    public Task InstallAsync(string distro, string? name, IProgress<string>? progress = null, CancellationToken ct = default)
+        => ExecuteAsync("install", name ?? distro, () => _wsl.RunStreamingAsync(
+            name is null ? ["--install", distro, "--no-launch"] : ["--install", distro, "--no-launch", "--name", name], progress, ct));
+
+    public Task ImportAsync(string name, string folder, string file, IProgress<string>? progress = null, CancellationToken ct = default)
+        => ExecuteAsync("import", name, async () =>
         {
-            // wsl.exe deletes the file of an export that fails, but not when it is stopped from outside.
-            ElevatedRunner.TryDelete(path);
-            throw;
-        }
-    }
+            var target = Path.GetFullPath(Environment.ExpandEnvironmentVariables(folder));
+            // wsl.exe makes only the last folder of the path.
+            if (Path.GetDirectoryName(target) is { } parent) Directory.CreateDirectory(parent);
+            await _wsl.RunStreamingAsync(
+                IsDisk(file) ? ["--import", name, target, file, "--vhd"] : ["--import", name, target, file], progress, ct).ConfigureAwait(false);
+        });
+
+    private static bool IsDisk(string path) => path.EndsWith(DiskExtension, StringComparison.OrdinalIgnoreCase);
 
     public Task UnregisterAsync(string name, CancellationToken ct = default)
-        => ExecuteAsync("unregister", name, ["--unregister", name], ct);
+        => ExecuteAsync("unregister", name, () => _wsl.RunAsync(["--unregister", name], ct: ct));
 
     public async Task<LinuxUsage> GetUsageAsync(string name, CancellationToken ct = default)
         => LinuxProcessSampler.Parse(await _wsl.RunAsync(
             ["--distribution", name, "--exec", .. LinuxProcessSampler.Command], ct: ct).ConfigureAwait(false));
 
-    private async Task ExecuteAsync(string action, string name, IReadOnlyList<string> args, CancellationToken ct)
+    private async Task ExecuteAsync(string action, string name, Func<Task> operation)
     {
         var started = DateTimeOffset.Now;
         try
         {
-            await _wsl.RunAsync(args, ct: ct).ConfigureAwait(false);
+            await operation().ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

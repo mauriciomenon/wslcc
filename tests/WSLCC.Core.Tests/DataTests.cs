@@ -46,7 +46,31 @@ internal static class DataTests
         ("data: a backup says that its settings.yaml cannot be restored, and settings alone are not a backup", BackupWarnsAboutSettings),
         ("settings: a value that the file resets does not come back from the database", DefaultInFileWinsOverDatabase),
         ("history: the last listing is read whole, however many containers it has", LastListingHasNoLimit),
+        ("files: a file that a scanner holds for a moment is replaced all the same", WaitsForAScanner),
     ];
+
+    private static void WaitsForAScanner()
+    {
+        using var ws = new Workspace();
+        var source = Workspace.Put(ws.In("new.txt"), "new");
+        var target = Workspace.Put(ws.In("old.txt"), "old");
+        var scanner = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var release = Task.Delay(HeldFile.Patience / 3).ContinueWith(_ => scanner.Dispose(), TaskScheduler.Default);
+        HeldFile.Replace(source, target);
+        release.GetAwaiter().GetResult();
+        Check.Equal("new", File.ReadAllText(target), "the file after the replacement");
+
+        // Whoever keeps the file makes the operation fail, and soon.
+        Workspace.Put(source, "newer");
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            Exception? error = null;
+            try { HeldFile.Replace(source, target); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = ex; }
+            Check.True(error is not null, "a file that stays in use is an error");
+        }
+        Check.Equal("new", File.ReadAllText(target), "the file after the refused replacement");
+    }
 
     private static void QuotesWhatPlainYamlWouldMisread()
     {

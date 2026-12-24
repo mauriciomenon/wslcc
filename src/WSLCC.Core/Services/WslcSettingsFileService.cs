@@ -146,7 +146,7 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
                 // On the disk before the rename: after a power cut the file is the old one or the whole new one.
                 ((FileStream)writer.BaseStream).Flush(flushToDisk: true);
             }
-            File.Move(partial, FilePath, overwrite: true);
+            HeldFile.Replace(partial, FilePath);
         }
         catch
         {
