@@ -87,6 +87,16 @@ public sealed partial class MainWindow : Window
         _ => ElementTheme.Default,
     };
 
+    // The window buttons are drawn by the system: without this they keep the colour of the Windows theme,
+    // white on a light window.
+    public void ApplyTitleBarTheme(string theme)
+        => AppWindow.TitleBar.PreferredTheme = ToElementTheme(theme) switch
+        {
+            ElementTheme.Dark => TitleBarTheme.Dark,
+            ElementTheme.Light => TitleBarTheme.Light,
+            _ => TitleBarTheme.UseDefaultAppMode,
+        };
+
     private static string GetAppVersion()
     {
         try

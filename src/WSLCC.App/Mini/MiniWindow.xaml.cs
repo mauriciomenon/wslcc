@@ -103,15 +103,7 @@ public sealed partial class MiniWindow : Window
         _statsTimer.Tick += async (_, _) => await Panel.ViewModel.RefreshStatsAsync();
     }
 
-    public void ApplyTheme(string theme)
-    {
-        Panel.RequestedTheme = theme switch
-        {
-            "dark" => ElementTheme.Dark,
-            "light" => ElementTheme.Light,
-            _ => ElementTheme.Default,
-        };
-    }
+    public void ApplyTheme(string theme) => Panel.RequestedTheme = global::WSLCC_App.MainWindow.ToElementTheme(theme);
 
     private int _pendingBackdropStyle = -1;
 

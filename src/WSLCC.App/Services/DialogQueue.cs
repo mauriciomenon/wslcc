@@ -15,6 +15,8 @@ internal static class DialogQueue
         await Gate.WaitAsync();
         try
         {
+            // A dialog lives outside the page, so it would keep the Windows theme when the app uses another one.
+            dialog.RequestedTheme = WSLCC_App.MainWindow.ToElementTheme(WSLCC_App.App.CurrentTheme);
             return await dialog.ShowAsync();
         }
         finally

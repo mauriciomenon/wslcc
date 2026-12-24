@@ -51,13 +51,9 @@ public partial class App : Application
         var window = Main;
         if (window?.Content is FrameworkElement root)
         {
-            root.RequestedTheme = theme switch
-            {
-                "dark" => ElementTheme.Dark,
-                "light" => ElementTheme.Light,
-                _ => ElementTheme.Default,
-            };
+            root.RequestedTheme = MainWindow.ToElementTheme(theme);
         }
+        window?.ApplyTitleBarTheme(theme);
         window?.ApplyMiniPanelTheme(theme);
         window?.ApplyTrayTheme(theme);
     }
