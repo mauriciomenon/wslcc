@@ -17,6 +17,9 @@ public sealed partial class VolumeItemViewModel : ObservableObject
     public string Scope => string.IsNullOrEmpty(Source.Scope) ? "-" : Source.Scope;
 
     public VolumeItemViewModel(VolumeItem source) => Source = source;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
 }
 
 public sealed partial class NetworkItemViewModel : ObservableObject
@@ -40,6 +43,9 @@ public sealed partial class NetworkItemViewModel : ObservableObject
     public string InternalText => IsInternal ? L.Get("NetworksPage.InternalLabel") : "-";
 
     public NetworkItemViewModel(NetworkItem source) => Source = source;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
 }
 
 public sealed partial class ImageItemViewModel : ObservableObject
@@ -59,6 +65,9 @@ public sealed partial class ImageItemViewModel : ObservableObject
     public bool HasDigest => !string.IsNullOrEmpty(Source.DisplayDigest);
 
     public ImageItemViewModel(ImageItem source) => Source = source;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
 }
 
 public sealed partial class ContainerItemViewModel : ObservableObject
@@ -68,6 +77,9 @@ public sealed partial class ContainerItemViewModel : ObservableObject
     public ContainerItem Source { get; private set; }
 
     public string Name => Source.Name;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
 
     public string Image => Source.Image;
 

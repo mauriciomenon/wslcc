@@ -32,6 +32,9 @@ public sealed class EventItemViewModel
 
     /// <summary>The whole record, for the tooltip. Built when the list shows the row, not for every event.</summary>
     public string Summary => _source.Summary;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Summary;
 }
 
 public partial class EventsViewModel : ObservableObject

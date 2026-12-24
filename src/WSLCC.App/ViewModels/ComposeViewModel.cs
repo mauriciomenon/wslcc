@@ -12,6 +12,9 @@ public sealed partial class ComposeProjectItemViewModel : ObservableObject
 
     public ComposeProjectItemViewModel(ComposeProjectStatus source) => Source = source;
 
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
+
     public string Name => Source.Name;
 
     public string? FilePath => Source.FilePath;

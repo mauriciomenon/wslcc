@@ -12,6 +12,9 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public AuditLogItemViewModel(AuditLogEntry source) => Source = source;
 
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => $"{TimeText} {Category} {Action} {Detail} {Result}";
+
     public string TimeText => Source.Timestamp.LocalDateTime.ToString("MM-dd HH:mm:ss");
 
     public string Category => Source.Category;
@@ -30,6 +33,9 @@ public sealed partial class PullHistoryItemViewModel : ObservableObject
     public PullHistoryEntry Source { get; }
 
     public PullHistoryItemViewModel(PullHistoryEntry source) => Source = source;
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => $"{TimeText} {ImageRef} {Status}";
 
     public string TimeText => Source.StartedAt.LocalDateTime.ToString("MM-dd HH:mm:ss");
 
