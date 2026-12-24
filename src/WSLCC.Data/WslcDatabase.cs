@@ -103,28 +103,31 @@ public sealed class WslcDatabase
                     service_name TEXT NOT NULL,
                     container_name TEXT NOT NULL,
                     compose_file_path TEXT,
+                    base_directory TEXT,
                     deployed_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_compose_project ON compose_deployment(project_name);
                 """;
             await cmd.ExecuteNonQueryAsync();
-            await AddComposeFilePathColumnIfMissingAsync(conn).ConfigureAwait(false);
+            await AddComposeColumnIfMissingAsync(conn, "compose_file_path").ConfigureAwait(false);
+            await AddComposeColumnIfMissingAsync(conn, "base_directory").ConfigureAwait(false);
             return 0;
         }).ConfigureAwait(false);
     }
 
-    private static async Task AddComposeFilePathColumnIfMissingAsync(SqliteConnection conn)
+    // A database written by an older version has the table without the columns added later.
+    private static async Task AddComposeColumnIfMissingAsync(SqliteConnection conn, string column)
     {
         await using var pragma = conn.CreateCommand();
         pragma.CommandText = "PRAGMA table_info(compose_deployment);";
         await using var reader = await pragma.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            if (string.Equals(reader.GetString(1), "compose_file_path", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
                 return;
         }
         await using var alter = conn.CreateCommand();
-        alter.CommandText = "ALTER TABLE compose_deployment ADD COLUMN compose_file_path TEXT;";
+        alter.CommandText = $"ALTER TABLE compose_deployment ADD COLUMN {column} TEXT;";
         await alter.ExecuteNonQueryAsync();
     }
 

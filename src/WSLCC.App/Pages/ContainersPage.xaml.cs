@@ -463,7 +463,7 @@ public sealed partial class ContainersPage : Page
         var ports = SplitList(portsBox.Text);
         var envs = SplitList(envBox.Text);
         var volumes = SplitList(volumeBox.Text);
-        var command = TokenizeCommand(commandBox.Text);
+        var command = WSLCC.Core.Cli.CommandLine.Split(commandBox.Text);
 
         return new ContainerCreateOptions(
             name,
@@ -509,37 +509,4 @@ public sealed partial class ContainersPage : Page
 
     private static string[] SplitList(string text)
         => text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    private static IReadOnlyList<string>? TokenizeCommand(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var parts = new List<string>();
-        var current = new System.Text.StringBuilder();
-        var inQuote = false;
-        foreach (var ch in text.Trim())
-        {
-            if (ch == '"')
-            {
-                inQuote = !inQuote;
-            }
-            else if (ch == '\'' && !inQuote)
-            {
-                continue;
-            }
-            else if (ch == ' ' && !inQuote)
-            {
-                if (current.Length > 0)
-                {
-                    parts.Add(current.ToString());
-                    current.Clear();
-                }
-            }
-            else
-            {
-                current.Append(ch);
-            }
-        }
-        if (current.Length > 0) parts.Add(current.ToString());
-        return parts.Count > 0 ? parts : null;
-    }
 }

@@ -244,7 +244,8 @@ public sealed class ContainerSnapshotRepository
         });
 }
 
-public sealed record ComposeDeploymentEntry(long Id, string ProjectName, string ServiceName, string ContainerName, string? ComposeFilePath, DateTimeOffset DeployedAt);
+/// <param name="BaseDirectory">The folder that relative volume paths start at. Null: the folder of the compose file.</param>
+public sealed record ComposeDeploymentEntry(long Id, string ProjectName, string ServiceName, string ContainerName, string? ComposeFilePath, DateTimeOffset DeployedAt, string? BaseDirectory = null);
 
 public sealed class ComposeDeploymentRepository
 {
@@ -252,7 +253,7 @@ public sealed class ComposeDeploymentRepository
 
     public ComposeDeploymentRepository(WslcDatabase db) => _db = db;
 
-    public async Task AddAsync(string projectName, string serviceName, string containerName, string? composeFilePath)
+    public async Task AddAsync(string projectName, string serviceName, string containerName, string? composeFilePath, string? baseDirectory)
         => await _db.ExecuteWriteAsync(async conn =>
         {
             await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync();
@@ -266,13 +267,14 @@ public sealed class ComposeDeploymentRepository
             await using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = """
-                INSERT INTO compose_deployment (project_name, service_name, container_name, compose_file_path, deployed_at)
-                VALUES ($p, $s, $c, $f, $t);
+                INSERT INTO compose_deployment (project_name, service_name, container_name, compose_file_path, base_directory, deployed_at)
+                VALUES ($p, $s, $c, $f, $b, $t);
                 """;
             cmd.Parameters.AddWithValue("$p", projectName);
             cmd.Parameters.AddWithValue("$s", serviceName);
             cmd.Parameters.AddWithValue("$c", containerName);
             cmd.Parameters.AddWithValue("$f", (object?)composeFilePath ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$b", (object?)baseDirectory ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$t", DateTimeOffset.Now.ToString("O"));
             await cmd.ExecuteNonQueryAsync();
 
@@ -285,7 +287,7 @@ public sealed class ComposeDeploymentRepository
         {
             var list = new List<ComposeDeploymentEntry>();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT id, project_name, service_name, container_name, compose_file_path, deployed_at FROM compose_deployment ORDER BY project_name, id;";
+            cmd.CommandText = "SELECT id, project_name, service_name, container_name, compose_file_path, deployed_at, base_directory FROM compose_deployment ORDER BY project_name, id;";
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -295,17 +297,18 @@ public sealed class ComposeDeploymentRepository
                     reader.GetString(2),
                     reader.GetString(3),
                     reader.IsDBNull(4) ? null : reader.GetString(4),
-                    DateTimeOffset.Parse(reader.GetString(5))));
+                    DateTimeOffset.Parse(reader.GetString(5)),
+                    reader.IsDBNull(6) ? null : reader.GetString(6)));
             }
             return list;
         });
 
-    public async Task ClearProjectAsync(string projectName)
+    public async Task RemoveAsync(string containerName)
         => await _db.ExecuteWriteAsync(async conn =>
         {
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DELETE FROM compose_deployment WHERE project_name = $p;";
-            cmd.Parameters.AddWithValue("$p", projectName);
+            cmd.CommandText = "DELETE FROM compose_deployment WHERE container_name = $c;";
+            cmd.Parameters.AddWithValue("$c", containerName);
             await cmd.ExecuteNonQueryAsync();
             return 0;
         });
