@@ -124,15 +124,17 @@ public interface IWslcSystemService
 
 public sealed class WslcSystemService : IWslcSystemService
 {
-    private const string WslUtf8Variable = "WSL_UTF8";
     private const string DefaultStorageLimit = "1 TB";
 
     private readonly WslcRunner _runner;
+    private readonly WslcRunner _wsl;
     private readonly IWslcSettingsFileService _settingsFile;
 
-    public WslcSystemService(WslcRunner runner, IWslcSettingsFileService settingsFile)
+    /// <param name="wsl">Runs wsl.exe.</param>
+    public WslcSystemService(WslcRunner runner, WslcRunner wsl, IWslcSettingsFileService settingsFile)
     {
         _runner = runner;
+        _wsl = wsl;
         _settingsFile = settingsFile;
     }
 
@@ -172,7 +174,7 @@ public sealed class WslcSystemService : IWslcSystemService
         {
         }
 
-        await RunWslExeAsync(["--shutdown"], ct).ConfigureAwait(false);
+        await _wsl.RunAsync(["--shutdown"], ct: ct).ConfigureAwait(false);
     }
 
     public async Task StartWslAsync(CancellationToken ct = default)
@@ -186,49 +188,6 @@ public sealed class WslcSystemService : IWslcSystemService
         await ShutdownWslAsync(ct).ConfigureAwait(false);
         await Task.Delay(1500, ct).ConfigureAwait(false);
         await StartWslAsync(ct).ConfigureAwait(false);
-    }
-
-    private static async Task RunWslExeAsync(IReadOnlyList<string> args, CancellationToken ct)
-    {
-        var psi = new System.Diagnostics.ProcessStartInfo
-        {
-            FileName = SystemPrograms.Wsl,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        // Without this variable wsl.exe writes UTF-16 to a pipe, and a message with an accent arrives broken.
-        psi.Environment[WslUtf8Variable] = "1";
-        foreach (var arg in args) psi.ArgumentList.Add(arg);
-
-        using var process = System.Diagnostics.Process.Start(psi)
-            ?? throw new InvalidOperationException(CoreText.Get("Wsl.StartFailed"));
-
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
-        var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        try
-        {
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            WslcRunner.KillProcessTree(process);
-            throw;
-        }
-        var stdout = (await stdoutTask.ConfigureAwait(false)).Trim();
-        var stderr = (await stderrTask.ConfigureAwait(false)).Trim();
-
-        if (process.ExitCode != 0)
-        {
-            var detail = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
-            throw new InvalidOperationException(
-                string.IsNullOrWhiteSpace(detail)
-                    ? CoreText.Get("Wsl.CommandFailed", string.Join(' ', args), process.ExitCode)
-                    : detail);
-        }
     }
 
     public async Task<ResourceQuota> GetResourceQuotaAsync(CancellationToken ct = default)

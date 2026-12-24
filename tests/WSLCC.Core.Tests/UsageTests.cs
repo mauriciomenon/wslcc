@@ -1,0 +1,217 @@
+using WSLCC.Core.Cli;
+using WSLCC.Core.Models;
+using WSLCC.Core.Services;
+using WSLCC.Data;
+
+/// <summary>Distributions and resource use, with one script in the place of wsl.exe and wslc.exe: no test touches the WSL of the machine.</summary>
+internal static class UsageTests
+{
+    private const string Meminfo = "MemTotal:        4000 kB\nMemFree:          100 kB\nMemAvailable:    3000 kB\n";
+
+    // Writes down each call and answers with the file of the command.
+    private const string Program = """
+        @echo off
+        >>"%~dp0calls.txt" echo %*
+        if "%~1"=="--list" type "%~dp0distros.txt"
+        if "%~1"=="--distribution" type "%~dp0sample.txt"
+        if "%~1"=="--unregister" (echo There is no distribution with that name.& exit /b 1)
+        if "%~1"=="stats" type "%~dp0stats.txt"
+        if "%~3"=="list" type "%~dp0sessions.txt"
+        if "%~3"=="run" type "%~dp0meminfo.txt"
+        if "%~1"=="exec" (echo OCI runtime exec failed: exec: "sh": executable file not found in $PATH 1>&2& exit /b 127)
+        exit /b 0
+        """;
+
+    public static IEnumerable<(string Name, Action Run)> Tests =>
+    [
+        ("usage: processes come from two samples of /proc", ProcessesComeFromTwoSamples),
+        ("usage: text that is not a sample is an error", RefusesOtherText),
+        ("usage: a size of wslc stats becomes bytes", ReadsSizes),
+        ("distros: the list of wsl.exe has the default, the state and the disk", ReadsDistroList),
+        ("distros: with none registered, wsl.exe is not asked", NoDistroIsNotAnError),
+        ("distros: each operation is one command of wsl.exe and one audit record", OperationsAreRecorded),
+        ("usage: the overview joins what runs, the largest first", OverviewJoinsWhatRuns),
+        ("usage: the overview starts nothing that is stopped", OverviewStartsNothing),
+        ("usage: a container without a shell says so", ContainerWithoutShell),
+    ];
+
+    private static string Stat(int pid, string name, long ticks, long pages)
+    {
+        var fields = Enumerable.Repeat("0", 40).ToArray();
+        fields[0] = "S";
+        fields[11] = ticks.ToString();
+        fields[21] = pages.ToString();
+        return $"{pid} ({name}) {string.Join(' ', fields)}\n";
+    }
+
+    private static string Sample()
+        => "100.00 5.00\n" + Stat(1, "init", 10, 256) + Stat(7, "a (strange) name", 50, 512) + Stat(8, "ends", 5, 1)
+            + "---\n102.00 5.00\n" + Stat(1, "init", 10, 256) + Stat(7, "a (strange) name", 350, 1024) + Stat(9, "starts", 5, 1)
+            + "---\n" + Meminfo;
+
+    private static void ProcessesComeFromTwoSamples()
+    {
+        var usage = LinuxProcessSampler.Parse(Sample());
+        Check.Equal("1:init,7:a (strange) name", string.Join(',', usage.Processes.Select(p => $"{p.Pid}:{p.Name}")), "processes in both samples");
+        Check.Equal(0.0, usage.Processes[0].CpuPercent, "CPU of an idle process");
+        // 300 ticks of 10 ms in 2 seconds: one core and a half.
+        Check.Equal(150.0, usage.Processes[1].CpuPercent, "CPU of a busy process");
+        Check.Equal(1024L * 4096, usage.Processes[1].MemoryBytes, "memory in the second sample");
+        Check.Equal((1024L + 256) * 4096, usage.MemoryBytes, "memory of all");
+        Check.Equal(new VmMemory(1000 * 1024, 4000 * 1024), usage.Vm, "memory of the virtual machine");
+        Check.True(!LinuxProcessSampler.Command[2].Contains('$') && !LinuxProcessSampler.Command[2].Contains('"'), "the script passes through a command line unchanged");
+    }
+
+    private static void RefusesOtherText()
+    {
+        foreach (var text in new[] { "", "sh: not found", "100.00 5.00\n---\n", Sample().Replace("MemAvailable", "Other") })
+        {
+            var refused = false;
+            try { LinuxProcessSampler.Parse(text); }
+            catch (InvalidDataException) { refused = true; }
+            Check.True(refused, $"refused: '{text}'");
+        }
+    }
+
+    private static void ReadsSizes()
+    {
+        Check.Equal(195873996L, ByteSize.Parse("186.8MiB "), "MiB");
+        Check.Equal(2L * 1024 * 1024 * 1024, ByteSize.Parse("2GiB"), "GiB");
+        Check.Equal(512L, ByteSize.Parse("512B"), "bytes");
+        Check.Equal(0L, ByteSize.Parse("-"), "no size");
+    }
+
+    private static void ReadsDistroList()
+    {
+        using var ws = new Workspace();
+        File.WriteAllText(ws.In("ext4.vhdx"), "a disk");
+        ws.Disks["Debian"] = ws.In("ext4.vhdx");
+        ws.Disks["Old"] = ws.In("folder-of-wsl-1");
+        ws.Disks["Gone"] = ws.In("missing", "ext4.vhdx");
+
+        var distros = Run(ws.Distros.ListAsync());
+        Check.Equal("Debian,Old,Gone", string.Join(',', distros.Select(d => d.Name)), "names");
+        Check.Equal(new WslDistro("Debian", "Running", 2, true, ws.In("ext4.vhdx"), 6), distros[0], "the default distribution");
+        Check.True(distros[0].IsRunning && !distros[1].IsRunning, "states");
+        Check.True(distros[1].DiskPath is null, "WSL 1 has no disk file");
+        Check.Equal(0L, distros[2].DiskBytes, "a disk that is not there");
+    }
+
+    private static void NoDistroIsNotAnError()
+    {
+        using var ws = new Workspace();
+        Check.Equal(0, Run(ws.Distros.ListAsync()).Count, "distributions");
+        Check.Equal(string.Empty, ws.Calls(), "calls");
+    }
+
+    private static void OperationsAreRecorded()
+    {
+        using var ws = new Workspace();
+        ws.Distros.TerminateAsync("Debian").GetAwaiter().GetResult();
+        ws.Distros.SetDefaultAsync("Debian").GetAwaiter().GetResult();
+        ws.Distros.CompactAsync("Debian").GetAwaiter().GetResult();
+        ws.Distros.ExportAsync("Debian", @"D:\copy.tar").GetAwaiter().GetResult();
+        ws.Distros.ExportAsync("Debian", @"D:\copy.VHDX").GetAwaiter().GetResult();
+        Check.Equal(
+            @"--terminate Debian|--set-default Debian|--manage Debian --compact|--export Debian D:\copy.tar|--export Debian D:\copy.VHDX --format vhd",
+            ws.Calls(), "commands");
+
+        var message = string.Empty;
+        try { ws.Distros.UnregisterAsync("Nothing").GetAwaiter().GetResult(); }
+        catch (WslcCliException ex) { message = ex.Message; }
+        Check.True(message.Contains("no distribution"), $"what wsl.exe wrote: {message}");
+        Check.Equal(
+            "terminate:True,set-default:True,compact:True,export:True,export:True,unregister:False",
+            string.Join(',', ws.Audit.Records), "audit records");
+    }
+
+    private static void OverviewJoinsWhatRuns()
+    {
+        using var ws = new Workspace();
+        ws.Disks["Debian"] = ws.In("ext4.vhdx");
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
+
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal(null, overview.Error, "error");
+        Check.Equal("web:True:1.5,Debian:False:150", string.Join(',', overview.Rows.Select(
+            row => FormattableString.Invariant($"{row.Name}:{row.IsContainer}:{row.CpuPercent}"))), "rows");
+        Check.Equal(ByteSize.Parse("186.8MiB"), overview.Rows[0].MemoryBytes, "memory of the container");
+        Check.Equal(new VmMemory(1000 * 1024, 4000 * 1024), overview.Distros, "virtual machine of WSL");
+        Check.Equal(new VmMemory(1000 * 1024, 4000 * 1024), overview.Containers, "virtual machine of wslc");
+    }
+
+    private static void OverviewStartsNothing()
+    {
+        using var ws = new Workspace();
+        ws.Disks["Old"] = ws.In("folder-of-wsl-1");
+        File.WriteAllText(ws.In("distros.txt"), "  NAME    STATE    VERSION\n* Old     Stopped  2\n");
+
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.True(overview is { Rows.Count: 0, Distros: null, Containers: null, Error: null }, "nothing to show");
+        Check.Equal("--list --verbose|system session list", string.Join('|', ws.Calls().Split('|').Order(StringComparer.Ordinal)), "only the two lists were read");
+    }
+
+    private static void ContainerWithoutShell()
+    {
+        using var ws = new Workspace();
+        var message = string.Empty;
+        try { Run(ws.Usage.GetContainerUsageAsync("hello")); }
+        catch (WslcCliException ex) { message = ex.Message; }
+        Check.Equal(CoreText("Usage.NoShell", "hello"), message, "message");
+    }
+
+    private static string CoreText(string key, params object[] args) => WSLCC.Core.CoreText.Get(key, args);
+
+    private static T Run<T>(Task<T> task) => task.GetAwaiter().GetResult();
+
+    private sealed class Workspace : IDisposable
+    {
+        private readonly string _folder = Directory.CreateTempSubdirectory("wslcc-usage-").FullName;
+
+        public Workspace()
+        {
+            File.WriteAllText(In("wsl.cmd"), Program.ReplaceLineEndings("\r\n"));
+            File.WriteAllText(In("distros.txt"), "  NAME      STATE           VERSION\n* Debian    Running         2\n  Old       Stopped         1\n  Gone      Stopped         2\n");
+            File.WriteAllText(In("sample.txt"), Sample());
+            File.WriteAllText(In("meminfo.txt"), Meminfo);
+            File.WriteAllText(In("sessions.txt"), "Id  Pid  Name\n");
+            File.WriteAllText(In("stats.txt"), """{"CPUPerc":"1.50%","MemPerc":"1.18%","MemUsage":"186.8MiB / 15.4GiB","Name":"web","PIDs":48}""");
+
+            var program = new WslcRunner(In("wsl.cmd"));
+            Distros = new WslDistroService(program, Audit) { ReadDisks = () => Disks };
+            Usage = new WslcUsageService(
+                program, new WslcSystemService(program, program, null!), new WslcContainerService(program, null!, null!, null!), Distros);
+        }
+
+        public Dictionary<string, string> Disks { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public RecordingAudit Audit { get; } = new();
+
+        public WslDistroService Distros { get; }
+
+        public WslcUsageService Usage { get; }
+
+        public string In(params string[] parts) => Path.Combine([_folder, .. parts]);
+
+        public string Calls() => File.Exists(In("calls.txt")) ? string.Join('|', File.ReadAllLines(In("calls.txt")).Select(line => line.Trim())) : string.Empty;
+
+        public void Dispose() => Directory.Delete(_folder, recursive: true);
+    }
+
+    private sealed class RecordingAudit : IWslcAuditService
+    {
+        public List<string> Records { get; } = [];
+
+        public Task RecordAsync(string category, string action, string? detail, bool success, string? message = null, long? durationMs = null)
+        {
+            Records.Add($"{action}:{success}");
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<AuditLogEntry>> QueryAsync(int limit = 200) => throw new NotSupportedException();
+
+        public Task<long> CountAsync() => throw new NotSupportedException();
+
+        public Task ClearAsync() => throw new NotSupportedException();
+    }
+}

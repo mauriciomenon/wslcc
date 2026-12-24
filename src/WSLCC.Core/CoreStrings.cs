@@ -179,9 +179,9 @@ public static class CoreStrings
         ["Update.Disabled"] = "此版本已停用应用内更新。",
         ["Update.InstallFailed"] = "下载或启动安装失败：{0}",
         ["Update.NoInstaller"] = "发布中未找到安装包（{0}）",
-        ["Wsl.CommandFailed"] = "wsl.exe {0} 执行失败（退出码 {1}）。",
-        ["Wsl.StartFailed"] = "无法启动 wsl.exe。",
         ["CommandLine.OpenQuote"] = "引号未闭合：{0}",
+        ["Usage.NoShell"] = "容器 {0} 的镜像没有 sh，因此无法列出其进程。",
+        ["Usage.Unreadable"] = "无法读取进程信息：系统返回了意外的内容。",
     };
 
     public static readonly IReadOnlyDictionary<string, string> En = new Dictionary<string, string>
@@ -360,9 +360,9 @@ public static class CoreStrings
         ["Update.Disabled"] = "Updates from inside the app are turned off in this version.",
         ["Update.InstallFailed"] = "Downloading or starting the installer failed: {0}",
         ["Update.NoInstaller"] = "The release has no installer ({0})",
-        ["Wsl.CommandFailed"] = "wsl.exe {0} failed (exit code {1}).",
-        ["Wsl.StartFailed"] = "wsl.exe could not be started.",
         ["CommandLine.OpenQuote"] = "A quote is not closed: {0}",
+        ["Usage.NoShell"] = "The image of container {0} has no sh, so its processes cannot be listed.",
+        ["Usage.Unreadable"] = "The processes could not be read: Linux answered with something else.",
     };
 
     public static readonly IReadOnlyDictionary<string, string> PtBr = new Dictionary<string, string>
@@ -541,8 +541,8 @@ public static class CoreStrings
         ["Update.Disabled"] = "A atualizacao por dentro do aplicativo esta desligada nesta versao.",
         ["Update.InstallFailed"] = "Falha ao baixar ou iniciar o instalador: {0}",
         ["Update.NoInstaller"] = "A versao publicada nao tem o instalador ({0})",
-        ["Wsl.CommandFailed"] = "wsl.exe {0} falhou (codigo de saida {1}).",
-        ["Wsl.StartFailed"] = "Nao foi possivel iniciar o wsl.exe.",
         ["CommandLine.OpenQuote"] = "Uma aspa nao foi fechada: {0}",
+        ["Usage.NoShell"] = "A imagem do container {0} nao tem o programa sh, entao nao da para listar os processos.",
+        ["Usage.Unreadable"] = "Nao foi possivel ler os processos: o Linux respondeu outra coisa.",
     };
 }

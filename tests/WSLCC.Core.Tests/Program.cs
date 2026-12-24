@@ -51,6 +51,7 @@ if (args.Contains(LiveSwitch))
     tests.Add(("live: the events of the last week are read", LiveTests.ReadsEvents));
     tests.Add(("live: a bad time filter reports the wslc message", LiveTests.BadTimeFilterThrows));
     tests.Add(("live: the logs of a missing container throw", LiveTests.LogsOfMissingContainerThrow));
+    tests.Add(("live: what runs now is measured, and nothing is started", LiveTests.MeasuresWhatRuns));
 }
 
 var failed = 0;
@@ -465,6 +466,25 @@ internal static class LiveTests
             return;
         }
         throw new InvalidOperationException("a bad time filter did not throw");
+    }
+
+    public static void MeasuresWhatRuns()
+    {
+        var runner = new WslcRunner();
+        var wsl = new WslcRunner(SystemPrograms.Wsl);
+        var distros = new WslDistroService(wsl, null!);
+        var before = distros.ListAsync().GetAwaiter().GetResult();
+        var overview = new WslcUsageService(
+            runner, new WslcSystemService(runner, wsl, null!), new WslcContainerService(runner, null!, null!, null!), distros)
+            .GetOverviewAsync().GetAwaiter().GetResult();
+        foreach (var row in overview.Rows)
+            Console.WriteLine($"      {(row.IsContainer ? "container" : "distribution")} {row.Name}: {row.CpuPercent:F1}% {WslcDataInventory.FormatBytes(row.MemoryBytes)}");
+        Console.WriteLine($"      WSL {overview.Distros}, wslc {overview.Containers}");
+        Check.Equal(null, overview.Error, "error");
+        Check.Equal(before.Count(distro => distro.IsRunning && distro.Version > 1), overview.Rows.Count(row => !row.IsContainer), "distributions measured");
+        Check.True(overview.Rows.All(row => row.MemoryBytes > 0), "everything that runs uses memory");
+        var after = distros.ListAsync().GetAwaiter().GetResult();
+        Check.Equal(string.Join(',', before.Select(d => d.State)), string.Join(',', after.Select(d => d.State)), "states after the measure");
     }
 
     private static WslcEventService CreateService()

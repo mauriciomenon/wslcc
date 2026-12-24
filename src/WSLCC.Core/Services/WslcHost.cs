@@ -53,6 +53,11 @@ public sealed class WslcHost
 
     public IWslcPruneService Prune { get; }
 
+    /// <summary>The Linux distributions of WSL, beside the containers of wslc.</summary>
+    public IWslDistroService Distros { get; }
+
+    public IWslcUsageService Usage { get; }
+
     public const string SessionName = "";
 
     /// <summary>
@@ -84,7 +89,10 @@ public sealed class WslcHost
         Containers = new WslcContainerService(Runner, Audit, History, Capabilities);
         Logs = new WslcLogService(Runner);
         Inspect = new WslcInspectService(Runner);
-        System = new WslcSystemService(Runner, SettingsFile);
+        var wsl = new WslcRunner(SystemPrograms.Wsl);
+        System = new WslcSystemService(Runner, wsl, SettingsFile);
+        Distros = new WslDistroService(wsl, Audit);
+        Usage = new WslcUsageService(Runner, System, Containers, Distros);
         Events = new WslcEventService(Runner, Capabilities);
         Compose = new WslcComposeService(Containers, Audit, composeDeployments, Settings, Images);
         Volumes = new WslcVolumeService(Runner, Audit);

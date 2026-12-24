@@ -17,6 +17,8 @@ public sealed partial class WslcRunner
 
     private const string ExecutableName = "wslc.exe";
 
+    private const string WslUtf8Variable = "WSL_UTF8";
+
     // Characters kept from the end of each stream of a streamed command.
     private const int StreamTailLimit = 8192;
 
@@ -30,7 +32,7 @@ public sealed partial class WslcRunner
     {
     }
 
-    /// <summary>For the tests: another program stands in for wslc, so the process code runs where wslc is not installed.</summary>
+    /// <summary>Runs another program in the same way: wsl.exe, or one that stands in for wslc in the tests.</summary>
     internal WslcRunner(string executable) => _executable = executable;
 
     public string? Session
@@ -171,6 +173,8 @@ public sealed partial class WslcRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        // Without this variable wsl.exe writes UTF-16 to a pipe, and a message with an accent arrives broken.
+        psi.Environment[WslUtf8Variable] = "1";
 
         var session = Session;
         if (session is not null)
