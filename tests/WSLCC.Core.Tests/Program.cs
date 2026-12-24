@@ -1,6 +1,8 @@
 using System.Reflection;
 using WSLCC.Core.Cli;
+using WSLCC.Core.Models;
 using WSLCC.Core.Services;
+using WSLCC.Data;
 
 // Each test throws when its contract is broken. The process exits with 1 when any test fails.
 // With --live the run adds the tests that call the wslc installed on this machine (read-only commands,
@@ -14,12 +16,18 @@ List<(string Name, Action Run)> tests =
     ("events: both formats give the same instant", EventTests.BothFormatsGiveTheSameInstant),
     ("events: the row shows the name and hides labels", EventTests.RowShowsNameAndHidesLabels),
     ("events: text that is not an event is ignored", EventTests.IgnoresTextThatIsNotAnEvent),
+    ("events: a time that is not a number leaves the event without a time", EventTests.KeepsEventWhenTimeIsNotANumber),
+    ("events: an action with its own text ends where the target starts", EventTests.ParsesTableActionWithText),
     ("runner: a non-zero exit code is a failure in any language", RunnerTests.NonZeroExitCodeIsFailure),
     ("runner: the error code is found without the translated label", RunnerTests.FindsErrorCodeWithoutLabel),
+    ("runner: a lower-case name on the error stream is not an error code", RunnerTests.LowerCaseNameIsNotAnErrorCode),
+    ("history: only the last listing says which containers were running", HistoryTests.OnlyTheLastListingCounts),
+    ("images: an image without a repository is named by its ID", ImageTests.ImageWithoutRepositoryIsNamedByItsId),
     ("logs: the two streams merge in the order of their timestamps", LogTests.MergesStreamsByTime),
     ("logs: the timestamps stay only when they were asked for", LogTests.KeepsTimestampsOnlyWhenAsked),
     ("batch: a burst costs one delivery and keeps the order", BatchTests.BurstCostsOneDelivery),
     ("batch: a closed batch drops what arrives late", BatchTests.ClosedBatchDropsLateItems),
+    ("batch: the batch is delivered on the context of its creator", BatchTests.DeliversOnTheContextOfItsCreator),
 ];
 
 // A test class in another file of this project adds its tests by declaring
@@ -36,6 +44,7 @@ if (args.Contains(LiveSwitch))
     tests.Add(("live: the events of the last week are read", LiveTests.ReadsEvents));
     tests.Add(("live: a bad time filter reports the wslc message", LiveTests.BadTimeFilterThrows));
     tests.Add(("live: the logs of a missing container throw", LiveTests.LogsOfMissingContainerThrow));
+    tests.Add(("live: an exception of a line callback reaches the caller", LiveTests.CallbackExceptionReachesCaller));
 }
 
 var failed = 0;
@@ -146,6 +155,29 @@ internal static class EventTests
         Check.True(WslcEventEntry.TryParse("{\"not\":\"an event\"}") is null, "JSON without type and action");
         Check.True(WslcEventEntry.TryParse("{broken") is null, "broken JSON");
     }
+
+    public static void KeepsEventWhenTimeIsNotANumber()
+    {
+        var entry = WslcEventEntry.TryParse("{\"Type\":\"container\",\"Action\":\"die\",\"time\":\"x\",\"timeNano\":\"y\"}")
+            ?? throw new InvalidOperationException("line not parsed");
+        Check.Equal("die", entry.Action, "action");
+        Check.True(entry.Time is null, "no time");
+
+        var outOfRange = WslcEventEntry.TryParse("{\"Type\":\"container\",\"Action\":\"die\",\"time\":9223372036854775807}")
+            ?? throw new InvalidOperationException("line with a time out of range not parsed");
+        Check.True(outOfRange.Time is null, "no time for seconds out of range");
+    }
+
+    public static void ParsesTableActionWithText()
+    {
+        var entry = WslcEventEntry.TryParse(
+            "2026-12-23T15:12:06.254666818-03:00 container exec_create: sh -c ls " + ContainerId + " (name=web-1)")
+            ?? throw new InvalidOperationException("line not parsed");
+        Check.Equal("container", entry.Type, "type");
+        Check.Equal("exec_create: sh -c ls", entry.Action, "action");
+        Check.Equal(ContainerId, entry.Target, "target");
+        Check.Equal("web-1", entry.GetAttribute("name"), "name");
+    }
 }
 
 internal static class RunnerTests
@@ -168,6 +200,44 @@ internal static class RunnerTests
         Check.Equal("WSLC_E_IMAGE_NOT_FOUND", WslcRunner.ExtractErrorCode("Error code: WSLC_E_IMAGE_NOT_FOUND"), "English label");
         Check.True(WslcRunner.ExtractErrorCode("no code here") is null, "text without a code");
         Check.Equal("wslc exit code 3", WslcRunner.CreateFailure(3, " ").Message, "message when wslc printed nothing");
+    }
+
+    public static void LowerCaseNameIsNotAnErrorCode()
+    {
+        Check.True(!WslcRunner.IsFailure(0, "pulling acme/e_shop"), "a progress line with the name e_shop");
+        Check.True(WslcRunner.IsFailure(0, "E_FAIL"), "an HRESULT name alone on the error stream");
+    }
+}
+
+internal static class HistoryTests
+{
+    public static void OnlyTheLastListingCounts()
+    {
+        var older = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        var newer = older.AddMinutes(5);
+        ContainerSnapshotEntry[] newestFirst =
+        [
+            new("web", "nginx", "running", null, null, newer),
+            new("db", "postgres", "exited", null, null, newer),
+            new("cache", "redis", "Running", null, null, newer),
+            new("db", "postgres", "running", null, null, older),
+        ];
+
+        Check.Equal("web,cache", string.Join(',', WslcHistoryService.RunningInLastListing(newestFirst)), "running containers");
+        Check.Equal(0, WslcHistoryService.RunningInLastListing([]).Count, "containers without any listing");
+    }
+}
+
+internal static class ImageTests
+{
+    private const string Id = "sha256:0123456789ab";
+
+    public static void ImageWithoutRepositoryIsNamedByItsId()
+    {
+        Check.Equal(Id, new ImageItem("<none>", "<none>", Id, "1MB", null).Reference, "image without repository");
+        Check.Equal(Id, new ImageItem(string.Empty, string.Empty, Id, "1MB", null).Reference, "image with empty fields");
+        Check.Equal("nginx:1.29", new ImageItem("nginx", "1.29", Id, "1MB", null).Reference, "tagged image");
+        Check.Equal("nginx", new ImageItem("nginx", "<none>", Id, "1MB", null).Reference, "image without a tag");
     }
 }
 
@@ -223,6 +293,21 @@ internal static class LiveTests
             return;
         }
         throw new InvalidOperationException("the logs of a missing container did not throw");
+    }
+
+    public static void CallbackExceptionReachesCaller()
+    {
+        var thrown = new InvalidOperationException("from the callback");
+        try
+        {
+            new WslcRunner().StreamLinesAsync(["--version"], _ => throw thrown, _ => { }).GetAwaiter().GetResult();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Check.True(ReferenceEquals(thrown, ex), "the caller gets the exception of the callback");
+            return;
+        }
+        throw new InvalidOperationException("the exception of the callback was lost");
     }
 
     public static void FailedCommandThrows()
@@ -283,7 +368,7 @@ internal static class BatchTests
     {
         var posted = new Queue<Action>();
         var batches = new List<IReadOnlyList<int>>();
-        var progress = new BatchedProgress<int>(action => { posted.Enqueue(action); return true; }, batches.Add);
+        var progress = new BatchedProgress<int>(posted.Enqueue, batches.Add);
 
         progress.Report(1);
         progress.Report(2);
@@ -304,7 +389,7 @@ internal static class BatchTests
     {
         var posted = new Queue<Action>();
         var batches = new List<IReadOnlyList<int>>();
-        var progress = new BatchedProgress<int>(action => { posted.Enqueue(action); return true; }, batches.Add);
+        var progress = new BatchedProgress<int>(posted.Enqueue, batches.Add);
 
         progress.Report(1);
         progress.Close();
@@ -312,5 +397,46 @@ internal static class BatchTests
         progress.Report(2);
         progress.Deliver();
         Check.Equal(0, batches.Count, "batches after Close");
+    }
+
+    public static void DeliversOnTheContextOfItsCreator()
+    {
+        var previous = SynchronizationContext.Current;
+        var context = new QueueContext();
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(null);
+            var threw = false;
+            try
+            {
+                BatchedProgress<int>.ForCurrentContext(_ => { });
+            }
+            catch (InvalidOperationException)
+            {
+                threw = true;
+            }
+            Check.True(threw, "a thread without a context is refused");
+
+            SynchronizationContext.SetSynchronizationContext(context);
+            var batches = new List<IReadOnlyList<int>>();
+            var progress = BatchedProgress<int>.ForCurrentContext(batches.Add);
+            progress.Report(1);
+            progress.Report(2);
+            Check.Equal(0, batches.Count, "nothing is delivered before the context runs");
+            Check.Equal(1, context.Posted.Count, "posts for two items");
+            context.Posted.Dequeue()();
+            Check.Equal("1,2", string.Join(',', batches[0]), "batch delivered through the context");
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    private sealed class QueueContext : SynchronizationContext
+    {
+        public Queue<Action> Posted { get; } = new();
+
+        public override void Post(SendOrPostCallback callback, object? state) => Posted.Enqueue(() => callback(state));
     }
 }

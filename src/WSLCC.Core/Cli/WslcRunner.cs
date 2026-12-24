@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -32,7 +33,7 @@ public sealed partial class WslcRunner
 
     public async Task<string> RunAsync(IReadOnlyList<string> args, RunOptions? options = null, CancellationToken ct = default)
     {
-        using var process = StartProcess(args);
+        using var process = await StartProcessAsync(args, ct).ConfigureAwait(false);
 
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
@@ -100,16 +101,27 @@ public sealed partial class WslcRunner
     public async Task<int> StreamLinesAsync(
         IReadOnlyList<string> args, Action<string> onOutputLine, Action<string> onErrorLine, CancellationToken ct = default)
     {
-        using var process = StartProcess(args);
+        using var process = await StartProcessAsync(args, ct).ConfigureAwait(false);
 
-        process.OutputDataReceived += (_, e) =>
+        // .NET raises an exception of these handlers on a thread-pool thread, which ends the whole app.
+        // The first one stops wslc and goes to the caller instead.
+        ExceptionDispatchInfo? callbackFailure = null;
+        void Handle(Action<string> callback, string? line)
         {
-            if (e.Data is not null) onOutputLine(e.Data);
-        };
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is not null) onErrorLine(e.Data);
-        };
+            if (line is null || callbackFailure is not null) return;
+            try
+            {
+                callback(line);
+            }
+            catch (Exception ex)
+            {
+                Interlocked.CompareExchange(ref callbackFailure, ExceptionDispatchInfo.Capture(ex), null);
+                KillProcessTree(process);
+            }
+        }
+
+        process.OutputDataReceived += (_, e) => Handle(onOutputLine, e.Data);
+        process.ErrorDataReceived += (_, e) => Handle(onErrorLine, e.Data);
 
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
@@ -124,6 +136,7 @@ public sealed partial class WslcRunner
         }
 
         process.WaitForExit();
+        callbackFailure?.Throw();
         return process.ExitCode;
     }
 
@@ -132,6 +145,10 @@ public sealed partial class WslcRunner
         var output = await RunAsync(args, ct: ct).ConfigureAwait(false);
         return ParseJsonLines(output);
     }
+
+    // Creating a process blocks for a while, and the callers are on the UI thread (one of them every 3 seconds).
+    private Task<Process> StartProcessAsync(IReadOnlyList<string> args, CancellationToken ct)
+        => Task.Run(() => StartProcess(args), ct);
 
     private Process StartProcess(IReadOnlyList<string> args)
     {
@@ -219,7 +236,7 @@ public sealed partial class WslcRunner
         return null;
     }
 
-    private static void KillProcessTree(Process process)
+    internal static void KillProcessTree(Process process)
     {
         try
         {
@@ -307,6 +324,7 @@ public sealed partial class WslcRunner
     [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
     private static partial Regex ErrorCodeTokenPattern();
 
-    [GeneratedRegex(@"\bE_[A-Z0-9]+\b", RegexOptions.IgnoreCase)]
+    // Case matters: an HRESULT name is upper case (E_FAIL), "e_shop" in a progress line is a name.
+    [GeneratedRegex(@"\bE_[A-Z0-9]+\b")]
     private static partial Regex HresultPattern();
 }

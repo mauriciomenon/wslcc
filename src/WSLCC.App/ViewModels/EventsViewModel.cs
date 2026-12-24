@@ -45,7 +45,6 @@ public partial class EventsViewModel : ObservableObject
     private static readonly TimeSpan DefaultPeriod = TimeSpan.FromHours(1);
 
     private readonly IWslcEventService _events;
-    private readonly SynchronizationContext _ui;
     private CancellationTokenSource? _streamCts;
 
     /// <summary>Newest event first, like the activity page.</summary>
@@ -106,8 +105,6 @@ public partial class EventsViewModel : ObservableObject
     public EventsViewModel(IWslcEventService events)
     {
         _events = events;
-        _ui = SynchronizationContext.Current
-            ?? throw new InvalidOperationException("EventsViewModel must be created on the UI thread.");
         RefreshCommand = new AsyncRelayCommand(LoadAsync, () => IsSupported && !IsStreaming);
         ToggleStreamCommand = new RelayCommand(ToggleStream, () => IsSupported);
         ErrorMessage = string.Empty;
@@ -162,7 +159,7 @@ public partial class EventsViewModel : ObservableObject
     private async Task RunStreamAsync()
     {
         using var cts = new CancellationTokenSource();
-        var incoming = new BatchedProgress<WslcEventEntry>(PostToUi, AddStreamed);
+        var incoming = BatchedProgress<WslcEventEntry>.ForCurrentContext(AddStreamed);
         _streamCts = cts;
         IsStreaming = true;
         HasError = false;
@@ -193,12 +190,6 @@ public partial class EventsViewModel : ObservableObject
     public void StopStream()
     {
         _streamCts?.Cancel();
-    }
-
-    private bool PostToUi(Action action)
-    {
-        _ui.Post(static state => ((Action)state!)(), action);
-        return true;
     }
 
     private void AddStreamed(IReadOnlyList<WslcEventEntry> batch)

@@ -124,6 +124,8 @@ public interface IWslcSystemService
 
 public sealed class WslcSystemService : IWslcSystemService
 {
+    private const string WslUtf8Variable = "WSL_UTF8";
+
     private readonly WslcRunner _runner;
     private readonly IWslcSettingsFileService _settingsFile;
 
@@ -197,7 +199,11 @@ public sealed class WslcSystemService : IWslcSystemService
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
         };
+        // Without this variable wsl.exe writes UTF-16 to a pipe, and a message with an accent arrives broken.
+        psi.Environment[WslUtf8Variable] = "1";
         foreach (var arg in args) psi.ArgumentList.Add(arg);
 
         using var process = System.Diagnostics.Process.Start(psi)
@@ -205,9 +211,17 @@ public sealed class WslcSystemService : IWslcSystemService
 
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        var stdout = (await stdoutTask.ConfigureAwait(false)).Replace("\0", string.Empty).Trim();
-        var stderr = (await stderrTask.ConfigureAwait(false)).Replace("\0", string.Empty).Trim();
+        try
+        {
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            WslcRunner.KillProcessTree(process);
+            throw;
+        }
+        var stdout = (await stdoutTask.ConfigureAwait(false)).Trim();
+        var stderr = (await stderrTask.ConfigureAwait(false)).Trim();
 
         if (process.ExitCode != 0)
         {

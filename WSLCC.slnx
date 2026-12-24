@@ -4,4 +4,7 @@
     <Project Path="src/WSLCC.Core/WSLCC.Core.csproj" />
     <Project Path="src/WSLCC.Data/WSLCC.Data.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WSLCC.Core.Tests/WSLCC.Core.Tests.csproj" />
+  </Folder>
 </Solution>

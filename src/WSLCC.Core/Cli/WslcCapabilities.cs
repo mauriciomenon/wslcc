@@ -71,7 +71,7 @@ public sealed partial class WslcCapabilities : IWslcCapabilities
                     ["--version"], new WslcRunner.RunOptions(CheckOutputForErrors: false), ct).ConfigureAwait(false);
                 _version = ParseVersion(output);
             }
-            catch
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _version = null;
             }

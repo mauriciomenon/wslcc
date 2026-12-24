@@ -15,6 +15,8 @@ public interface IWslcHistoryService
 
 public sealed class WslcHistoryService : IWslcHistoryService
 {
+    private const string RunningState = "running";
+
     private readonly PullHistoryRepository _pullHistory;
     private readonly ContainerSnapshotRepository _snapshots;
 
@@ -42,6 +44,22 @@ public sealed class WslcHistoryService : IWslcHistoryService
 
     public Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLatestSnapshotsAsync(int limit = 100)
         => _snapshots.QueryLatestAsync(limit);
+
+    /// <summary>
+    /// The containers that ran in the newest listing among <paramref name="newestFirst"/>. Every row
+    /// of one listing has the same time. Older listings do not count: a container the user stopped
+    /// since then must stay stopped.
+    /// </summary>
+    public static IReadOnlyList<string> RunningInLastListing(IReadOnlyList<ContainerSnapshotEntry> newestFirst)
+    {
+        if (newestFirst.Count == 0) return [];
+        var lastListing = newestFirst[0].ObservedAt;
+        return newestFirst
+            .Where(row => row.ObservedAt == lastListing
+                && row.State?.Equals(RunningState, StringComparison.OrdinalIgnoreCase) == true)
+            .Select(row => row.Name)
+            .ToList();
+    }
 
     public Task<long> CountSnapshotsAsync()
         => _snapshots.CountAsync();

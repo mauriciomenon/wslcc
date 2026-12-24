@@ -29,6 +29,10 @@ public sealed partial record WslcEventEntry(
     private const int ShortIdLength = 12;
     private const long NanosecondsPerTick = 100;
 
+    // The range DateTimeOffset.FromUnixTimeSeconds accepts; outside it the method throws.
+    private static readonly long MinUnixSeconds = DateTimeOffset.MinValue.ToUnixTimeSeconds();
+    private static readonly long MaxUnixSeconds = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+
     // A key with a dot is an image or container label (org.opencontainers.image.title).
     private const char LabelKeyMarker = '.';
 
@@ -105,14 +109,25 @@ public sealed partial record WslcEventEntry(
 
     private static DateTimeOffset? ReadJsonTime(JsonElement root)
     {
-        if (root.TryGetProperty("timeNano", out var nano) && nano.TryGetInt64(out var nanoseconds))
+        if (TryReadInteger(root, "timeNano", out var nanoseconds))
             return DateTimeOffset.UnixEpoch.AddTicks(nanoseconds / NanosecondsPerTick);
-        if (root.TryGetProperty("time", out var seconds) && seconds.TryGetInt64(out var unixSeconds))
+        if (TryReadInteger(root, "time", out var unixSeconds)
+            && unixSeconds >= MinUnixSeconds && unixSeconds <= MaxUnixSeconds)
             return DateTimeOffset.FromUnixTimeSeconds(unixSeconds);
         return null;
     }
 
+    // TryGetInt64 throws when the value is not a number, so the kind is checked first.
+    private static bool TryReadInteger(JsonElement root, string name, out long value)
+    {
+        value = 0;
+        return root.TryGetProperty(name, out var element)
+            && element.ValueKind == JsonValueKind.Number
+            && element.TryGetInt64(out value);
+    }
+
     // Table format: <RFC 3339 time> <type> <action> [<target>] [(<key>=<value>, ...)]
+    // An action may carry its own text ("exec_create: sh -c ..."), so the target is the last word.
     private static WslcEventEntry? TryParseText(string line)
     {
         var space = line.IndexOf(' ');
@@ -131,7 +146,8 @@ public sealed partial record WslcEventEntry(
 
         var parts = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) return null;
-        return new WslcEventEntry(time, parts[0], parts[1], parts.Length > 2 ? parts[2] : string.Empty, attributes);
+        if (parts.Length == 2) return new WslcEventEntry(time, parts[0], parts[1], string.Empty, attributes);
+        return new WslcEventEntry(time, parts[0], string.Join(' ', parts[1..^1]), parts[^1], attributes);
     }
 
     private static List<WslcEventAttribute> SplitAttributes(string text)
@@ -226,7 +242,7 @@ public sealed class WslcEventService : IWslcEventService
             },
             ct).ConfigureAwait(false);
 
-        if (exitCode != WslcRunner.SuccessExitCode)
+        if (WslcRunner.IsFailure(exitCode, errorText.ToString()))
             throw WslcRunner.CreateFailure(exitCode, errorText.ToString());
 
         // wslc wrote lines and none is an event: the format changed, and an empty list would hide that.

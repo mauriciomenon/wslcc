@@ -12,26 +12,38 @@ public sealed class BatchedProgress<T> : IProgress<T>
     private const int Idle = 0;
     private const int Scheduled = 1;
 
-    private readonly Func<Action, bool> _post;
+    private readonly Action<Action> _post;
     private readonly Action<IReadOnlyList<T>> _onBatch;
     private readonly ConcurrentQueue<T> _pending = new();
     private int _delivery = Idle;
     private volatile bool _closed;
 
-    /// <param name="post">Queues an action on the receiving thread; returns false when it cannot.</param>
+    /// <param name="post">Queues an action on the receiving thread.</param>
     /// <param name="onBatch">Receives the items in the order they were reported.</param>
-    public BatchedProgress(Func<Action, bool> post, Action<IReadOnlyList<T>> onBatch)
+    public BatchedProgress(Action<Action> post, Action<IReadOnlyList<T>> onBatch)
     {
         _post = post;
         _onBatch = onBatch;
+    }
+
+    /// <summary>
+    /// A batch that delivers on the thread that calls this method. That thread must have a
+    /// <see cref="SynchronizationContext"/>, as the UI thread has.
+    /// </summary>
+    public static BatchedProgress<T> ForCurrentContext(Action<IReadOnlyList<T>> onBatch)
+    {
+        var context = SynchronizationContext.Current
+            ?? throw new InvalidOperationException("This thread has no SynchronizationContext to deliver on.");
+        return new BatchedProgress<T>(
+            deliver => context.Post(static state => ((Action)state!)(), deliver),
+            onBatch);
     }
 
     public void Report(T value)
     {
         if (_closed) return;
         _pending.Enqueue(value);
-        if (Interlocked.Exchange(ref _delivery, Scheduled) == Idle && !_post(Deliver))
-            Volatile.Write(ref _delivery, Idle);
+        if (Interlocked.Exchange(ref _delivery, Scheduled) == Idle) _post(Deliver);
     }
 
     /// <summary>Delivers what is queued now. Call it on the receiving thread.</summary>

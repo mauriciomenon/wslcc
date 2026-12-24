@@ -277,6 +277,8 @@ public sealed class WslcContainerService : IWslcContainerService
             var root = doc.RootElement;
             if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 0)
                 root = root[0];
+            // "[]" is what wslc prints for an object it does not find; reading a property of it throws.
+            if (root.ValueKind != JsonValueKind.Object) return null;
 
             var name = (JsonGet(root, "Name", "name") ?? fallbackName).TrimStart('/');
             var id = JsonGet(root, "ID", "Id") ?? "";

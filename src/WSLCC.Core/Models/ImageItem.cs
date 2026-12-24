@@ -9,9 +9,14 @@ public sealed record ImageItem(
     string? CreatedSince = null,
     string? Digest = null)
 {
-    public string FullName => string.IsNullOrEmpty(Tag) || Tag == "<none>" ? Repository : $"{Repository}:{Tag}";
+    private const string NoValue = "<none>";
+
+    public string FullName => string.IsNullOrEmpty(Tag) || Tag == NoValue ? Repository : $"{Repository}:{Tag}";
+
+    /// <summary>What a wslc command takes to name this image: an image without a repository has only its ID.</summary>
+    public string Reference => string.IsNullOrEmpty(Repository) || Repository == NoValue ? Id : FullName;
 
     public string DisplayCreated => string.IsNullOrEmpty(CreatedSince) ? CreatedAt ?? "" : CreatedSince;
 
-    public string DisplayDigest => string.IsNullOrEmpty(Digest) || Digest == "<none>" ? "" : Digest;
+    public string DisplayDigest => string.IsNullOrEmpty(Digest) || Digest == NoValue ? "" : Digest;
 }
