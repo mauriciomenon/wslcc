@@ -11,6 +11,16 @@
     mc:Ignorable="d"
     x:DataType="vm:EventsViewModel">
 
+    <Page.Resources>
+        <!--  The headers and the rows share these widths, so the columns stay aligned. The padding is the one of a ListViewItem.  -->
+        <GridLength x:Key="TimeColumnWidth">150</GridLength>
+        <GridLength x:Key="TypeColumnWidth">90</GridLength>
+        <GridLength x:Key="ActionColumnWidth">110</GridLength>
+        <GridLength x:Key="NameColumnWidth">2*</GridLength>
+        <GridLength x:Key="DetailsColumnWidth">3*</GridLength>
+        <Thickness x:Key="HeaderPadding">16,0,12,0</Thickness>
+    </Page.Resources>
+
     <Grid Padding="32,24,32,24" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -86,8 +96,30 @@
             Severity="Informational"
             Title="{loc:Tr Key=Events.Unavailable}" />
 
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="4" RowSpacing="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid
+                ColumnSpacing="16"
+                Padding="{StaticResource HeaderPadding}"
+                Visibility="{x:Bind ViewModel.HasEvents, Converter={StaticResource BoolToVis}, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource TypeColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource ActionColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource NameColumnWidth}" />
+                    <ColumnDefinition Width="{StaticResource DetailsColumnWidth}" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Time}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Type}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Action}" />
+                <TextBlock Grid.Column="3" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Name}" />
+                <TextBlock Grid.Column="4" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Details}" />
+            </Grid>
             <TextBlock
+                Grid.Row="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Style="{StaticResource BodyTextBlockStyle}"
@@ -96,6 +128,7 @@
                 Text="{loc:Tr Key=Events.Empty}"
                 Visibility="{x:Bind ViewModel.HasEvents, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
             <ListView
+                Grid.Row="1"
                 ItemsSource="{x:Bind ViewModel.Events, Mode=OneWay}"
                 SelectionMode="None"
                 Visibility="{x:Bind ViewModel.HasEvents, Converter={StaticResource BoolToVis}, Mode=OneWay}">
@@ -108,11 +141,11 @@
                             Background="Transparent"
                             ToolTipService.ToolTip="{x:Bind Summary}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="90" />
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="2*" />
-                                <ColumnDefinition Width="3*" />
+                                <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
+                                <ColumnDefinition Width="{StaticResource TypeColumnWidth}" />
+                                <ColumnDefinition Width="{StaticResource ActionColumnWidth}" />
+                                <ColumnDefinition Width="{StaticResource NameColumnWidth}" />
+                                <ColumnDefinition Width="{StaticResource DetailsColumnWidth}" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind Type}" />

@@ -3,13 +3,19 @@ using System.Text.RegularExpressions;
 
 namespace WSLCC.Core.Cli;
 
-/// <summary>The RFC 3339 time that wslc writes at the start of an event line and of a log line.</summary>
-internal static partial class WslcTimestamp
+/// <summary>The RFC 3339 time that wslc writes at the start of an event line and of a log line, and the time the lists show.</summary>
+public static partial class WslcTimestamp
 {
+    private const string DisplayFormat = "yyyy-MM-dd HH:mm:ss";
+
     // .NET keeps 7 digits of a second; wslc writes 9.
     private const int MaxFractionDigits = 7;
 
-    public static bool TryParse(string text, out DateTimeOffset time)
+    /// <summary>The local time, written the same way in every list.</summary>
+    public static string ToDisplay(DateTimeOffset time)
+        => time.ToLocalTime().ToString(DisplayFormat, CultureInfo.InvariantCulture);
+
+    internal static bool TryParse(string text, out DateTimeOffset time)
     {
         time = default;
         var match = Pattern().Match(text);

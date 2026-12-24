@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC_App;
 
@@ -58,7 +59,7 @@ public sealed partial class ImageItemViewModel : ObservableObject
 
     public string Size => Source.Size;
 
-    public string CreatedAt => string.IsNullOrEmpty(Source.DisplayCreated) ? "-" : Source.DisplayCreated;
+    public string CreatedAt => string.IsNullOrEmpty(Source.DisplayCreated) ? "-" : WslcPhrase.Translate(Source.DisplayCreated);
 
     public string Digest => string.IsNullOrEmpty(Source.DisplayDigest) ? "-" : Source.DisplayDigest;
 
@@ -87,7 +88,8 @@ public sealed partial class ContainerItemViewModel : ObservableObject
 
     public string Status => Source.Status;
 
-    public string Ports => string.IsNullOrEmpty(Source.Ports) ? "-" : Source.Ports;
+    // One text for each port: a line break falls between two ports and never inside one.
+    public IReadOnlyList<string> Ports { get; private set; }
 
     public bool IsRunning => Source.State.Equals("running", StringComparison.OrdinalIgnoreCase);
 
@@ -131,8 +133,12 @@ public sealed partial class ContainerItemViewModel : ObservableObject
     public ContainerItemViewModel(ContainerItem source, ContainerStats? stats = null)
     {
         Source = source;
+        Ports = SplitPorts(source.Ports);
         _stats = stats;
     }
+
+    private static IReadOnlyList<string> SplitPorts(string ports)
+        => string.IsNullOrEmpty(ports) ? ["-"] : ports.Split(", ");
 
     public void UpdateStats(ContainerStats? stats)
     {
@@ -142,12 +148,18 @@ public sealed partial class ContainerItemViewModel : ObservableObject
 
     public void UpdateSource(ContainerItem source)
     {
+        // A new list makes the card build its port texts again, so it changes only with the ports.
+        var portsChanged = source.Ports != Source.Ports;
         Source = source;
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Image));
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(Status));
-        OnPropertyChanged(nameof(Ports));
+        if (portsChanged)
+        {
+            Ports = SplitPorts(source.Ports);
+            OnPropertyChanged(nameof(Ports));
+        }
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(StateGlyph));
         OnPropertyChanged(nameof(WebUrl));

@@ -1,6 +1,8 @@
+using WSLCC.Core;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
+using WSLCC.Data;
 
 internal static class ModelTests
 {
@@ -8,6 +10,8 @@ internal static class ModelTests
     [
         ("ports: the web address keeps the brackets of an IPv6 host", WebUrlOfPublishedPort),
         ("environment: a failed wslc info says why", EnvironmentCarriesTheError),
+        ("app data: a one-file build leaves no folder beside the program", OneFileBuildUsesTheUserFolder),
+        ("phrases: the states and ages of wslc are read in the three languages", PhrasesAreTranslated),
     ];
 
     private static void WebUrlOfPublishedPort()
@@ -26,6 +30,62 @@ internal static class ModelTests
         ];
         foreach (var (ports, url) in cases)
             Check.Equal(url, PublishedPort.WebUrl(ports), $"address of '{ports}'");
+    }
+
+    private static void OneFileBuildUsesTheUserFolder()
+    {
+        var program = Directory.CreateTempSubdirectory("wslcc-app-data-").FullName;
+        try
+        {
+            var portable = Path.Combine(program, "data");
+            Check.Equal("user", WslcAppData.ResolveDirectory(program, Path.GetTempPath(), "user"), "one-file build");
+            Check.True(!Directory.Exists(portable), "no folder beside the program");
+            Check.Equal(portable, WslcAppData.ResolveDirectory(program, program + Path.DirectorySeparatorChar, "user"), "folder build");
+            Check.Equal(portable, WslcAppData.ResolveDirectory(program, Path.GetTempPath(), "user"), "one-file build with a data folder");
+        }
+        finally
+        {
+            Directory.Delete(program, recursive: true);
+        }
+    }
+
+    private static void PhrasesAreTranslated()
+    {
+        (string English, string Portuguese, string Chinese)[] cases =
+        [
+            ("4 weeks ago", "Ha 4 semanas", "4 周前"),
+            ("About an hour ago", "Ha cerca de uma hora", "大约一小时前"),
+            ("Less than a second ago", "Ha menos de um segundo", "不到一秒前"),
+            ("1 second ago", "Ha 1 segundo", "1 秒前"),
+            ("Up 23 hours", "Ativo ha 23 horas", "已运行 23 小时"),
+            ("Up 5 minutes (healthy)", "Ativo ha 5 minutos (saudavel)", "已运行 5 分钟 (健康)"),
+            ("Up 2 days (health: starting)", "Ativo ha 2 dias (verificacao de saude iniciando)", "已运行 2 天 (健康检查启动中)"),
+            ("Exited (137) 3 months ago", "Encerrado (137) ha 3 meses", "已退出 (137) 3 个月前"),
+            ("Exited (0)", "Encerrado (0)", "已退出 (0)"),
+            ("Created", "Criado", "已创建"),
+            ("running", "em execucao", "运行中"),
+            // What wslc never wrote in these forms stays as it came.
+            ("", "", ""),
+            ("2026-11-24 21:02:52 -0300 BRT", "2026-11-24 21:02:52 -0300 BRT", "2026-11-24 21:02:52 -0300 BRT"),
+            ("Up and away", "Up and away", "Up and away"),
+        ];
+        var before = CoreText.Table;
+        try
+        {
+            foreach (var (english, portuguese, chinese) in cases)
+            {
+                CoreText.Table = CoreStrings.En;
+                Check.Equal(english, WslcPhrase.Translate(english), $"'{english}' in English");
+                CoreText.Table = CoreStrings.PtBr;
+                Check.Equal(portuguese, WslcPhrase.Translate(english), $"'{english}' in Portuguese");
+                CoreText.Table = CoreStrings.Zh;
+                Check.Equal(chinese, WslcPhrase.Translate(english), $"'{english}' in Chinese");
+            }
+        }
+        finally
+        {
+            CoreText.Table = before;
+        }
     }
 
     // where.exe stands for wslc: it does not know these arguments, writes to the error stream and exits with a code.

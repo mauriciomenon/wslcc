@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC.Data;
+using WSLCC_App;
 
 namespace WSLCC.App.ViewModels;
 
@@ -15,7 +17,7 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
     // Read by screen readers as the name of the list row.
     public override string ToString() => $"{TimeText} {Category} {Action} {Detail} {Result}";
 
-    public string TimeText => Source.Timestamp.LocalDateTime.ToString("MM-dd HH:mm:ss");
+    public string TimeText => WslcTimestamp.ToDisplay(Source.Timestamp);
 
     public string Category => Source.Category;
 
@@ -23,7 +25,7 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public string Detail => Source.Detail ?? string.Empty;
 
-    public string Result => Source.Result;
+    public string Result => L.Get($"Result.{Source.Result}");
 
     public string DurationText => Source.DurationMs is { } duration ? $"{duration} ms" : string.Empty;
 }
@@ -37,11 +39,11 @@ public sealed partial class PullHistoryItemViewModel : ObservableObject
     // Read by screen readers as the name of the list row.
     public override string ToString() => $"{TimeText} {ImageRef} {Status}";
 
-    public string TimeText => Source.StartedAt.LocalDateTime.ToString("MM-dd HH:mm:ss");
+    public string TimeText => WslcTimestamp.ToDisplay(Source.StartedAt);
 
     public string ImageRef => Source.ImageRef;
 
-    public string Status => Source.Status;
+    public string Status => L.Get($"Result.{Source.Status}");
 
     public string Error => Source.Error ?? string.Empty;
 }

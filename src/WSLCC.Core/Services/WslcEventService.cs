@@ -24,7 +24,6 @@ public sealed partial record WslcEventEntry(
     IReadOnlyList<WslcEventAttribute> Attributes)
 {
     private const string NameKey = "name";
-    private const string TimeTextFormat = "yyyy-MM-dd HH:mm:ss";
     private const int FullIdLength = 64;
     private const int ShortIdLength = 12;
     private const long NanosecondsPerTick = 100;
@@ -36,9 +35,7 @@ public sealed partial record WslcEventEntry(
     // A key with a dot is an image or container label (org.opencontainers.image.title).
     private const char LabelKeyMarker = '.';
 
-    public string TimeText => Time is { } time
-        ? time.ToLocalTime().ToString(TimeTextFormat, CultureInfo.InvariantCulture)
-        : string.Empty;
+    public string TimeText => Time is { } time ? WslcTimestamp.ToDisplay(time) : string.Empty;
 
     /// <summary>The name the user gave the object, or its shortened ID.</summary>
     public string Subject => GetAttribute(NameKey) is { Length: > 0 } name ? name : ShortenId(Target);

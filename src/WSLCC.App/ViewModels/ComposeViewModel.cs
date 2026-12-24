@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -32,7 +33,7 @@ public sealed partial class ComposeProjectItemViewModel : ObservableObject
         : L.Get("ComposePage.ActionStopProject");
 
     public string ServicesText => string.Join(Environment.NewLine,
-        Source.Services.Select(s => $"{s.ContainerName}  [{s.State}]  {s.Status}"));
+        Source.Services.Select(s => $"{s.ContainerName}  [{WslcPhrase.Translate(s.State)}]  {WslcPhrase.Translate(s.Status)}"));
 }
 
 public partial class ComposeViewModel : ObservableObject

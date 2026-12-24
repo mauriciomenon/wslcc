@@ -1,3 +1,4 @@
+using WSLCC.Core.Cli;
 using Microsoft.WSL.Containers;
 using WSLCC.Core.Models;
 
@@ -92,7 +93,7 @@ public sealed class WslcApiHost : IWslcApiHost
                 string.Empty,
                 string.Empty,
                 i.Size.ToString(),
-                i.CreatedTimestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))).ToArray();
+                WslcTimestamp.ToDisplay(i.CreatedTimestamp))).ToArray();
         }, ct).ConfigureAwait(false);
     }
 
