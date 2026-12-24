@@ -6,6 +6,7 @@ namespace WSLCC_App;
 public static class L
 {
     private static IReadOnlyDictionary<string, string> Table = AppStrings.En;
+    private static CultureInfo Culture = CultureInfo.CurrentCulture;
 
     public static void SetLanguage(string preference)
     {
@@ -16,6 +17,11 @@ public static class L
             "pt" or "pt-BR" => ("pt-BR", AppStrings.PtBr, CoreStrings.PtBr),
             _ => ("en-US", AppStrings.En, CoreStrings.En)
         };
+        // The regional format of the user stays when it is in the language of the app.
+        var culture = CultureInfo.GetCultureInfo(tag);
+        Culture = CultureInfo.CurrentCulture.TwoLetterISOLanguageName == culture.TwoLetterISOLanguageName
+            ? CultureInfo.CurrentCulture
+            : culture;
         Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = tag;
     }
 
@@ -28,7 +34,7 @@ public static class L
     {
         try
         {
-            return string.Format(Get(key), args ?? []);
+            return string.Format(Culture, Get(key), args ?? []);
         }
         catch
         {

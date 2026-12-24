@@ -95,6 +95,7 @@ public partial class App : Application
         InitializeComponent();
         _window = new MainWindow();
         Main = (MainWindow)_window;
+        _ = Main.InitializeAppearanceAsync();
         _window.Activate();
         var onboardingPending = await IsOnboardingPendingAsync().ConfigureAwait(false);
         if (onboardingPending)

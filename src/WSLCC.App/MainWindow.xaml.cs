@@ -35,7 +35,6 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumWidth = 960;
             presenter.PreferredMinimumHeight = 640;
         }
-        _ = InitializeAppearanceAsync();
         _ = RestoreNavLayoutAsync();
         // The logs page receives its container this way, and needs it again after the tray released the page.
         NavFrame.Navigated += (_, e) => _lastPageParameter = e.Parameter;
@@ -384,7 +383,8 @@ public sealed partial class MainWindow : Window
         _miniWindow?.ApplyBackdropStyle(style);
     }
 
-    private async Task InitializeAppearanceAsync()
+    /// <summary>Called when App.Main is set: ApplyTheme needs it, and did nothing from the constructor.</summary>
+    internal async Task InitializeAppearanceAsync()
     {
         try
         {
@@ -392,8 +392,9 @@ public sealed partial class MainWindow : Window
             var theme = await WslcHost.Default.Settings.GetThemeAsync();
             global::WSLCC_App.App.ApplyTheme(theme);
         }
-        catch
+        catch (Exception ex)
         {
+            App.WriteLog($"The saved appearance could not be applied: {ex}");
         }
     }
 
