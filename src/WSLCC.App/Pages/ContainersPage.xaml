@@ -103,7 +103,7 @@
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ContainerItemViewModel">
                         <Grid
-                            Width="320"
+                            Width="408"
                             MinHeight="128"
                             Padding="14,12"
                             Style="{StaticResource CardStyle}">
