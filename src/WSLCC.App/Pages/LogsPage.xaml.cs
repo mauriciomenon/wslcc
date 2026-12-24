@@ -20,13 +20,12 @@ public sealed partial class LogsPage : Page
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Logs"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) =>
         {
-            await ViewModel.LoadAsync();
-            if (_pendingContainer is { Length: > 0 })
-            {
-                ViewModel.SelectedContainerName = _pendingContainer;
-                _pendingContainer = null;
-            }
+            // The container asked for goes in before the load, so its logs are the only ones read.
+            var container = _pendingContainer;
+            _pendingContainer = null;
+            await ViewModel.LoadAsync(container);
         };
+        Unloaded += (_, _) => ViewModel.CancelLoad();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)

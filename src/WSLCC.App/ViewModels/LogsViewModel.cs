@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WSLCC.Core.Services;
@@ -7,8 +8,17 @@ namespace WSLCC.App.ViewModels;
 
 public partial class LogsViewModel : ObservableObject
 {
+    // Lines asked for when the page opens. An empty box asks wslc for the whole log, which can be very large.
+    private const int DefaultTailLines = 1000;
+
     private readonly IWslcLogService _logs;
     private readonly IWslcContainerService _containers;
+
+    // The request whose result the page shows. A newer request cancels it, which also stops its wslc process.
+    private CancellationTokenSource? _logsRequest;
+
+    // True while LoadAsync changes the list and the selection, so that change does not start a load of its own.
+    private bool _updatingSelection;
 
     public ObservableCollection<string> ContainerNames { get; } = new();
 
@@ -42,36 +52,50 @@ public partial class LogsViewModel : ObservableObject
     [ObservableProperty]
     public partial string UntilText { get; set; }
 
+    public IAsyncRelayCommand RefreshCommand { get; }
+
+    public IAsyncRelayCommand LoadLogsCommand { get; }
+
     public LogsViewModel(IWslcLogService logs, IWslcContainerService containers)
     {
         _logs = logs;
         _containers = containers;
+        RefreshCommand = new AsyncRelayCommand(() => LoadAsync());
+        LoadLogsCommand = new AsyncRelayCommand(LoadLogsAsync);
         SelectedContainerName = string.Empty;
         LogText = string.Empty;
         ErrorMessage = string.Empty;
-        TailText = string.Empty;
+        TailText = DefaultTailLines.ToString(CultureInfo.InvariantCulture);
         SinceText = string.Empty;
         UntilText = string.Empty;
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
-
-    public AsyncRelayCommand LoadLogsCommand => new(LoadLogsAsync);
-
-    private int _requestVersion;
-
-    public async Task LoadAsync()
+    /// <summary>Reads the container names, selects one and loads its logs once.</summary>
+    /// <param name="preferredContainer">The container to select; without it the current selection stays.</param>
+    public async Task LoadAsync(string? preferredContainer = null)
     {
         IsLoading = true;
         HasError = false;
         try
         {
-            var list = await _containers.ListAsync(ct: CancellationToken.None);
-            ContainerNames.Clear();
-            foreach (var c in list)
-                ContainerNames.Add(c.Name);
-            if (SelectedContainerName.Length == 0 && ContainerNames.Count > 0)
-                SelectedContainerName = ContainerNames[0];
+            var names = (await _containers.ListAsync(ct: CancellationToken.None)).Select(c => c.Name).ToList();
+            var current = SelectedContainerName;
+            _updatingSelection = true;
+            try
+            {
+                // Emptying the list makes the ComboBox write an empty selection back, so it changes only when it must.
+                if (!ContainerNames.SequenceEqual(names))
+                {
+                    ContainerNames.Clear();
+                    foreach (var name in names)
+                        ContainerNames.Add(name);
+                }
+                SelectedContainerName = PickContainer(preferredContainer, current, names);
+            }
+            finally
+            {
+                _updatingSelection = false;
+            }
             await LoadLogsAsync();
         }
         catch (Exception ex)
@@ -80,43 +104,66 @@ public partial class LogsViewModel : ObservableObject
         }
         finally
         {
-            IsLoading = false;
+            IsLoading = _logsRequest is not null;
         }
     }
 
     public async Task LoadLogsAsync()
     {
         if (string.IsNullOrWhiteSpace(SelectedContainerName)) return;
-        var version = ++_requestVersion;
+        CancelLoad();
+        using var request = new CancellationTokenSource();
+        _logsRequest = request;
         IsLoading = true;
         HasError = false;
         try
         {
             var options = new WslcLogOptions(
-                int.TryParse(TailText?.Trim(), out var tail) ? tail : null,
+                int.TryParse(TailText?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var tail) ? tail : null,
                 ShowTimestamps,
                 ShowDetails,
                 string.IsNullOrWhiteSpace(SinceText) ? null : SinceText.Trim(),
                 string.IsNullOrWhiteSpace(UntilText) ? null : UntilText.Trim());
-            var text = await _logs.GetLogsAsync(SelectedContainerName, options);
-            if (version != _requestVersion) return;
+            var text = await _logs.GetLogsAsync(SelectedContainerName, options, request.Token);
+            if (!ReferenceEquals(_logsRequest, request)) return;
             LogText = text;
         }
         catch (Exception ex)
         {
-            if (version != _requestVersion) return;
+            // A request that was replaced or cancelled has nothing to show.
+            if (!ReferenceEquals(_logsRequest, request) || ex is OperationCanceledException) return;
             LogText = string.Empty;
             ShowError(ex);
         }
         finally
         {
-            if (version == _requestVersion)
+            if (ReferenceEquals(_logsRequest, request))
+            {
+                _logsRequest = null;
                 IsLoading = false;
+            }
         }
     }
 
+    /// <summary>Stops the request that is running, if any. The page calls it when it goes away.</summary>
+    public void CancelLoad()
+    {
+        _logsRequest?.Cancel();
+        _logsRequest = null;
+    }
+
     partial void OnSelectedContainerNameChanged(string value)
-        => _ = LoadLogsAsync();
+    {
+        if (!_updatingSelection) _ = LoadLogsAsync();
+    }
+
+    // The caller's choice wins even when it is not in the list; the old selection stays only while it exists.
+    private static string PickContainer(string? preferred, string? current, List<string> names)
+    {
+        if (!string.IsNullOrEmpty(preferred)) return preferred;
+        if (!string.IsNullOrEmpty(current) && names.Contains(current)) return current;
+        return names.Count > 0 ? names[0] : string.Empty;
+    }
 
     private void ShowError(Exception ex)
     {

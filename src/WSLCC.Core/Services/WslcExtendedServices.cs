@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using YamlDotNet.RepresentationModel;
@@ -28,19 +29,67 @@ public sealed class WslcLogService : IWslcLogService
 
     private async Task<string> GetCleanLogsAsync(string nameOrId, WslcLogOptions? options, CancellationToken ct)
     {
-        var args = new List<string> { "logs" };
+        // The timestamps are always asked for: MergeByTime needs them to order the two streams.
+        var args = new List<string> { "logs", "--timestamps" };
         if (options is not null)
         {
             if (options.Tail is int tail) { args.Add("-n"); args.Add(tail.ToString()); }
-            if (options.Timestamps) args.Add("--timestamps");
             if (options.Details) args.Add("--details");
             if (!string.IsNullOrWhiteSpace(options.Since)) { args.Add("--since"); args.Add(options.Since.Trim()); }
             if (!string.IsNullOrWhiteSpace(options.Until)) { args.Add("--until"); args.Add(options.Until.Trim()); }
         }
         args.Add(nameOrId);
-        var raw = await _runner.RunAsync(
-            args, new WslcRunner.RunOptions(CheckOutputForErrors: false), ct).ConfigureAwait(false);
-        return AnsiText.Strip(raw);
+
+        // wslc repeats the container's streams: what the container wrote to its error stream comes on
+        // the error stream of wslc, with exit code 0. Both hold log lines; on a failure the second holds the message.
+        var output = new List<string>();
+        var error = new List<string>();
+        var exitCode = await _runner.StreamLinesAsync(args, output.Add, error.Add, ct).ConfigureAwait(false);
+        if (exitCode != WslcRunner.SuccessExitCode)
+            throw WslcRunner.CreateFailure(exitCode, string.Join('\n', error));
+
+        return AnsiText.Strip(MergeByTime(output, error, options?.Timestamps == true));
+    }
+
+    /// <summary>
+    /// Joins the lines of the two streams in the order the container wrote them. Each stream keeps
+    /// the order of its own lines; the order between the two is lost in the pipes and comes back from
+    /// the timestamp at the start of each line.
+    /// </summary>
+    internal static string MergeByTime(IReadOnlyList<string> output, IReadOnlyList<string> error, bool keepTimestamps)
+    {
+        var outputLines = ReadTimes(output, keepTimestamps);
+        var errorLines = ReadTimes(error, keepTimestamps);
+        var text = new StringBuilder();
+        var nextOutput = 0;
+        var nextError = 0;
+        while (nextOutput < outputLines.Count || nextError < errorLines.Count)
+        {
+            // On the same instant the standard output goes first.
+            var takeOutput = nextError >= errorLines.Count
+                || (nextOutput < outputLines.Count && outputLines[nextOutput].Time <= errorLines[nextError].Time);
+            text.Append(takeOutput ? outputLines[nextOutput++].Text : errorLines[nextError++].Text).Append('\n');
+        }
+        return text.ToString();
+    }
+
+    private static List<(DateTimeOffset Time, string Text)> ReadTimes(IReadOnlyList<string> lines, bool keepTimestamps)
+    {
+        var result = new List<(DateTimeOffset Time, string Text)>(lines.Count);
+        // A line without a timestamp of its own stays with the line before it.
+        var time = DateTimeOffset.MinValue;
+        foreach (var line in lines)
+        {
+            var text = line;
+            var space = line.IndexOf(' ');
+            if (WslcTimestamp.TryParse(space < 0 ? line : line[..space], out var parsed))
+            {
+                time = parsed;
+                if (!keepTimestamps) text = space < 0 ? string.Empty : line[(space + 1)..];
+            }
+            result.Add((time, text));
+        }
+        return result;
     }
 }
 

@@ -1,3 +1,4 @@
+using System.Reflection;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 
@@ -15,15 +16,26 @@ List<(string Name, Action Run)> tests =
     ("events: text that is not an event is ignored", EventTests.IgnoresTextThatIsNotAnEvent),
     ("runner: a non-zero exit code is a failure in any language", RunnerTests.NonZeroExitCodeIsFailure),
     ("runner: the error code is found without the translated label", RunnerTests.FindsErrorCodeWithoutLabel),
+    ("logs: the two streams merge in the order of their timestamps", LogTests.MergesStreamsByTime),
+    ("logs: the timestamps stay only when they were asked for", LogTests.KeepsTimestampsOnlyWhenAsked),
     ("batch: a burst costs one delivery and keeps the order", BatchTests.BurstCostsOneDelivery),
     ("batch: a closed batch drops what arrives late", BatchTests.ClosedBatchDropsLateItems),
 ];
+
+// A test class in another file of this project adds its tests by declaring
+// public static IEnumerable<(string Name, Action Run)> Tests.
+foreach (var type in typeof(Check).Assembly.GetTypes())
+{
+    var declared = type.GetProperty("Tests", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+    if (declared is IEnumerable<(string Name, Action Run)> group) tests.AddRange(group);
+}
 
 if (args.Contains(LiveSwitch))
 {
     tests.Add(("live: a failed command throws, with the wslc error code", LiveTests.FailedCommandThrows));
     tests.Add(("live: the events of the last week are read", LiveTests.ReadsEvents));
     tests.Add(("live: a bad time filter reports the wslc message", LiveTests.BadTimeFilterThrows));
+    tests.Add(("live: the logs of a missing container throw", LiveTests.LogsOfMissingContainerThrow));
 }
 
 var failed = 0;
@@ -146,8 +158,8 @@ internal static class RunnerTests
     {
         Check.True(WslcRunner.IsFailure(1, PortugueseFailure), "exit code 1 with translated text");
         Check.True(WslcRunner.IsFailure(1, string.Empty), "exit code 1 without text");
-        Check.True(!WslcRunner.IsFailure(0, "[{\"Names\":\"web-1\"}]"), "exit code 0 with normal output");
-        Check.True(WslcRunner.IsFailure(0, "Error code: Wsl/Service/E_FAIL"), "exit code 0 with an error in the text");
+        Check.True(!WslcRunner.IsFailure(0, string.Empty), "exit code 0 and nothing on the error stream");
+        Check.True(WslcRunner.IsFailure(0, "Error code: Wsl/Service/E_FAIL"), "exit code 0 with an error on the error stream");
     }
 
     public static void FindsErrorCodeWithoutLabel()
@@ -159,10 +171,59 @@ internal static class RunnerTests
     }
 }
 
+internal static class LogTests
+{
+    // The fractions have different lengths on purpose: text order would put ".5Z" after ".51Z".
+    private static readonly string[] Output =
+    [
+        "2026-01-01T10:00:00.5Z out-1",
+        "2026-01-01T10:00:02.000000001Z out-2",
+    ];
+
+    private static readonly string[] Error =
+    [
+        "2026-01-01T10:00:00.51Z err-1",
+        "a line without a time of its own",
+        "2026-01-01T10:00:03Z err-2",
+    ];
+
+    public static void MergesStreamsByTime()
+    {
+        Check.Equal(
+            "out-1\nerr-1\na line without a time of its own\nout-2\nerr-2\n",
+            WslcLogService.MergeByTime(Output, Error, keepTimestamps: false),
+            "merged text");
+        Check.Equal("only\n", WslcLogService.MergeByTime([], ["2026-01-01T10:00:00Z only"], false), "one stream");
+        Check.Equal(string.Empty, WslcLogService.MergeByTime([], [], false), "no lines");
+    }
+
+    public static void KeepsTimestampsOnlyWhenAsked()
+    {
+        Check.Equal(
+            "2026-01-01T10:00:00.5Z out-1\n2026-01-01T10:00:00.51Z err-1\n",
+            WslcLogService.MergeByTime([Output[0]], [Error[0]], keepTimestamps: true),
+            "text with timestamps");
+        Check.Equal("\n", WslcLogService.MergeByTime(["2026-01-01T10:00:00Z"], [], false), "an empty log line");
+    }
+}
+
 internal static class LiveTests
 {
     private const string MissingContainer = "wslcc-test-container-that-does-not-exist";
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
+
+    public static void LogsOfMissingContainerThrow()
+    {
+        try
+        {
+            new WslcLogService(new WslcRunner()).GetLogsAsync(MissingContainer).GetAwaiter().GetResult();
+        }
+        catch (WslcCliException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("the logs of a missing container did not throw");
+    }
 
     public static void FailedCommandThrows()
     {
@@ -182,8 +243,12 @@ internal static class LiveTests
     public static void ReadsEvents()
     {
         var since = DateTimeOffset.UtcNow.Subtract(Week).ToUnixTimeSeconds().ToString();
-        var entries = CreateService().QueryAsync(new WslcEventOptions(since)).GetAwaiter().GetResult();
-        Console.WriteLine($"      {entries.Count} event(s) in the last week");
+        var runner = new WslcRunner();
+        var capabilities = new WslcCapabilities(runner);
+        var asJson = capabilities.SupportsAsync(WslcFeature.EventsJson).GetAwaiter().GetResult();
+        var entries = new WslcEventService(runner, capabilities)
+            .QueryAsync(new WslcEventOptions(since)).GetAwaiter().GetResult();
+        Console.WriteLine($"      {entries.Count} event(s) in the last week, read as {(asJson ? "JSON" : "table")}");
         foreach (var entry in entries)
         {
             Check.True(entry.Type.Length > 0 && entry.Action.Length > 0, "every event has a type and an action");

@@ -29,9 +29,6 @@ public sealed partial record WslcEventEntry(
     private const int ShortIdLength = 12;
     private const long NanosecondsPerTick = 100;
 
-    // .NET keeps 7 digits of a second; wslc prints 9.
-    private const int MaxFractionDigits = 7;
-
     // A key with a dot is an image or container label (org.opencontainers.image.title).
     private const char LabelKeyMarker = '.';
 
@@ -121,7 +118,7 @@ public sealed partial record WslcEventEntry(
         var space = line.IndexOf(' ');
         if (space <= 0) return null;
         // A line that does not start with a time is usage or error text, not an event.
-        if (!TryParseTimestamp(line[..space], out var time)) return null;
+        if (!WslcTimestamp.TryParse(line[..space], out var time)) return null;
 
         var rest = line[(space + 1)..].Trim();
         IReadOnlyList<WslcEventAttribute> attributes = [];
@@ -135,19 +132,6 @@ public sealed partial record WslcEventEntry(
         var parts = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) return null;
         return new WslcEventEntry(time, parts[0], parts[1], parts.Length > 2 ? parts[2] : string.Empty, attributes);
-    }
-
-    private static bool TryParseTimestamp(string text, out DateTimeOffset time)
-    {
-        time = default;
-        var match = TimestampPattern().Match(text);
-        if (!match.Success) return false;
-        var fraction = match.Groups["fraction"].Value;
-        if (fraction.Length > MaxFractionDigits) fraction = fraction[..MaxFractionDigits];
-        var normalized = fraction.Length == 0
-            ? $"{match.Groups["seconds"].Value}{match.Groups["zone"].Value}"
-            : $"{match.Groups["seconds"].Value}.{fraction}{match.Groups["zone"].Value}";
-        return DateTimeOffset.TryParse(normalized, CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
     }
 
     private static List<WslcEventAttribute> SplitAttributes(string text)
@@ -164,9 +148,6 @@ public sealed partial record WslcEventEntry(
 
     private static string ShortenId(string value)
         => value.Length == FullIdLength && value.All(char.IsAsciiHexDigit) ? value[..ShortIdLength] : value;
-
-    [GeneratedRegex(@"^(?<seconds>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(?<fraction>\d+))?(?<zone>Z|[+-]\d{2}:\d{2})$")]
-    private static partial Regex TimestampPattern();
 
     // A value may hold ", " itself (a list of authors), so a pair starts only where a key follows.
     [GeneratedRegex(@", (?=[\w.\-/]+=)")]
@@ -191,7 +172,6 @@ public sealed class WslcEventService : IWslcEventService
 {
     // Room for the message and the usage text that wslc prints for a bad option.
     private const int ErrorTextLimit = 4096;
-    private const int SuccessExitCode = 0;
 
     private readonly WslcRunner _runner;
     private readonly IWslcCapabilities _capabilities;
@@ -223,12 +203,22 @@ public sealed class WslcEventService : IWslcEventService
     {
         var asJson = await _capabilities.SupportsAsync(WslcFeature.EventsJson, ct).ConfigureAwait(false);
         var errorText = new StringBuilder();
+        var recognized = false;
+        string? unrecognizedLine = null;
 
         var exitCode = await _runner.StreamLinesAsync(
             BuildArgs(options, boundUntil, asJson),
             line =>
             {
-                if (WslcEventEntry.TryParse(line) is { } entry) onEntry(entry);
+                if (WslcEventEntry.TryParse(line) is { } entry)
+                {
+                    recognized = true;
+                    onEntry(entry);
+                }
+                else if (!string.IsNullOrWhiteSpace(line))
+                {
+                    unrecognizedLine ??= line;
+                }
             },
             line =>
             {
@@ -236,8 +226,12 @@ public sealed class WslcEventService : IWslcEventService
             },
             ct).ConfigureAwait(false);
 
-        if (exitCode != SuccessExitCode)
+        if (exitCode != WslcRunner.SuccessExitCode)
             throw WslcRunner.CreateFailure(exitCode, errorText.ToString());
+
+        // wslc wrote lines and none is an event: the format changed, and an empty list would hide that.
+        if (!recognized && unrecognizedLine is not null)
+            throw new WslcCliException($"wslc events: output not recognized: {unrecognizedLine}");
     }
 
     private static List<string> BuildArgs(WslcEventOptions? options, bool boundUntil, bool asJson)

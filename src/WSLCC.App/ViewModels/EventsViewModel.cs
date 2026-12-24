@@ -30,7 +30,7 @@ public sealed class EventItemViewModel
 
     public string Details { get; }
 
-    /// <summary>The whole record, built only when the tooltip asks for it.</summary>
+    /// <summary>The whole record, for the tooltip. Built when the list shows the row, not for every event.</summary>
     public string Summary => _source.Summary;
 }
 
