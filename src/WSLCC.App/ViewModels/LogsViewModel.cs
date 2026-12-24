@@ -14,8 +14,9 @@ public partial class LogsViewModel : ObservableObject
     private readonly IWslcLogService _logs;
     private readonly IWslcContainerService _containers;
 
-    // The request whose result the page shows. A newer request cancels it, which also stops its wslc process.
-    private CancellationTokenSource? _logsRequest;
+    // The request whose result the page shows: a listing followed by a log read, or a log read alone.
+    // A newer request cancels it, which also stops its wslc process.
+    private CancellationTokenSource? _request;
 
     // True while LoadAsync changes the list and the selection, so that change does not start a load of its own.
     private bool _updatingSelection;
@@ -74,11 +75,11 @@ public partial class LogsViewModel : ObservableObject
     /// <param name="preferredContainer">The container to select; without it the current selection stays.</param>
     public async Task LoadAsync(string? preferredContainer = null)
     {
-        IsLoading = true;
-        HasError = false;
+        using var request = BeginRequest();
         try
         {
-            var names = (await _containers.ListAsync(ct: CancellationToken.None)).Select(c => c.Name).ToList();
+            var names = (await _containers.ListAsync(ct: request.Token)).Select(c => c.Name).ToList();
+            if (!IsCurrent(request)) return;
             var current = SelectedContainerName;
             _updatingSelection = true;
             try
@@ -96,60 +97,81 @@ public partial class LogsViewModel : ObservableObject
             {
                 _updatingSelection = false;
             }
-            await LoadLogsAsync();
+            await ReadLogsAsync(request);
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            ShowErrorOf(request, ex);
         }
         finally
         {
-            IsLoading = _logsRequest is not null;
+            EndRequest(request);
         }
     }
 
     public async Task LoadLogsAsync()
     {
-        if (string.IsNullOrWhiteSpace(SelectedContainerName)) return;
-        CancelLoad();
-        using var request = new CancellationTokenSource();
-        _logsRequest = request;
-        IsLoading = true;
-        HasError = false;
+        using var request = BeginRequest();
         try
         {
-            var options = new WslcLogOptions(
-                int.TryParse(TailText?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var tail) ? tail : null,
-                ShowTimestamps,
-                ShowDetails,
-                string.IsNullOrWhiteSpace(SinceText) ? null : SinceText.Trim(),
-                string.IsNullOrWhiteSpace(UntilText) ? null : UntilText.Trim());
-            var text = await _logs.GetLogsAsync(SelectedContainerName, options, request.Token);
-            if (!ReferenceEquals(_logsRequest, request)) return;
-            LogText = text;
+            await ReadLogsAsync(request);
         }
         catch (Exception ex)
         {
-            // A request that was replaced or cancelled has nothing to show.
-            if (!ReferenceEquals(_logsRequest, request) || ex is OperationCanceledException) return;
-            LogText = string.Empty;
-            ShowError(ex);
+            ShowErrorOf(request, ex);
         }
         finally
         {
-            if (ReferenceEquals(_logsRequest, request))
-            {
-                _logsRequest = null;
-                IsLoading = false;
-            }
+            EndRequest(request);
         }
+    }
+
+    private async Task ReadLogsAsync(CancellationTokenSource request)
+    {
+        if (string.IsNullOrWhiteSpace(SelectedContainerName)) return;
+        var options = new WslcLogOptions(
+            int.TryParse(TailText?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var tail) ? tail : null,
+            ShowTimestamps,
+            ShowDetails,
+            string.IsNullOrWhiteSpace(SinceText) ? null : SinceText.Trim(),
+            string.IsNullOrWhiteSpace(UntilText) ? null : UntilText.Trim());
+        var text = await _logs.GetLogsAsync(SelectedContainerName, options, request.Token);
+        if (IsCurrent(request)) LogText = text;
     }
 
     /// <summary>Stops the request that is running, if any. The page calls it when it goes away.</summary>
     public void CancelLoad()
     {
-        _logsRequest?.Cancel();
-        _logsRequest = null;
+        _request?.Cancel();
+        _request = null;
+        IsLoading = false;
+    }
+
+    private CancellationTokenSource BeginRequest()
+    {
+        CancelLoad();
+        var request = new CancellationTokenSource();
+        _request = request;
+        IsLoading = true;
+        HasError = false;
+        return request;
+    }
+
+    private bool IsCurrent(CancellationTokenSource request) => ReferenceEquals(_request, request);
+
+    private void EndRequest(CancellationTokenSource request)
+    {
+        if (!IsCurrent(request)) return;
+        _request = null;
+        IsLoading = false;
+    }
+
+    // A request that was replaced or cancelled has nothing to show; a failed one shows its error and no old text.
+    private void ShowErrorOf(CancellationTokenSource request, Exception ex)
+    {
+        if (!IsCurrent(request) || ex is OperationCanceledException) return;
+        LogText = string.Empty;
+        ShowError(ex);
     }
 
     partial void OnSelectedContainerNameChanged(string value)
