@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -109,7 +110,7 @@ public partial class ImagesViewModel : ObservableObject
     {
         try
         {
-            return await _images.InspectAsync(image.Source.FullName);
+            return await _images.InspectAsync(image.Source.Reference);
         }
         catch (Exception ex)
         {
@@ -140,10 +141,19 @@ public partial class ImagesViewModel : ObservableObject
         IsPulling = true;
         PullText = L.GetFormat("ImagesPage.PullingFormat", imageRef);
         HasError = false;
-        var progress = new Progress<string>(line => PullText = line);
+        // A burst of progress lines costs one update, with its last line.
+        var progress = BatchedProgress<string>.ForCurrentContext(lines => PullText = lines[^1]);
         try
         {
-            await _images.PullAsync(imageRef, PullAllTags, progress);
+            try
+            {
+                await _images.PullAsync(imageRef, PullAllTags, progress);
+            }
+            finally
+            {
+                // A line still on its way must not replace the result text below.
+                progress.Close();
+            }
             PullText = L.GetFormat("ImagesPage.PulledFormat", imageRef);
             await LoadAsync();
         }
@@ -162,7 +172,7 @@ public partial class ImagesViewModel : ObservableObject
     {
         try
         {
-            await _images.DeleteAsync(image.Source.FullName);
+            await _images.DeleteAsync(image.Source.Reference);
             Images.Remove(image);
             HasImages = Images.Count > 0;
         }

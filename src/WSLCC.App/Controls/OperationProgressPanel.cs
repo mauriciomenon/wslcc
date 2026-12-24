@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WSLCC.Core.Cli;
 
 namespace WSLCC.App.Controls;
 
@@ -12,6 +13,7 @@ internal sealed class OperationProgressPanel
     private readonly ProgressBar _bar;
     private readonly StackPanel _logPanel;
     private readonly ScrollViewer _scroll;
+    private BatchedProgress<string>? _sink;
 
     public StackPanel Root { get; }
 
@@ -42,18 +44,32 @@ internal sealed class OperationProgressPanel
         Root.Children.Add(_scroll);
     }
 
-    public IProgress<string> CreateSink() => new Progress<string>(Report);
+    /// <summary>A burst of lines costs one call on the UI thread, one layout and one scroll.</summary>
+    public IProgress<string> CreateSink() => _sink ??= BatchedProgress<string>.ForCurrentContext(ReportLines);
 
-    public void Report(string? line)
+    public void Report(string? line) => ReportLines([line ?? string.Empty]);
+
+    private void ReportLines(IReadOnlyList<string> lines)
     {
-        if (string.IsNullOrWhiteSpace(line)) return;
-        var text = line.TrimEnd();
-        _phase.Text = text;
-        AppendLog(text, emphasize: true);
+        string? last = null;
+        // Lines that would leave the panel at once are not added.
+        for (var index = Math.Max(lines.Count - MaxLogEntries, 0); index < lines.Count; index++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[index])) continue;
+            last = lines[index].TrimEnd();
+            AppendLog(last, emphasize: true);
+        }
+        if (last is null) return;
+        _phase.Text = last;
+        ScrollToEnd();
     }
+
+    // The lines still on their way go in before the final text, so the summary stays last.
+    private void Flush() => _sink?.Deliver();
 
     public void Complete(string summary)
     {
+        Flush();
         _bar.Visibility = Visibility.Collapsed;
         if (string.IsNullOrWhiteSpace(summary))
         {
@@ -65,12 +81,14 @@ internal sealed class OperationProgressPanel
 
     public void Fail(string message)
     {
+        Flush();
         _bar.Visibility = Visibility.Collapsed;
         AppendSummary(message, isError: true);
     }
 
     public void Cancelled(string message)
     {
+        Flush();
         _bar.Visibility = Visibility.Collapsed;
         _phase.Text = message;
     }
@@ -114,7 +132,6 @@ internal sealed class OperationProgressPanel
                 : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         };
         _logPanel.Children.Add(block);
-        ScrollToEnd();
     }
 
     private void ScrollToEnd()
