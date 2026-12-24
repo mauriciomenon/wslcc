@@ -366,7 +366,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             return new ProvisioningResult(false,
-                $"The download of the WSL installer did not finish in {MsiDownloadTimeout.TotalMinutes:0} minutes.", false);
+                CoreText.Get("Provision.DownloadMsiTimedOut", MsiDownloadTimeout.TotalMinutes), false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -453,7 +453,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
             var message = removed.Count == 0
                 ? CoreText.Get("Provision.Uninstalled", detail)
                 : CoreText.Get("Provision.UninstalledDataDeleted", detail, string.Join(", ", removed));
-            if (failed.Count > 0) message += $" Could not delete: {string.Join("; ", failed)}";
+            if (failed.Count > 0) message += " " + CoreText.Get("Provision.DataNotDeleted", string.Join("; ", failed));
             return new ProvisioningResult(true, message, false);
         }
 
@@ -496,7 +496,7 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
                 Copy-Item -LiteralPath {{ElevatedRunner.Quote(msiPath)}} -Destination $copy
                 $signature = Get-AuthenticodeSignature -LiteralPath $copy
                 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch {{ElevatedRunner.Quote(MsiSignerPattern)}}) {
-                    Write-Output "The installer is not signed by Microsoft (signature: $($signature.Status)). Nothing was installed."
+                    Write-Output ({{ElevatedRunner.Quote(CoreText.Get("Provision.MsiNotSigned"))}} -f $signature.Status)
                 } else {
                     & {{ElevatedRunner.Quote(installer)}} /i $copy /qn /norestart | Out-Null
                     $code = $LASTEXITCODE

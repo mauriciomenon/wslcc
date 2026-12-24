@@ -24,6 +24,10 @@ $xamlCommentPattern = '(?s)<!--.*?-->'
 # Chinese text in the Core is allowed where the output of wslc is compared, and in the issue report, which goes to the upstream project.
 $coreTextPattern = '"[^"]*[\u4e00-\u9fff][^"]*"'
 $coreAllowedPattern = '^\s*(//|\*|/\*)|\.Contains\(|GeneratedRegex'
+# An English sentence in the Core belongs in the tables too, except in the errors that only a programmer can cause
+# and in the comments of a new settings.yaml. It is found by a capital word with two lower-case words after it.
+$coreSentencePattern = '"[^"]*\b[A-Z][a-z]+( [a-z]+){2,}'
+$coreSentenceAllowedPattern = '^\s*(//|\*|/\*)|InvalidOperationException\(|nameof\(|"# '
 $coreAllowedFiles = @('IssueReportBuilder.cs')
 
 $problems = [System.Collections.Generic.List[string]]::new()
@@ -93,7 +97,8 @@ foreach ($project in $projects) {
             $lineNumber = 0
             foreach ($line in $content -split "`n") {
                 $lineNumber++
-                if ($line -match $coreTextPattern -and $line -notmatch $coreAllowedPattern) {
+                if (($line -match $coreTextPattern -and $line -notmatch $coreAllowedPattern) -or
+                    ($line -cmatch $coreSentencePattern -and $line -notmatch $coreSentenceAllowedPattern)) {
                     $problems.Add("${relative}:${lineNumber}: untranslated text: $($line.Trim())")
                 }
             }

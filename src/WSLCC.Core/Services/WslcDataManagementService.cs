@@ -129,6 +129,8 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             return new DataOperationResult(false, refusal, []);
 
         var details = new List<string>();
+        var created = new List<string>();
+        var complete = false;
         try
         {
             EnsureFreeSpace(target, StorageBytes(sourceSessions));
@@ -145,6 +147,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
                 }
 
                 var destination = Path.Combine(targetSessions, name);
+                if (!Directory.Exists(destination)) created.Add(destination);
                 Directory.CreateDirectory(destination);
                 var targetVhdx = Path.Combine(destination, WslcStorageLocations.StorageDiskName);
 
@@ -165,6 +168,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             _settingsFile.Write(new WslcSessionFileSettings(
                 current.CpuCount, current.MemorySize, current.MaxStorageSize, target,
                 current.DefaultBindingAddress, current.HostLoopback, current.IdleTimeout, current.CredentialStore));
+            complete = true;
 
             details.Add(CoreText.Get("Data.StoragePathUpdated", target));
             details.Add(CoreText.Get("Data.OriginalKept"));
@@ -177,6 +181,11 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         catch (Exception ex)
         {
             return new DataOperationResult(false, CoreText.Get("Data.MigrationFailed", ex.Message), details);
+        }
+        finally
+        {
+            // wslc keeps the old folder: copies it will never use do not stay. What was there before is not touched.
+            if (!complete) created.ForEach(WslcStorageLocations.DeleteIncomplete);
         }
     }
 
@@ -193,7 +202,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var backupRoot = Path.Combine(ExpandPath(targetDirectory), $"wslc-backup-{stamp}");
         if (Path.Exists(backupRoot))
-            return new DataOperationResult(false, $"The backup folder already exists: {backupRoot}", []);
+            return new DataOperationResult(false, CoreText.Get("Data.BackupFolderExists", backupRoot), []);
 
         var details = new List<string>();
         var complete = false;
@@ -349,8 +358,8 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             }
         }
 
-        return new DataOperationResult(removed > 0,
-            CoreText.Get("Data.CleanDone", details.Count), details);
+        return new DataOperationResult(removed == inventory.Orphans.Count,
+            CoreText.Get("Data.CleanDone", removed, inventory.Orphans.Count), details);
     }
 
     // swap.vhdx and the disks of named volumes (volumes\*.vhdx) live in the session folder too.
@@ -395,8 +404,8 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     private void EnsureFreeSpace(string directory, long requiredBytes)
     {
         if (_availableBytes(directory) is { } available && available < requiredBytes)
-            throw new IOException(
-                $"Not enough free space for {directory}: {WslcDataInventory.FormatBytes(requiredBytes)} needed, {WslcDataInventory.FormatBytes(available)} free.");
+            throw new IOException(CoreText.Get("Data.NotEnoughSpace",
+                directory, WslcDataInventory.FormatBytes(requiredBytes), WslcDataInventory.FormatBytes(available)));
     }
 
     // shortcut: DriveInfo knows drive letters only. A network share is not checked and a volume mounted in a
@@ -407,7 +416,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     // A migration and a restore end by editing settings.yaml: one that does not parse is refused before any disk is copied.
     private static string? InvalidSettings(string path)
         => File.Exists(path) && WslcSettingsFileService.ParseError(File.ReadAllLines(path), out _) is { } invalid
-            ? $"Nothing was changed: {path} is not valid YAML ({invalid}). Fix or remove that file, then try again."
+            ? CoreText.Get("Data.SettingsInvalid", path, invalid)
             : null;
 
     // What a copy of every session below the folder writes.

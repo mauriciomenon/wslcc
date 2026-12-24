@@ -25,7 +25,7 @@ internal static class DataTests
         ("storage: only an absolute storagePath replaces the default root, as in wslc", OnlyAbsolutePathIsCustomRoot),
         ("storage: a junction is found in the path and in the folders above it", FindsJunctionInParents),
         ("data: a folder that holds any disk is not an orphan", FolderWithAnyDiskIsNotAnOrphan),
-        ("data: cleaning that removes nothing is a failure", CleaningThatRemovesNothingFails),
+        ("data: cleaning that leaves a folder behind is a failure", CleaningThatLeavesAFolderFails),
         ("data: a session folder that cannot be read is an error, not an orphan", UnreadableFolderIsAnError),
         ("data: an interrupted copy keeps the old file and leaves no partial file", InterruptedCopyKeepsOldFile),
         ("data: restore keeps the current storagePath", RestoreKeepsStoragePath),
@@ -33,6 +33,7 @@ internal static class DataTests
         ("data: migrate and restore refuse a settings.yaml that does not parse, before any copy", RefusesBrokenSettingsBeforeAnyCopy),
         ("data: backup, migrate and restore refuse a disk that is too small", RefusesWhenDiskIsTooSmall),
         ("data: a backup that fails leaves no folder", FailedBackupLeavesNoFolder),
+        ("data: a migration that fails removes its copies and nothing else", FailedMigrationRemovesItsCopies),
         ("data: backup and restore expand variables in the folder", BackupAndRestoreExpandVariables),
         ("data: migrate refuses a target below a junction", MigrateRefusesTargetBelowJunction),
     ];
@@ -161,10 +162,11 @@ internal static class DataTests
         Check.True(File.Exists(volume), "the disk of the named volume is still there");
     }
 
-    private static void CleaningThatRemovesNothingFails()
+    private static void CleaningThatLeavesAFolderFails()
     {
         using var ws = new Workspace();
         var held = ws.Session("held", "notes.txt");
+        ws.Session("free", "notes.txt");
 
         DataOperationResult result;
         using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -172,8 +174,9 @@ internal static class DataTests
             result = Run(ws.Data.CleanOrphansAsync());
         }
 
-        Check.True(!result.Success, "nothing was removed");
-        Check.Equal(1, result.Details.Count, "the folder that could not be removed is reported");
+        Check.True(!result.Success, "one folder stayed");
+        Check.True(result.Message.Contains("1 of 2"), $"message: {result.Message}");
+        Check.Equal(2, result.Details.Count, "the folder that could not be removed is reported");
         Check.True(File.Exists(held), "the folder is still there");
     }
 
@@ -305,6 +308,26 @@ internal static class DataTests
 
         Check.True(!result.Success, "the backup failed");
         Check.Equal(0, Directory.EnumerateFileSystemEntries(target).Count(), "entries left in the backup folder");
+    }
+
+    private static void FailedMigrationRemovesItsCopies()
+    {
+        using var ws = new Workspace();
+        ws.Session("a-copied");
+        var inUse = ws.Session("b-in-use");
+        var target = WslcStorageLocations.SessionsDirectory(ws.In("new-root"));
+        var other = Workspace.Put(Path.Combine(target, "already-there", Disk), "disk of another session");
+
+        DataOperationResult result;
+        using (new FileStream(inUse, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = Run(ws.Data.MigrateAsync(ws.In("new-root")));
+        }
+
+        Check.True(!result.Success, "the migration failed");
+        Check.Equal("already-there", string.Join(',', Directory.EnumerateDirectories(target).Select(Path.GetFileName)), "folders in the target");
+        Check.Equal("disk of another session", File.ReadAllText(other), "the disk that was there");
+        Check.Equal(ws.Root, ws.Settings.Read().StoragePath, "storagePath after the failed migration");
     }
 
     private static void BackupAndRestoreExpandVariables()

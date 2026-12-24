@@ -68,7 +68,7 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
         yaml.Load(new StringReader(text));
         if (yaml.Documents.Count == 0) return WslcSessionFileSettings.Empty;
         if (yaml.Documents[0].RootNode is not YamlMappingNode root)
-            throw new InvalidDataException("the top level is not a list of keys");
+            throw new InvalidDataException(CoreText.Get("SettingsFile.NotAListOfKeys"));
 
         var session = GetMap(root, "session");
         return new WslcSessionFileSettings(
@@ -90,8 +90,7 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
 
         // Read() shows a file that does not parse as empty: saving over it would comment out its keys.
         if (ParseError(lines, out _) is { } invalid)
-            throw new InvalidDataException(
-                $"Cannot save {FilePath}: it is not valid YAML ({invalid}). The file was left unchanged; fix or delete it, then save again.");
+            throw new InvalidDataException(CoreText.Get("SettingsFile.InvalidYaml", FilePath, invalid));
 
         if (lines.Count == 0)
         {
@@ -121,8 +120,8 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
         // The lines are edited as text: what replaces the file must read back as exactly what was asked.
         var unreadable = ParseError(lines, out var written);
         if (unreadable is not null || written != settings)
-            throw new InvalidDataException(
-                $"Cannot save {FilePath}: this app cannot edit its layout ({unreadable ?? "a value would not read back"}). The file was left unchanged.");
+            throw new InvalidDataException(CoreText.Get("SettingsFile.LayoutNotEditable",
+                FilePath, unreadable ?? CoreText.Get("SettingsFile.WouldNotReadBack")));
 
         var directory = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
