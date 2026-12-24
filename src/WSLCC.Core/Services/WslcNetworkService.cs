@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
+using static WSLCC.Core.Services.ServiceSupport;
 
 namespace WSLCC.Core.Services;
 
@@ -116,17 +117,6 @@ public sealed class WslcNetworkService : INetworkService
         }
     }
 
-    private static async Task SafeRecordAsync(Func<Task> record)
-    {
-        try
-        {
-            await record().ConfigureAwait(false);
-        }
-        catch
-        {
-        }
-    }
-
     private static NetworkItem Parse(JsonElement e)
         => new(
             JsonGet(e, "Name", "name") ?? "",
@@ -151,9 +141,6 @@ public sealed class WslcNetworkService : INetworkService
         }
         return null;
     }
-
-    private static long ElapsedMs(DateTimeOffset started)
-        => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 }
 
 public interface IWslcPruneService
@@ -207,18 +194,4 @@ public sealed class WslcPruneService : IWslcPruneService
     private static string Summarize(string output)
         => string.Join(Environment.NewLine,
             output.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0));
-
-    private static async Task SafeRecordAsync(Func<Task> record)
-    {
-        try
-        {
-            await record().ConfigureAwait(false);
-        }
-        catch
-        {
-        }
-    }
-
-    private static long ElapsedMs(DateTimeOffset started)
-        => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 }

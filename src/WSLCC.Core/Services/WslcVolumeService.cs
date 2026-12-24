@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
+using static WSLCC.Core.Services.ServiceSupport;
 
 namespace WSLCC.Core.Services;
 
@@ -45,17 +46,6 @@ public sealed class WslcVolumeService : IWslcVolumeService
         }
     }
 
-    private static async Task SafeRecordAsync(Func<Task> record)
-    {
-        try
-        {
-            await record().ConfigureAwait(false);
-        }
-        catch
-        {
-        }
-    }
-
     private static VolumeItem Parse(JsonElement e)
     {
         var name = JsonGet(e, "Name") ?? "";
@@ -64,17 +54,4 @@ public sealed class WslcVolumeService : IWslcVolumeService
         var scope = JsonGet(e, "Scope");
         return new VolumeItem(name, driver, mountpoint, scope);
     }
-
-    private static string? JsonGet(JsonElement element, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            if (element.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
-                return v.GetString();
-        }
-        return null;
-    }
-
-    private static long ElapsedMs(DateTimeOffset started)
-        => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 }
