@@ -66,6 +66,9 @@ public partial class App : Application
 
     private const string SingleInstanceKey = "WSLCC.Main";
 
+    // Time for the window to show before the containers of the previous run are started.
+    private static readonly TimeSpan RestoreDelay = TimeSpan.FromSeconds(3);
+
     private static AppInstance? _primaryInstance;
 
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
@@ -86,6 +89,9 @@ public partial class App : Application
             WriteLog($"InitializeAsync failed: {ex}");
         }
         L.SetLanguage(language);
+        // Read before the window exists: the first page lists the containers, and that listing writes
+        // a snapshot taken after the restart, where nothing runs yet.
+        var containersToRestore = await ReadContainersLeftRunningAsync();
         InitializeComponent();
         _window = new MainWindow();
         Main = (MainWindow)_window;
@@ -97,7 +103,7 @@ public partial class App : Application
             Main?.DispatcherQueue.TryEnqueue(() => Main?.ShowOnboarding());
         }
         _ = ApplySessionFromSettingsAsync();
-        _ = RestoreContainersIfEnabledAsync();
+        _ = RestoreContainersAsync(containersToRestore);
         _ = AutoCheckUpdateAsync();
         _ = MigrateLegacyComposeAsync();
         if (!onboardingPending)
@@ -221,34 +227,38 @@ public partial class App : Application
         }
     }
 
-    private static async Task RestoreContainersIfEnabledAsync()
+    /// <summary>The containers that ran in the last listing of the previous run; empty when the option is off.</summary>
+    private static async Task<IReadOnlyList<string>> ReadContainersLeftRunningAsync()
     {
         try
         {
             var enabled = await WslcHost.Default.Settings.GetStartupContainersEnabledAsync().ConfigureAwait(false);
-            if (!enabled) return;
+            if (!enabled) return [];
 
-            await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
             var snapshots = await WslcHost.Default.History.QueryLatestSnapshotsAsync().ConfigureAwait(false);
-            // The rows come newest first and a container has one per list refresh: only its newest row
-            // says how it was left. Without this a container the user stopped is started again, once per old row.
-            var lastStates = snapshots.DistinctBy(s => s.Name);
-            foreach (var s in lastStates.Where(
-                s => s.State?.Equals("running", StringComparison.OrdinalIgnoreCase) == true))
-            {
-                try
-                {
-                    await WslcHost.Default.Containers.StartAsync(s.Name).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    WriteLog($"启动容器 {s.Name} 失败：{ex}");
-                }
-            }
+            return WslcHistoryService.RunningInLastListing(snapshots);
         }
         catch (Exception ex)
         {
             WriteLog($"恢复开机容器失败：{ex}");
+            return [];
+        }
+    }
+
+    private static async Task RestoreContainersAsync(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return;
+        await Task.Delay(RestoreDelay).ConfigureAwait(false);
+        foreach (var name in names)
+        {
+            try
+            {
+                await WslcHost.Default.Containers.StartAsync(name).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                WriteLog($"启动容器 {name} 失败：{ex}");
+            }
         }
     }
 }
