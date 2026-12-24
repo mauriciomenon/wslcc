@@ -42,7 +42,7 @@ public partial class EventsViewModel : ObservableObject
     // From this many new rows on, one list reset costs less than one insert per row.
     private const int ResetThreshold = 64;
 
-    private static readonly TimeSpan DefaultPeriod = TimeSpan.FromHours(1);
+    private static readonly TimeSpan DefaultPeriod = TimeSpan.FromHours(24);
 
     private readonly IWslcEventService _events;
     private CancellationTokenSource? _streamCts;
