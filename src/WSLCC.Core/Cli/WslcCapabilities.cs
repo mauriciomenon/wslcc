@@ -65,7 +65,6 @@ public sealed partial class WslcCapabilities : IWslcCapabilities
         try
         {
             if (_resolved) return _version;
-            _resolved = true;
             try
             {
                 var output = await _runner.RunAsync(
@@ -76,6 +75,9 @@ public sealed partial class WslcCapabilities : IWslcCapabilities
             {
                 _version = null;
             }
+            // A failed probe is not kept: wslc may be installed while the app runs, and a cancelled
+            // first call would otherwise switch off every version-gated feature until the app restarts.
+            _resolved = _version is not null;
             return _version;
         }
         finally

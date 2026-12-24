@@ -8,9 +8,17 @@ namespace WSLCC.Core.Cli;
 
 public sealed partial class WslcRunner
 {
+    /// <param name="ThrowOnWslcError">False: a failed command returns its output instead of throwing.</param>
+    /// <param name="CheckOutputForErrors">False: the call is a probe. Neither the exit code nor the
+    /// error text is checked and the caller reads whatever wslc wrote.</param>
     public sealed record RunOptions(bool ThrowOnWslcError = true, bool CheckOutputForErrors = true);
 
-    private const int SuccessExitCode = 0;
+    public const int SuccessExitCode = 0;
+
+    private const string ExecutableName = "wslc.exe";
+
+    // Characters kept from the end of each stream of a streamed command.
+    private const int StreamTailLimit = 8192;
 
     private string? _session;
 
@@ -40,12 +48,11 @@ public sealed partial class WslcRunner
 
         var stdout = await stdoutTask.ConfigureAwait(false);
         var stderr = await stderrTask.ConfigureAwait(false);
-        var combined = (stderr + "\n" + stdout).Trim();
 
-        if (options?.CheckOutputForErrors != false && IsFailure(process.ExitCode, combined))
+        if (options?.CheckOutputForErrors != false && IsFailure(process.ExitCode, stderr))
         {
             if (options?.ThrowOnWslcError == false) return stdout;
-            throw CreateFailure(process.ExitCode, combined);
+            throw CreateFailure(process.ExitCode, (stderr + "\n" + stdout).Trim());
         }
         return stdout;
     }
@@ -53,29 +60,36 @@ public sealed partial class WslcRunner
     public async Task RunStreamingAsync(
         IReadOnlyList<string> args, RunOptions? options, IProgress<string>? progress, CancellationToken ct = default)
     {
-        // The output is kept only to look for an error at the end, so a caller that skips the check stores nothing.
-        var checkErrors = options?.CheckOutputForErrors != false;
-        var stdout = new StringBuilder();
-        var stderr = new StringBuilder();
+        // The caller receives every line through progress. Only the end of each stream is kept here,
+        // for the error check and the failure message, so a long pull or run uses constant memory.
+        var stdoutTail = new StringBuilder();
+        var stderrTail = new StringBuilder();
 
         var exitCode = await StreamLinesAsync(
             args,
             line =>
             {
-                if (checkErrors) stdout.AppendLine(line);
+                AppendTail(stdoutTail, line);
                 progress?.Report(line);
             },
             line =>
             {
-                if (checkErrors) stderr.AppendLine(line);
+                AppendTail(stderrTail, line);
                 progress?.Report(line);
             },
             ct).ConfigureAwait(false);
 
-        if (!checkErrors) return;
-        var combined = string.Concat(stderr, stdout);
-        if (IsFailure(exitCode, combined))
-            throw CreateFailure(exitCode, combined);
+        var errorText = stderrTail.ToString();
+        if (options?.CheckOutputForErrors != false && IsFailure(exitCode, errorText))
+            throw CreateFailure(exitCode, string.Concat(errorText, stdoutTail));
+    }
+
+    private static void AppendTail(StringBuilder tail, string line)
+    {
+        tail.AppendLine(line);
+        // Cut at twice the limit, so the text moves once per StreamTailLimit characters and not once per line.
+        if (tail.Length > StreamTailLimit * 2)
+            tail.Remove(0, tail.Length - StreamTailLimit);
     }
 
     /// <summary>
@@ -161,10 +175,15 @@ public sealed partial class WslcRunner
         var cached = Volatile.Read(ref _executablePath);
         if (cached is not null) return cached;
 
-        var resolved = FindOnPath("wslc.exe") ?? FindInKnownLocations() ?? "wslc.exe";
-        Volatile.Write(ref _executablePath, resolved);
-        return resolved;
+        // Only a path that exists is kept: after wslc is installed from the app, the next call must find it.
+        var found = FindExecutable();
+        if (found is null) return ExecutableName;
+        Volatile.Write(ref _executablePath, found);
+        return found;
     }
+
+    /// <summary>The full path of wslc.exe, or null when it is not installed.</summary>
+    public static string? FindExecutable() => FindOnPath(ExecutableName) ?? FindInKnownLocations();
 
     private static string? FindOnPath(string fileName)
     {
@@ -245,11 +264,12 @@ public sealed partial class WslcRunner
 
     /// <summary>
     /// wslc translates its messages to the Windows display language, so the exit code is the only
-    /// signal that works in every language. The text check stays for output that reports an error
-    /// and still exits with 0.
+    /// signal that works in every language. The text check is the reserve for an error reported with
+    /// exit code 0. It reads only what wslc wrote to the error stream: the standard output is data
+    /// (a container named "e_shop", a label with "error:") and never decides a failure.
     /// </summary>
-    internal static bool IsFailure(int exitCode, string combined)
-        => exitCode != SuccessExitCode || IsWslcError(combined);
+    internal static bool IsFailure(int exitCode, string errorText)
+        => exitCode != SuccessExitCode || IsWslcError(errorText);
 
     internal static WslcCliException CreateFailure(int exitCode, string combined)
     {
