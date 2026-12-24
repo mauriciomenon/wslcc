@@ -55,6 +55,8 @@ WSLCC 此前只能被动检测 wslc：`HomeViewModel` 有一组静态指引文�
 
 备份把全部会话 VHDX 与 `settings.yaml` 复制到时间戳目录并校验大小；恢复反向写回。
 
+本分支（mauriciomenon/wslcc，v1.11.0）的补充：备份与恢复还包含命名卷的磁盘（`volumes\*.vhdx`）；`swap.vhdx` 不复制，wslc 每次启动都会重建它。迁移不移动卷磁盘，因为 wslc 在会话中记录的是卷磁盘的完整路径（`WSLCVhdVolume.cpp`），程序会提示旧目录仍在使用。三种操作都是先写完全部副本，再替换目标文件。
+
 ### 6. 健康检查的判据来自官方实现
 
 `SessionTasks.cpp` 中 `info --format json` 的注释明确：「JSON 文档不能部分输出，因此服务不可达时整条命令失败」。据此把「`info` 成功但 `list` 失败」作为会话虚拟机残留的可靠信号（对应 ADR-0015 记录的环境阻塞），比字符串匹配更可靠。
