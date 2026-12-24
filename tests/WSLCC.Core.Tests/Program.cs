@@ -217,6 +217,8 @@ internal static class RunnerTests
         Check.True(!WslcRunner.IsFailure(0, "pulling acme/e_shop"), "a progress line with the name e_shop");
         Check.True(WslcRunner.IsFailure(0, "E_FAIL"), "an HRESULT name alone on the error stream");
         Check.True(!WslcRunner.IsFailure(0, "stopping NODE_E_1"), "a container named NODE_E_1");
+        Check.True(!WslcRunner.IsFailure(0, "stopping E_FOO_BAR"), "a container named E_FOO_BAR");
+        Check.Equal("WSLC_E_X", WslcErrorText.ExtractCode("E_FAIL: WSLC_E_X"), "the code of wslc beside an HRESULT");
         Check.True(WslcRunner.IsFailure(0, "Codigo de erro: WSLC_E_IMAGE_NOT_FOUND"), "a wslc code after a translated label");
         Check.Equal(
             "WSLC_E_CONTAINER_NOT_FOUND",

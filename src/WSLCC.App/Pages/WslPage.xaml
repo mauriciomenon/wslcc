@@ -90,7 +90,7 @@
                     Text="{loc:Tr Key=WslPage.EmptyText}"
                     TextAlignment="Center"
                     TextWrapping="Wrap"
-                    Visibility="{x:Bind ViewModel.HasDistros, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}" />
+                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                 <ListView
                     IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
                     ItemsSource="{x:Bind ViewModel.Distros, Mode=OneWay}"
@@ -186,7 +186,7 @@
                                             Click="DistroAction_Click"
                                             Content="{loc:Tr Key=WslPage.Compact}"
                                             Tag="compact"
-                                            Visibility="{x:Bind HasDisk, Converter={StaticResource BoolToVis}}" />
+                                            Visibility="{x:Bind IsDiskPresent, Converter={StaticResource BoolToVis}}" />
                                         <Button
                                             MinWidth="0"
                                             MinHeight="0"

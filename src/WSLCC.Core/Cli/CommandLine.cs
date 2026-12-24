@@ -31,6 +31,11 @@ public static class CommandLine
             {
                 quote = NoQuote;
             }
+            else if (ch == Escape && quote != '\'' && LineBreakAt(text, i + 1) is > 0 and var length)
+            {
+                // A line that ends in a backslash goes on in the next one.
+                i += length;
+            }
             else if (ch == Escape && quote != '\'' && i + 1 < text.Length
                 && (quote == NoQuote || EscapedInQuotes.Contains(text[i + 1])))
             {
@@ -58,4 +63,12 @@ public static class CommandLine
         if (current is not null) parts.Add(current.ToString());
         return parts.Count > 0 ? parts : null;
     }
+
+    private static int LineBreakAt(string text, int index)
+        => text.AsSpan(index) switch
+        {
+            ['\r', '\n', ..] => 2,
+            ['\n', ..] => 1,
+            _ => 0,
+        };
 }

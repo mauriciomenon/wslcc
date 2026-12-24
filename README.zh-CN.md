@@ -3,7 +3,7 @@
   <p><strong>WSLCC | 支持葡萄牙语 (pt-BR) 的分支，包含自己的修复和功能</strong></p>
   <h1><a href="https://github.com/iwvw/wslcc">原项目：iwvw/wslcc</a></h1>
   <p>WSLCC 由 iwvw 和原项目的贡献者开发。本分支将界面和文档翻译为巴西葡萄牙语和英语，并修复缺陷、增加功能。</p>
-  <p>应用语言：portugues (pt-BR)、English、简体中文</p>
+  <p>应用语言：葡萄牙语 (pt-BR)、English、简体中文</p>
 </div>
 
 [Portugues (Brasil)](README.md) | [English](README.en.md) | [简体中文](README.zh-CN.md)
@@ -74,6 +74,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 提供两种发布模式：
 
 - **合并版（自包含）**：内置 .NET 运行时，开箱即用，体积较大。
+- **WSL。** 列出发行版，打开其终端、文件或进程；停止、压缩磁盘、导出、导入、安装或删除发行版。仪表盘显示容器和发行版当前的内存与 CPU 用量。
 - **分离版（框架依赖）**：不含运行时，体积小，需系统已安装 .NET 10 桌面运行时与 Windows App Runtime 2.4。
 
 ```powershell

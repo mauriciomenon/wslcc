@@ -774,7 +774,12 @@ public partial class SettingsViewModel : ObservableObject
         ShowDone(L.Get("Settings.SessionDefaultsRestored"));
     }
 
-    private void OpenSettingsFile() => ShowInExplorer(_host.SettingsFile.FilePath);
+    private void OpenSettingsFile()
+    {
+        // Its folder does not exist before wslc runs for the first time.
+        if (Path.GetDirectoryName(_host.SettingsFile.FilePath) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+        ShowInExplorer(_host.SettingsFile.FilePath);
+    }
 
     private void OpenDatabaseFolder() => ShowInExplorer(_host.Database.DatabasePath);
 
@@ -782,8 +787,6 @@ public partial class SettingsViewModel : ObservableObject
     {
         try
         {
-            // The folder of settings.yaml does not exist before wslc runs for the first time.
-            if (Path.GetDirectoryName(file) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
             Services.ExplorerLauncher.Show(file);
         }
         catch (Exception ex)

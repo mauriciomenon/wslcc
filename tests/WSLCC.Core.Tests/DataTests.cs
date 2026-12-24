@@ -483,6 +483,7 @@ internal static class DataTests
         var restored = WhileTaken(source, taker => ws.Data.RestoreAsync(backup, taker));
         Check.True(!restored.Success, "the restore failed");
         Check.Equal("disk a", File.ReadAllText(first), "the first disk after the failed restore");
+        Check.Equal("disk b", File.ReadAllText(second), "the second disk after the failed restore");
         Check.Equal("a,b", string.Join(',', ws.SessionNames()), "session folders");
         Check.Equal(1, Directory.EnumerateFiles(Path.GetDirectoryName(first)!).Count(), "files beside the first disk");
 

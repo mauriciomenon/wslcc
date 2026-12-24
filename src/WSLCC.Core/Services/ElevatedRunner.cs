@@ -158,8 +158,8 @@ public sealed class ElevatedRunner : IElevatedRunner
     internal static string BuildCommand(
         string fileName, IReadOnlyList<string> arguments, string outputPath, string exitPath)
     {
-        var command = new StringBuilder("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:WSL_UTF8 = '1'; [IO.File]::WriteAllLines(");
-        command.Append(Quote(outputPath)).Append(", [string[]]@(& ").Append(Quote(fileName));
+        var command = new StringBuilder("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:WSL_UTF8 = '1'; $out = [IO.StreamWriter]::new(");
+        command.Append(Quote(outputPath)).Append("); & ").Append(Quote(fileName));
         foreach (var argument in arguments)
         {
             if (!ArrivesIntact(argument))
@@ -167,7 +167,7 @@ public sealed class ElevatedRunner : IElevatedRunner
                     $"Windows PowerShell cannot pass this argument to a program unchanged: {argument}", nameof(arguments));
             command.Append(' ').Append(Quote(argument));
         }
-        command.Append(" 2>&1 | ForEach-Object { \"$_\" })); [IO.File]::WriteAllText(").Append(Quote(exitPath));
+        command.Append(" 2>&1 | ForEach-Object { $out.WriteLine(\"$_\") }; $out.Dispose(); [IO.File]::WriteAllText(").Append(Quote(exitPath));
         return command.Append(", \"$LASTEXITCODE\")").ToString();
     }
 

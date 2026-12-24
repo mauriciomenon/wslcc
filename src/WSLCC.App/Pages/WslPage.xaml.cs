@@ -99,7 +99,7 @@ public sealed partial class WslPage : Page
         if (distro.IsRunning
             && !await Dialogs.ConfirmAsync(XamlRoot, title, L.Get("WslPage.ExportMessage"), L.Get("WslPage.Export"))) return;
 
-        (string, string)[] types = distro.HasDisk
+        (string, string)[] types = distro.IsDiskPresent
             ? [(L.Get("WslPage.TypeTar"), ".tar"), (L.Get("WslPage.TypeDisk"), ".vhdx")]
             : [(L.Get("WslPage.TypeTar"), ".tar")];
         if (await FilePickers.SaveAsync($"{distro.Name}-{DateTime.Now:yyyyMMdd}", types) is not { } path) return;
@@ -163,8 +163,10 @@ public sealed partial class WslPage : Page
     {
         if (await FilePickers.OpenAsync(".tar", ".gz", ".xz", ".vhdx") is not { } file) return;
 
-        // "ubuntu.tar.gz" gives "ubuntu".
-        var suggested = Path.GetFileName(file).Split('.')[0];
+        // "ubuntu-24.04.tar.gz" gives "ubuntu-24.04".
+        var suggested = Path.GetFileName(file);
+        foreach (var ending in new[] { ".gz", ".xz", ".tar", ".vhdx" })
+            if (suggested.EndsWith(ending, StringComparison.OrdinalIgnoreCase)) suggested = suggested[..^ending.Length];
         var nameBox = new TextBox { Header = L.Get("WslPage.ImportName"), Text = suggested };
         var folderBox = new TextBox { Header = L.Get("WslPage.ImportFolder"), Text = Path.Combine(DistrosFolder, suggested) };
         var fields = new StackPanel

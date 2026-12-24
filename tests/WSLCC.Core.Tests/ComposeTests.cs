@@ -55,6 +55,7 @@ internal static class ComposeTests
         Check.True(CommandLine.Split("  ") is null, "a blank text has no arguments");
         Check.Equal("a b|c\"d|e\\f|$x|\\n", Join(CommandLine.Split("""a\ b "c\"d" 'e\f' "\$x" "\n" """)), "a backslash outside and inside quotes");
         Check.Equal("x||y", Join(CommandLine.Split("x \"\" y")), "an argument with no text");
+        Check.Equal("run|--fast|on", Join(CommandLine.Split("run \\\n  --fast \\\r\n o\\\nn")), "a line that goes on in the next one");
         foreach (var open in new[] { "sh -c 'echo", "echo \"a b" })
         {
             var refused = false;

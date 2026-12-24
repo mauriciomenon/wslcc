@@ -12,7 +12,7 @@ public sealed record WslcDataInventory(
 {
     public string TotalText => FormatBytes(TotalBytes);
 
-    /// <param name="format">The number of decimals.</param>
+    /// <param name="format">A number format of .NET: "0.#" has at most one decimal.</param>
     /// <param name="culture">Null: the one of the current thread.</param>
     public static string FormatBytes(long bytes, string format = "0.##", IFormatProvider? culture = null)
     {

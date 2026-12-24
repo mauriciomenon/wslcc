@@ -19,6 +19,9 @@ public sealed class DistroItemViewModel(WslDistro source)
 
     public bool HasDisk => Source.DiskPath is not null;
 
+    /// <summary>The disk is there now, and not on a drive that was taken out.</summary>
+    public bool IsDiskPresent => Source.DiskBytes > 0;
+
     public string StateText { get; } = string.Join(" · ", Describe(source));
 
     public string DiskText { get; } = source.DiskPath is not { } path
@@ -55,6 +58,7 @@ public sealed partial class WslViewModel : ObservableObject
     private readonly IWslDistroService _distros;
     private readonly IWslcSystemService _system;
     private CancellationTokenSource? _operation;
+    private int _lastRead;
 
     public ObservableCollection<DistroItemViewModel> Distros { get; } = new();
 
@@ -67,6 +71,10 @@ public sealed partial class WslViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasDistros { get; set; }
+
+    /// <summary>The list was read and has nothing. After a failed reading it is not known, and the page does not say so.</summary>
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; }
 
     [ObservableProperty]
     public partial string ErrorMessage { get; set; }
@@ -111,10 +119,14 @@ public sealed partial class WslViewModel : ObservableObject
 
     private async Task ReadAsync()
     {
+        // An operation left in the background reads the list when it ends: the newest reading wins.
+        var read = ++_lastRead;
         var distros = await _distros.ListAsync();
+        if (read != _lastRead) return;
         Distros.Clear();
         foreach (var distro in distros) Distros.Add(new DistroItemViewModel(distro));
         HasDistros = Distros.Count > 0;
+        IsEmpty = !HasDistros;
     }
 
     public Task TerminateAsync(DistroItemViewModel distro)

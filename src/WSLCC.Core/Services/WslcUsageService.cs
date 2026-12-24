@@ -67,10 +67,17 @@ public sealed class WslcUsageService : IWslcUsageService
     {
         // WSL 1 has no virtual machine: its processes are processes of Windows.
         var running = (await _distros.ListAsync(ct).ConfigureAwait(false)).Where(distro => distro.IsRunning && distro.Version > 1).ToList();
-        var usages = await Task.WhenAll(running.Select(distro => _distros.GetUsageAsync(distro.Name, ct))).ConfigureAwait(false);
+        // Each one on its own: a distribution that does not answer must not hide the others.
+        var parts = await Task.WhenAll(running.Select(distro => GuardAsync(async () =>
+        {
+            var usage = await _distros.GetUsageAsync(distro.Name, ct).ConfigureAwait(false);
+            return new Part([new UsageRow(distro.Name, false, usage.CpuPercent, usage.MemoryBytes)], usage.Vm);
+        }))).ConfigureAwait(false);
+        var errors = running.Zip(parts).Where(pair => pair.Second.Error is not null).Select(pair => $"{pair.First.Name}: {pair.Second.Error}").ToList();
         return new Part(
-            [.. running.Zip(usages, (distro, usage) => new UsageRow(distro.Name, false, usage.CpuPercent, usage.MemoryBytes))],
-            usages.FirstOrDefault()?.Vm);
+            [.. parts.SelectMany(part => part.Rows)],
+            parts.Select(part => part.Vm).FirstOrDefault(vm => vm is not null),
+            errors.Count > 0 ? string.Join(Environment.NewLine, errors) : null);
     }
 
     private async Task<Part> MeasureContainersAsync(CancellationToken ct)

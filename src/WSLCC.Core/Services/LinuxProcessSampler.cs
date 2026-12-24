@@ -20,14 +20,18 @@ internal static class LinuxProcessSampler
     private const int TicksPerSecond = 100;
     private const int PageSize = 4096;
 
-    // Positions in /proc/<pid>/stat after the name (man 5 proc, fields 14, 15 and 24).
+    // An image without the sleep program gives two samples at once, and a CPU use computed from nothing.
+    private const double ShortestInterval = 0.5;
+
+    // Positions in /proc/<pid>/stat after the name (man 5 proc, fields 14, 15, 22 and 24).
     private const int UserTicks = 11;
     private const int SystemTicks = 12;
+    private const int StartedAt = 19;
     private const int ResidentPages = 21;
 
     public static readonly IReadOnlyList<string> Command = ["sh", "-c", Script];
 
-    private sealed record Entry(string Name, long Ticks, long MemoryBytes);
+    private sealed record Entry(string Name, string StartedAt, long Ticks, long MemoryBytes);
 
     /// <exception cref="InvalidDataException">The text is not the output of <see cref="Command"/>.</exception>
     public static LinuxUsage Parse(string output)
@@ -38,13 +42,14 @@ internal static class LinuxProcessSampler
         var (endedAt, after) = ReadProcesses(samples[1]);
         var seconds = endedAt - startedAt;
 
-        // A process that is in one sample only is the cat of the script or lived less than a second.
+        // A process that is in one sample only is the cat of the script or lived less than a second. The start time tells
+        // it apart from a later one that got the same number.
         var processes = after
-            .Where(process => before.ContainsKey(process.Key))
+            .Where(process => before.TryGetValue(process.Key, out var earlier) && earlier.StartedAt == process.Value.StartedAt)
             .Select(process => new ProcessUsage(
                 process.Key,
                 process.Value.Name,
-                seconds > 0 ? Math.Max(process.Value.Ticks - before[process.Key].Ticks, 0) * 100.0 / TicksPerSecond / seconds : 0,
+                seconds >= ShortestInterval ? Math.Max(process.Value.Ticks - before[process.Key].Ticks, 0) * 100.0 / TicksPerSecond / seconds : 0,
                 process.Value.MemoryBytes))
             .ToList();
         return new LinuxUsage(processes, ParseMemory(samples[2]));
@@ -82,7 +87,7 @@ internal static class LinuxProcessSampler
                 || !long.TryParse(fields[SystemTicks], out var system)
                 || !long.TryParse(fields[ResidentPages], out var pages))
                 continue;
-            processes[pid] = new Entry(line[(open + 1)..close], user + system, pages * PageSize);
+            processes[pid] = new Entry(line[(open + 1)..close], fields[StartedAt], user + system, pages * PageSize);
         }
         return (uptime, processes);
     }

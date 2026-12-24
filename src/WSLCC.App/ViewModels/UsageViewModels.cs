@@ -110,6 +110,9 @@ public sealed partial class ProcessListViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            // Numbers of an earlier measurement beside the error would look like the ones of now.
+            HasResult = false;
+            TotalText = string.Empty;
             ErrorMessage = ex.Message;
             HasError = true;
         }

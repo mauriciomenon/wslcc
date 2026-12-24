@@ -3,7 +3,7 @@
   <p><strong>WSLCC | Fork in Portuguese (pt-BR), with its own fixes and features</strong></p>
   <h1><a href="https://github.com/iwvw/wslcc">Original project: iwvw/wslcc</a></h1>
   <p>WSLCC was developed by iwvw and the original project's contributors. This fork translates the interface and documentation into Brazilian Portuguese and English, fixes defects and adds features.</p>
-  <p>Languages of the app: portugues (pt-BR), English, 简体中文</p>
+  <p>Languages of the app: Portuguese (pt-BR), English, 简体中文</p>
 </div>
 
 [Portugues (Brasil)](README.md) | [English](README.en.md) | [简体中文](README.zh-CN.md)
@@ -41,6 +41,7 @@ WSLCC is a Windows desktop manager for WSL containers (wslc). Manage images, con
 ## Features
 
 - **Dashboard.** Check the environment status, resource quotas and active sessions. Open a session terminal with one click.
+- **WSL.** List the distributions and open the terminal, the files or the processes of each one. Stop, compact, export, import, install or delete a distribution. The dashboard shows the memory and CPU that containers and distributions use now.
 - **Containers.** List containers with automatically retrieved website icons, inspect resource usage and details, and start, stop, restart or remove containers. Open exposed ports in a browser, launch a terminal and copy files with the option to follow symbolic links. View logs by tail length, timestamp or time range. Create containers with volumes, mounts, environment variables, health checks, network aliases and resource limits.
 - **Compose.** Deploy, edit, rebuild, stop and remove projects. Follow each deployment step in the progress view and logs. Reuse local images or pull the latest versions.
 - **Images.** Inspect images, digests and intermediate layers. View pull history, pull all tags, remove individual images or prune unused ones.

@@ -42,7 +42,7 @@ internal static class HeldFile
         }
     }
 
-    public static bool IsInUse(IOException ex) => ErrorCode(ex) == SharingViolation;
+    public static bool IsInUse(IOException ex) => ErrorCode(ex) is SharingViolation or LockViolation;
 
     private static bool MayBeHeld(Exception ex)
         => ex is IOException or UnauthorizedAccessException && ErrorCode(ex) is AccessDenied or SharingViolation or LockViolation;

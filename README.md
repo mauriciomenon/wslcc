@@ -41,6 +41,7 @@ O WSLCC e um gerenciador de containers WSL (wslc) para Windows. Gerencie imagens
 ## Recursos
 
 - **Painel.** Consulte o estado do ambiente, as cotas de recursos e as sessoes ativas. Abra o terminal de uma sessao com um clique.
+- **WSL.** Liste as distribuicoes e abra o terminal, os arquivos ou os processos de cada uma. Encerre, compacte o disco, exporte, importe, instale ou exclua uma distribuicao. O painel mostra o uso atual de memoria e CPU de containers e distribuicoes.
 - **Containers.** Liste os containers com os icones obtidos automaticamente dos sites, consulte detalhes e uso de recursos, inicie, pare, reinicie ou remova containers. Abra as portas expostas no navegador, acesse um terminal e copie arquivos com a opcao de seguir links simbolicos. Consulte os logs por quantidade de linhas finais, com marcas de tempo ou por intervalo. Crie containers com volumes, montagens, variaveis de ambiente, verificacoes de integridade, aliases de rede e limites de recursos.
 - **Compose.** Implante, edite, reconstrua, pare e remova projetos. Acompanhe cada etapa da implantacao e seus logs. Reutilize as imagens locais ou baixe as versoes mais recentes.
 - **Imagens.** Consulte detalhes, digests e camadas intermediarias. Veja o historico de downloads, baixe todas as tags, remova imagens especificas ou limpe as imagens sem uso.

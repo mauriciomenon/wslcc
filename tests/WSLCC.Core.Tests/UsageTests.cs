@@ -40,9 +40,10 @@ internal static class UsageTests
         ("usage: a container without a shell says so", ContainerWithoutShell),
     ];
 
-    private static string Stat(int pid, string name, long ticks, long pages)
+    private static string Stat(int pid, string name, long ticks, long pages, long startedAt = 0)
     {
         var fields = Enumerable.Repeat("0", 40).ToArray();
+        fields[19] = startedAt.ToString();
         fields[0] = "S";
         fields[11] = ticks.ToString();
         fields[21] = pages.ToString();
@@ -51,7 +52,9 @@ internal static class UsageTests
 
     private static string Sample()
         => "100.00 5.00\n" + Stat(1, "init", 10, 256) + Stat(7, "a (strange) name", 50, 512) + Stat(8, "ends", 5, 1)
+            + Stat(12, "old owner of a number", 5, 1)
             + "---\n102.00 5.00\n" + Stat(1, "init", 10, 256) + Stat(7, "a (strange) name", 350, 1024) + Stat(9, "starts", 5, 1)
+            + Stat(12, "new owner of a number", 5, 1, startedAt: 9)
             + "---\n" + Meminfo;
 
     private static void ProcessesComeFromTwoSamples()

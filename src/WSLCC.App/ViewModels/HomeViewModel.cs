@@ -14,6 +14,7 @@ public partial class HomeViewModel : ObservableObject
     private static readonly TimeSpan SessionPollInterval = TimeSpan.FromSeconds(2);
 
     private readonly WslcHost _host;
+    private bool _measureAgain;
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
@@ -236,6 +237,8 @@ public partial class HomeViewModel : ObservableObject
 
     private async Task MeasureUsageAsync()
     {
+        // What was asked for during a measurement may have changed since it began: it is measured once more.
+        _measureAgain = IsMeasuring;
         if (IsMeasuring) return;
         IsMeasuring = true;
         UsageCaption = L.Get("Usage.Measuring");
@@ -263,6 +266,7 @@ public partial class HomeViewModel : ObservableObject
         {
             IsMeasuring = false;
         }
+        if (_measureAgain) await MeasureUsageAsync();
     }
 
     private void BuildGuidance(string message)

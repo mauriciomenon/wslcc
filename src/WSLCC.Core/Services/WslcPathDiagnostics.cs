@@ -6,10 +6,23 @@ public static class WslcPathDiagnostics
     public static IReadOnlyList<string> DetectUntrustedReparsePoints(params string?[] paths)
         => paths
             .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => FindReparsePoint(Environment.ExpandEnvironmentVariables(path!)))
+            .Select(path => TryFindReparsePoint(path!))
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+    // Text that is not a path is skipped, and the other paths still count.
+    private static string? TryFindReparsePoint(string path)
+    {
+        try
+        {
+            return FindReparsePoint(Environment.ExpandEnvironmentVariables(path));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>True when the path itself is a junction or symbolic link. False also when it cannot be read.</summary>
     public static bool IsReparsePoint(string path)

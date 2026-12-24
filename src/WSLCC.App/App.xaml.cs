@@ -14,6 +14,7 @@ namespace WSLCC_App;
 public partial class App : Application
 {
     private Window? _window;
+    private bool _windowShown;
 
     public static MainWindow? Main { get; private set; }
 
@@ -32,8 +33,8 @@ public partial class App : Application
         {
             WriteLog($"UnhandledException: {e.Exception}");
             // Without a window the app would end with no sign of life. The box of the system needs no XAML, which may be what failed.
-            if (Main is null)
-                _ = MessageBoxW(IntPtr.Zero, L.GetFormat("App.StartFailed", e.Exception.Message, LogPath), "WSLCC", MessageBoxIconError);
+            if (!_windowShown)
+                _ = MessageBoxW(IntPtr.Zero, L.GetFormat("App.StartFailed", e.Message, LogPath), "WSLCC", MessageBoxIconError);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteLog($"AppDomain: {e.ExceptionObject}");
         TaskScheduler.UnobservedTaskException += (_, e) => WriteLog($"UnobservedTask: {e.Exception}");
@@ -106,6 +107,7 @@ public partial class App : Application
         Main = (MainWindow)_window;
         _ = Main.InitializeAppearanceAsync();
         _window.Activate();
+        _windowShown = true;
         var onboardingPending = await IsOnboardingPendingAsync().ConfigureAwait(false);
         if (onboardingPending)
         {

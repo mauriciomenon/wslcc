@@ -35,11 +35,12 @@ public static partial class WslcErrorText
     {
         var labelled = LabelledCodePattern().Match(text);
         if (labelled.Success) return labelled.Groups[1].Value;
-        // The label before the code is translated ("Código de erro:"). A container named NODE_E_1 looks like a code of
-        // another component, so a code of wslc goes first.
-        var code = WslcCodePattern().Match(text);
-        if (!code.Success) code = AnyCodePattern().Match(text);
-        return code.Success ? code.Value : null;
+        // The label before the code is translated ("Código de erro:"). A code of wslc says more than an HRESULT beside it,
+        // and a container named NODE_E_1 looks like a code of another component.
+        var codes = AnyCodePattern().Matches(text).Select(match => match.Value).ToList();
+        return codes.Find(code => code.StartsWith("WSLC_", StringComparison.Ordinal))
+            ?? codes.Find(code => WslcCodePattern().IsMatch(code))
+            ?? codes.FirstOrDefault();
     }
 
     private static bool Mentions(string? text, string[] words)
@@ -51,7 +52,7 @@ public static partial class WslcErrorText
     [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
     private static partial Regex AnyCodePattern();
 
-    // WSLC_E_CONTAINER_NOT_FOUND or the name of an HRESULT (E_FAIL). Case matters: "e_shop" in a progress line is a name.
-    [GeneratedRegex(@"\b(?:WSLC_)?E_[A-Z0-9_]+\b")]
+    // WSLC_E_CONTAINER_NOT_FOUND or the name of an HRESULT (E_FAIL, one word). "e_shop" and "E_FOO_BAR" are names.
+    [GeneratedRegex(@"\b(?:WSLC_E_[A-Z0-9_]+|E_[A-Z0-9]+)\b")]
     private static partial Regex WslcCodePattern();
 }
