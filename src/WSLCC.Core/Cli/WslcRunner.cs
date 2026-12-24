@@ -3,11 +3,10 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace WSLCC.Core.Cli;
 
-public sealed partial class WslcRunner
+public sealed class WslcRunner
 {
     /// <param name="CheckOutputForErrors">False: the call is a probe. Neither the exit code nor the
     /// error text is checked and the caller reads whatever wslc wrote.</param>
@@ -85,7 +84,7 @@ public sealed partial class WslcRunner
             line =>
             {
                 AppendTail(stderrTail, line);
-                if (firstError.Length == 0 && IsWslcError(line)) firstError = line;
+                if (firstError.Length == 0 && WslcErrorText.IsFailure(line)) firstError = line;
                 progress?.Report(line);
             },
             ct).ConfigureAwait(false);
@@ -296,46 +295,11 @@ public sealed partial class WslcRunner
     /// (a container named "e_shop", a label with "error:") and never decides a failure.
     /// </summary>
     internal static bool IsFailure(int exitCode, string errorText)
-        => exitCode != SuccessExitCode || IsWslcError(errorText);
+        => exitCode != SuccessExitCode || WslcErrorText.IsFailure(errorText);
 
     internal static WslcCliException CreateFailure(int exitCode, string combined)
     {
         var message = string.IsNullOrWhiteSpace(combined) ? $"wslc exit code {exitCode}" : combined;
-        return WslcCliException.FromOutput(message, ExtractErrorCode(combined));
+        return WslcCliException.FromOutput(message, WslcErrorText.ExtractCode(combined));
     }
-
-    private static bool IsWslcError(string combined)
-    {
-        if (string.IsNullOrWhiteSpace(combined)) return false;
-        if (combined.Contains("灾难性故障", StringComparison.Ordinal)) return true;
-        if (combined.Contains("Catastrophic", StringComparison.OrdinalIgnoreCase)) return true;
-        if (combined.Contains("错误代码", StringComparison.Ordinal)) return true;
-        if (combined.Contains("Error code", StringComparison.OrdinalIgnoreCase)) return true;
-        foreach (var line in combined.Split('\n'))
-        {
-            if (line.TrimStart().StartsWith("error:", StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return WslcCodePattern().IsMatch(combined);
-    }
-
-    internal static string? ExtractErrorCode(string combined)
-    {
-        var match = ErrorCodePattern().Match(combined);
-        if (match.Success) return match.Groups[1].Value;
-        // The label before the code is translated ("Código de erro:"); the code itself is not. A container named
-        // NODE_E_1 looks like a code of another component, so a code of wslc goes first.
-        var token = WslcCodePattern().Match(combined);
-        if (!token.Success) token = ErrorCodeTokenPattern().Match(combined);
-        return token.Success ? token.Value : null;
-    }
-
-    [GeneratedRegex(@"(?:错误代码|Error code)\s*[：:]\s*([A-Za-z0-9_]+)", RegexOptions.IgnoreCase)]
-    private static partial Regex ErrorCodePattern();
-
-    [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
-    private static partial Regex ErrorCodeTokenPattern();
-
-    // WSLC_E_CONTAINER_NOT_FOUND or the name of an HRESULT (E_FAIL). Case matters: "e_shop" in a progress line is a name.
-    [GeneratedRegex(@"\b(?:WSLC_)?E_[A-Z0-9_]+\b")]
-    private static partial Regex WslcCodePattern();
 }

@@ -50,6 +50,9 @@ public partial class EventsViewModel : ObservableObject
     private readonly IWslcEventService _events;
     private CancellationTokenSource? _streamCts;
 
+    // The query whose result the list waits for. A newer query or a stream takes its place.
+    private CancellationTokenSource? _query;
+
     /// <summary>Newest event first, like the activity page.</summary>
     public BulkObservableCollection<EventItemViewModel> Events { get; } = new();
 
@@ -133,24 +136,33 @@ public partial class EventsViewModel : ObservableObject
     public async Task LoadAsync()
     {
         if (!IsSupported || IsStreaming) return;
+        DropQuery();
+        using var query = new CancellationTokenSource();
+        _query = query;
         IsLoading = true;
         HasError = false;
         try
         {
-            var entries = await _events.QueryAsync(BuildOptions());
-            // A stream that started while the query ran owns the list now.
-            if (IsStreaming) return;
+            var entries = await _events.QueryAsync(BuildOptions(), query.Token);
+            if (_query != query) return;
             Events.ReplaceAll(NewestFirst(entries));
             HasEvents = Events.Count > 0;
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            if (_query == query) ShowError(ex);
         }
         finally
         {
-            IsLoading = false;
+            if (_query == query) DropQuery();
         }
+    }
+
+    private void DropQuery()
+    {
+        _query?.Cancel();
+        _query = null;
+        IsLoading = false;
     }
 
     private void ToggleStream()
@@ -161,6 +173,7 @@ public partial class EventsViewModel : ObservableObject
 
     private async Task RunStreamAsync()
     {
+        DropQuery();
         using var cts = new CancellationTokenSource();
         var incoming = BatchedProgress<WslcEventEntry>.ForCurrentContext(AddStreamed);
         _streamCts = cts;
@@ -199,7 +212,7 @@ public partial class EventsViewModel : ObservableObject
     {
         if (batch.Count >= ResetThreshold)
         {
-            Events.ReplaceAll(NewestFirst(batch).Concat(Events).Take(MaxEvents).ToList());
+            Events.ReplaceAll(NewestFirst(batch).Concat(Events).Take(MaxEvents));
         }
         else
         {

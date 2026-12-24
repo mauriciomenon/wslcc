@@ -115,6 +115,9 @@ public sealed class WslcInspectService : IWslcInspectService
 public interface IWslcSystemService
 {
     Task<IReadOnlyList<WslcSessionInfo>> ListSessionsAsync(CancellationToken ct = default);
+
+    /// <summary>The configured session when it exists. Null means the default session of wslc.</summary>
+    Task<string?> FindSessionAsync(string? configuredName, CancellationToken ct = default);
     Task TerminateSessionsAsync(CancellationToken ct = default);
 
     /// <summary>Stops every container session and every distribution.</summary>
@@ -161,6 +164,21 @@ public sealed class WslcSystemService : IWslcSystemService
             sessions.Add(new WslcSessionInfo(id, name, pid));
         }
         return sessions;
+    }
+
+    public async Task<string?> FindSessionAsync(string? configuredName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(configuredName)) return null;
+        try
+        {
+            var sessions = await ListSessionsAsync(ct).ConfigureAwait(false);
+            return sessions.Any(session => session.Name.Equals(configuredName, StringComparison.OrdinalIgnoreCase)) ? configuredName : null;
+        }
+        catch (WslcCliException)
+        {
+            // wslc that cannot list its sessions still has a default one.
+            return null;
+        }
     }
 
     public Task TerminateSessionsAsync(CancellationToken ct = default)

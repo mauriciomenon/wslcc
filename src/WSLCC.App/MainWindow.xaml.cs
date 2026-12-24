@@ -20,6 +20,10 @@ public sealed partial class MainWindow : Window
     private MiniWindow? _miniWindow;
     private bool _trayMiniPanelEnabled = true;
     private bool _forceExit;
+    private bool _isClosing;
+
+    private const int MinimumWidth = 960;
+    private const int MinimumHeight = 640;
 
     public MainWindow()
     {
@@ -33,11 +37,6 @@ public sealed partial class MainWindow : Window
         // 半高标题栏：Standard 为常规高度（约 32px），Tall 为 48px。
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = 960;
-            presenter.PreferredMinimumHeight = 640;
-        }
         _ = RestoreNavLayoutAsync();
         // The logs page receives its container this way, and needs it again after the tray released the page.
         NavFrame.Navigated += (_, e) => _lastPageParameter = e.Parameter;
@@ -55,12 +54,23 @@ public sealed partial class MainWindow : Window
         {
             root.Loaded += (_, _) =>
             {
+                ApplyMinimumSize(root.XamlRoot);
+                root.XamlRoot.Changed += (changed, _) => ApplyMinimumSize(changed);
                 if (_pendingBackdropStyle < 0) return;
                 var style = _pendingBackdropStyle;
                 _pendingBackdropStyle = -1;
                 ApplyBackdropStyle(style);
             };
         }
+    }
+
+    // The presenter counts in pixels of the screen: at 150% a fixed 960 left the pages two thirds of the width they need.
+    private void ApplyMinimumSize(XamlRoot root)
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        var screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        presenter.PreferredMinimumWidth = Math.Min((int)(MinimumWidth * root.RasterizationScale), screen.Width);
+        presenter.PreferredMinimumHeight = Math.Min((int)(MinimumHeight * root.RasterizationScale), screen.Height);
     }
 
     private int _pendingBackdropStyle = -1;
@@ -120,32 +130,35 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var behavior = "ask";
+        // The saved answer is read without holding this thread; the window closes after that.
+        args.Cancel = true;
+        _ = CloseAsPreferredAsync();
+    }
+
+    private async Task CloseAsPreferredAsync()
+    {
+        // A second click on the close button must not ask the same question again.
+        if (_isClosing) return;
+        _isClosing = true;
         try
         {
-            behavior = WslcHost.Default.Settings.GetCloseBehaviorAsync().GetAwaiter().GetResult();
+            var behavior = "ask";
+            try
+            {
+                behavior = await WslcHost.Default.Settings.GetCloseBehaviorAsync();
+            }
+            catch (Exception ex)
+            {
+                App.WriteLog($"The saved close behaviour could not be read: {ex}");
+            }
+            if (behavior == "tray") MinimizeToTray();
+            else if (behavior == "exit") ExitFromTray();
+            else await ShowCloseBehaviorDialogAsync();
         }
-        catch
+        finally
         {
+            _isClosing = false;
         }
-
-        if (behavior == "tray")
-        {
-            args.Cancel = true;
-            MinimizeToTray();
-            return;
-        }
-
-        if (behavior == "exit")
-        {
-            _forceExit = true;
-            CloseMiniWindow();
-            _tray.Dispose();
-            return;
-        }
-
-        args.Cancel = true;
-        _ = ShowCloseBehaviorDialogAsync();
     }
 
     private async Task ShowCloseBehaviorDialogAsync()
@@ -189,14 +202,19 @@ public sealed partial class MainWindow : Window
     {
         AppWindow.Hide();
         ReleasePageContent();
+        _ = NotifyMinimizedAsync();
+    }
+
+    private async Task NotifyMinimizedAsync()
+    {
         try
         {
-            var notifyEnabled = WslcHost.Default.Settings.GetMinimizeNotifyEnabledAsync().GetAwaiter().GetResult();
-            if (notifyEnabled)
+            if (await WslcHost.Default.Settings.GetMinimizeNotifyEnabledAsync())
                 _tray.ShowBalloon("WSLCC", L.Get("MainWindow.MinimizedBalloon"));
         }
-        catch
+        catch (Exception ex)
         {
+            App.WriteLog($"The notice of the tray could not be shown: {ex}");
         }
     }
 
@@ -207,6 +225,8 @@ public sealed partial class MainWindow : Window
     {
         if (NavFrame.Content is not null)
             _lastPageType = NavFrame.Content.GetType();
+        // The user may have chosen another container since the page opened.
+        if (NavFrame.Content is LogsPage logs) _lastPageParameter = logs.ViewModel.SelectedContainerName;
     }
 
     private void ReleasePageContent()
@@ -303,6 +323,7 @@ public sealed partial class MainWindow : Window
     public void ShowContainers()
     {
         SelectNavItem("containers");
+        if (NavFrame.Content is not ContainersPage) NavFrame.Navigate(typeof(ContainersPage));
         ShowAndActivate();
     }
 

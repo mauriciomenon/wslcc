@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using WSLCC.App.Services;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC_App;
@@ -116,19 +117,32 @@ public sealed partial class ContainerItemViewModel : ObservableObject
 
     private string? _iconUrlResolved;
 
-    private bool NeedsIconResolution =>
-        IsRunning
-        && WebUrl is not null
-        && !string.Equals(_iconUrlResolved, WebUrl, StringComparison.OrdinalIgnoreCase);
-
-    public void ApplyIcon(Microsoft.UI.Xaml.Media.ImageSource? source)
+    /// <summary>Finds the icon of each container that publishes a web page and has none yet.</summary>
+    public static async Task LoadIconsAsync(IReadOnlyList<ContainerItemViewModel> items)
     {
-        _iconUrlResolved = WebUrl;
-        IconSource = source;
-        HasIcon = source is not null;
+        foreach (var item in items) await item.LoadIconAsync();
     }
 
-    public bool ShouldResolveIcon() => NeedsIconResolution;
+    private async Task LoadIconAsync()
+    {
+        if (!IsRunning || WebUrl is not { } url || url.Equals(_iconUrlResolved, StringComparison.OrdinalIgnoreCase)) return;
+        Microsoft.UI.Xaml.Media.ImageSource? icon = null;
+        try
+        {
+            var icons = ContainerIconService.Shared;
+            var path = icons.TryGetCached(url) ?? await icons.ResolveAsync(url);
+            if (path is not null) icon = await ContainerIconLoader.LoadAsync(path);
+        }
+        catch (Exception ex)
+        {
+            global::WSLCC_App.App.WriteLog($"容器图标解析失败（{Name}）：{ex}");
+        }
+        // The container may publish another address by now, and the next listing looks for the icon of that one.
+        if (WebUrl != url) return;
+        _iconUrlResolved = url;
+        IconSource = icon;
+        HasIcon = icon is not null;
+    }
 
     public ContainerItemViewModel(ContainerItem source, ContainerStats? stats = null)
     {

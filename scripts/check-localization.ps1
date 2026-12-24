@@ -21,14 +21,21 @@ $projects = @(
 )
 $xamlKeyPattern = '\{\w+:Tr\s+Key\s*=\s*([^\s,}]+)\s*\}'
 $xamlCommentPattern = '(?s)<!--.*?-->'
+# A key can also reach L.Get through a variable or a ?: operator. Every literal with the shape of a key counts, when its
+# first part is one that the tables use.
+$literalKeyPattern = '"([A-Z][A-Za-z]+(?:\.[A-Za-z0-9]+)+)"'
+$plainCallPattern = '\b(?:L|CoreText)\.Get\s*\(\s*"([^"]+)"\s*\)'
+$formatCallPattern = '\b(?:L\.GetFormat\s*\(\s*"([^"]+)"|CoreText\.Get\s*\(\s*"([^"]+)"\s*,)'
 # Chinese text in the Core is allowed where the output of wslc is compared, and in the issue report, which goes to the upstream project.
 $coreTextPattern = '"[^"]*[\u4e00-\u9fff][^"]*"'
-$coreAllowedPattern = '^\s*(//|\*|/\*)|\.Contains\(|GeneratedRegex'
+$coreAllowedPattern = '^\s*(//|\*|/\*)'
 # An English sentence in the Core belongs in the tables too, except in the errors that only a programmer can cause
 # and in the comments of a new settings.yaml. It is found by a capital word with two lower-case words after it.
 $coreSentencePattern = '"[^"]*\b[A-Z][a-z]+( [a-z]+){2,}'
 $coreSentenceAllowedPattern = '^\s*(//|\*|/\*)|InvalidOperationException\(|nameof\(|"# '
-$coreAllowedFiles = @('IssueReportBuilder.cs')
+# PowerShell fills the placeholder of this one in, inside the elevated script.
+$filledLaterKeys = @('Provision.MsiNotSigned')
+$coreAllowedFiles = @('IssueReportBuilder.cs', 'WslcErrorText.cs')
 
 $problems = [System.Collections.Generic.List[string]]::new()
 
@@ -81,6 +88,7 @@ foreach ($project in $projects) {
         }
     }
 
+    $groups = [System.Collections.Generic.HashSet[string]]::new([string[]]@($reference.Keys | ForEach-Object { $_.Split('.')[0] }))
     $sourceFiles = Get-ChildItem $projectDir -Recurse -File -Include '*.cs', '*.xaml' |
         Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' -and $_.FullName -ne $tablesFile }
     foreach ($file in $sourceFiles) {
@@ -92,6 +100,21 @@ foreach ($project in $projects) {
             $referenceCount++
             $key = $match.Groups[1].Value
             if (-not $reference.ContainsKey($key)) { $problems.Add("${relative}: references missing key '$key'") }
+            elseif ($isXaml -and (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: markup shows the placeholder of '$key'") }
+        }
+        if (-not $isXaml) {
+            foreach ($match in [regex]::Matches($content, $literalKeyPattern)) {
+                $key = $match.Groups[1].Value
+                if ($groups.Contains($key.Split('.')[0]) -and -not $reference.ContainsKey($key)) { $problems.Add("${relative}: '$key' looks like a key and is in no table") }
+            }
+            foreach ($match in [regex]::Matches($content, $plainCallPattern)) {
+                $key = $match.Groups[1].Value
+                if ($key -notin $filledLaterKeys -and $reference.ContainsKey($key) -and (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' has a placeholder and gets no value") }
+            }
+            foreach ($match in [regex]::Matches($content, $formatCallPattern)) {
+                $key = $match.Groups[1].Value + $match.Groups[2].Value
+                if ($reference.ContainsKey($key) -and -not (Get-FormatIndices $reference[$key])) { $problems.Add("${relative}: '$key' gets a value and has no placeholder") }
+            }
         }
         if ($project.Dir -eq 'WSLCC.Core' -and $file.Name -notin $coreAllowedFiles) {
             $lineNumber = 0

@@ -103,7 +103,7 @@ public sealed partial class MiniPanelViewModel : ObservableObject
             SummaryText = L.GetFormat("MiniPanel.Summary", running, Containers.Count - running);
             StatusText = string.Empty;
             HasStatus = false;
-            _ = WSLCC.App.Services.ContainerIconLoader.ApplyIconsAsync(Containers.ToList());
+            _ = ContainerItemViewModel.LoadIconsAsync([.. Containers]);
         }
         catch (Exception ex)
         {
@@ -275,12 +275,12 @@ public sealed partial class MiniPanelViewModel : ObservableObject
         }
     }
 
-    public Task StartAsync(ContainerItemViewModel item) => RunAsync(item, "start", _containers.StartAsync);
-    public Task StopAsync(ContainerItemViewModel item) => RunAsync(item, "stop", _containers.StopAsync);
-    public Task RestartAsync(ContainerItemViewModel item) => RunAsync(item, "restart", _containers.RestartAsync);
+    public Task StartAsync(ContainerItemViewModel item) => RunAsync(item, "MiniPanel.Done.start", _containers.StartAsync);
+    public Task StopAsync(ContainerItemViewModel item) => RunAsync(item, "MiniPanel.Done.stop", _containers.StopAsync);
+    public Task RestartAsync(ContainerItemViewModel item) => RunAsync(item, "MiniPanel.Done.restart", _containers.RestartAsync);
 
     private async Task RunAsync(
-        ContainerItemViewModel item, string action, Func<string, CancellationToken, Task> operation)
+        ContainerItemViewModel item, string doneKey, Func<string, CancellationToken, Task> operation)
     {
         if (_isBusy) return;
         _isBusy = true;
@@ -290,7 +290,7 @@ public sealed partial class MiniPanelViewModel : ObservableObject
         {
             await operation(item.Source.Name, default);
             await LoadAsync();
-            StatusText = L.GetFormat($"MiniPanel.Done.{action}", item.Name);
+            StatusText = L.GetFormat(doneKey, item.Name);
             HasStatus = true;
         }
         catch (Exception ex)

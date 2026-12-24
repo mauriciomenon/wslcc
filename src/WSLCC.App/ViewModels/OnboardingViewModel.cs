@@ -71,9 +71,18 @@ public partial class OnboardingViewModel : ObservableObject
         VersionText = string.Empty;
         HealthText = string.Empty;
         RebootHintText = string.Empty;
-        RefreshCommand = new AsyncRelayCommand(RefreshAsync);
-        EnableComponentsCommand = new AsyncRelayCommand(EnableComponentsAsync);
-        InstallCommand = new AsyncRelayCommand(InstallAsync);
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
+        EnableComponentsCommand = new AsyncRelayCommand(EnableComponentsAsync, () => !IsBusy && !ComponentsEnabled);
+        // Also with a component that is off: wsl --install turns on what it needs.
+        InstallCommand = new AsyncRelayCommand(InstallAsync, () => !IsBusy && !PackageInstalled);
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        // The state of the components is set before the end of each operation, so this one notification covers it.
+        RefreshCommand.NotifyCanExecuteChanged();
+        EnableComponentsCommand.NotifyCanExecuteChanged();
+        InstallCommand.NotifyCanExecuteChanged();
     }
 
     public AsyncRelayCommand RefreshCommand { get; }
@@ -110,7 +119,8 @@ public partial class OnboardingViewModel : ObservableObject
         ComponentsEnabled = state.Features.All(f => f.Enabled);
         PackageInstalled = state.Health.PackagePresent;
         RebootRequired = state.RebootRequired;
-        ReadyToUse = state.Stage is WslcLifecycleStage.Running or WslcLifecycleStage.Installed;
+        // Installed alone is not enough: it is the stage of a session manager that does not answer.
+        ReadyToUse = state.Stage is WslcLifecycleStage.Running;
 
         VersionText = string.IsNullOrEmpty(state.InstalledVersion)
             ? L.Get("Settings.WslcNotDetected")

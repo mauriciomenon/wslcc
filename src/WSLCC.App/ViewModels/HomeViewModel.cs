@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -267,36 +268,18 @@ public partial class HomeViewModel : ObservableObject
     private void BuildGuidance(string message)
     {
         GuidanceSteps.Clear();
-        var text = message ?? "";
-        var missingWslc = text.Contains("无法识别的命令", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("not recognized", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("not found", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("未找到 wslc", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("wslc.exe", StringComparison.OrdinalIgnoreCase);
-        var networkIssue = text.Contains("网络", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("超时", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("timeout", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("拒绝", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("refused", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("E_UNEXPECTED", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("灾难性故障", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("catastrophic", StringComparison.OrdinalIgnoreCase);
-
-        GuidanceSteps.Add(missingWslc
+        GuidanceSteps.Add(WslcErrorText.IsWslcMissing(message)
             ? L.Get("Home.GuidanceMissingWslc")
             : L.Get("Home.GuidanceConfirmWslc"));
 
         GuidanceSteps.Add(L.Get("Home.GuidanceStartSession"));
 
-        var reparse = text.Contains("800701c0", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("不受信任的装入点", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("untrusted mount point", StringComparison.OrdinalIgnoreCase);
-        if (reparse || WslcStorageLocations.DetectReparsePoints().Count > 0)
+        if (WslcErrorText.IsJunctionRefused(message) || WslcStorageLocations.DetectReparsePoints().Count > 0)
         {
             GuidanceSteps.Add(L.Get("Home.GuidanceReparse"));
         }
 
-        if (networkIssue)
+        if (WslcErrorText.MayBeNetwork(message))
         {
             GuidanceSteps.Add(L.Get("Home.GuidanceNetwork"));
             var tunInterfaces = WslcNetworkDiagnostics.DetectProxyTunInterfaces();

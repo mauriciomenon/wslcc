@@ -332,7 +332,7 @@ public partial class SettingsViewModel : ObservableObject
         UpgradeWslCommand = new AsyncRelayCommand(UpgradeWslAsync);
         RefreshDatabaseStatsCommand = new AsyncRelayCommand(RefreshDatabaseStatsAsync);
         OpenDataManagementCommand = new RelayCommand(OpenDataManagement);
-        RerunOnboardingCommand = new RelayCommand(RerunOnboarding);
+        RerunOnboardingCommand = new AsyncRelayCommand(RerunOnboardingAsync);
         ResetMirrorCommand = new RelayCommand(ResetMirror);
         ResetSessionDefaultsCommand = new RelayCommand(ResetSessionDefaults);
         OpenSettingsFileCommand = new RelayCommand(OpenSettingsFile);
@@ -388,8 +388,7 @@ public partial class SettingsViewModel : ObservableObject
     partial void OnStartupEnabledChanged(bool value)
     {
         OnPropertyChanged(nameof(StartupSummary));
-        if (_suppressAutoSave) return;
-        _ = RunAutoSaveAsync(async () =>
+        AutoSave(async () =>
         {
             var ok = await Task.Run(() => _host.Startup.SetEnabled(value));
             if (!ok) throw new InvalidOperationException(L.Get("Settings.StartupRegistryFailed"));
@@ -444,8 +443,11 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (value < 0) return;
         OnPropertyChanged(nameof(AppearanceSummary));
-        if (_suppressAutoSave) return;
-        _ = ApplyBackdropStyleAsync(value);
+        AutoSave(async () =>
+        {
+            await _host.Settings.SetBackdropStyleAsync(value);
+            global::WSLCC_App.App.Main?.ApplyBackdropStyle(value);
+        });
     }
 
     partial void OnLanguageChanged(string value)
@@ -458,8 +460,11 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrEmpty(value)) return;
         OnPropertyChanged(nameof(AppearanceSummary));
-        if (_suppressAutoSave) return;
-        _ = ApplyThemeAsync(value);
+        AutoSave(async () =>
+        {
+            await _host.Settings.SetThemeAsync(value);
+            global::WSLCC_App.App.ApplyTheme(value);
+        });
     }
 
     partial void OnRegistryMirrorChanged(string value)
@@ -483,55 +488,11 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             await save();
-            NotifyAutoSaved();
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
             global::WSLCC_App.App.WriteLog($"设置自动保存失败：{ex}");
-        }
-    }
-
-    private void NotifyAutoSaved()
-    {
-        SaveMessage = L.Get("Settings.Saved");
-        HasSaveMessage = true;
-    }
-
-    public async Task ApplyThemeAsync(string theme)
-    {
-        if (_suppressAutoSave) return;
-        HasError = false;
-        try
-        {
-            await _host.Settings.SetThemeAsync(theme);
-            global::WSLCC_App.App.ApplyTheme(theme);
-            SaveMessage = L.Get("Settings.AppearanceApplied");
-            HasSaveMessage = true;
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
-    }
-
-    public async Task ApplyBackdropStyleAsync(int style)
-    {
-        if (_suppressAutoSave) return;
-        HasError = false;
-        try
-        {
-            await _host.Settings.SetBackdropStyleAsync(style);
-            global::WSLCC_App.App.Main?.ApplyBackdropStyle(style);
-            SaveMessage = L.Get("Settings.AppearanceApplied");
-            HasSaveMessage = true;
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
         }
     }
 
@@ -581,8 +542,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -633,115 +593,33 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private async Task EnableComponentsAsync()
-    {
-        if (IsProvisioningBusy) return;
-        IsProvisioningBusy = true;
-        HasError = false;
-        try
-        {
-            var progress = new Progress<string>(p => ProvisioningMessage = p);
-            var result = await _host.Provisioning.EnableComponentsAsync(progress);
-            ProvisioningMessage = result.Message;
-            if (!result.Success)
-            {
-                ErrorMessage = result.Message;
-                HasError = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
-        finally
-        {
-            IsProvisioningBusy = false;
-        }
-        await RefreshProvisioningAsync(includeLatestVersion: false);
-    }
+    private Task EnableComponentsAsync()
+        => RunProvisioningAsync(progress => _host.Provisioning.EnableComponentsAsync(progress));
 
-    private async Task InstallWslAsync()
-    {
-        if (IsProvisioningBusy) return;
-        IsProvisioningBusy = true;
-        HasError = false;
-        try
-        {
-            var progress = new Progress<string>(p => ProvisioningMessage = p);
-            var result = await _host.Provisioning.InstallAsync(enableComponents: false, progress);
-            ProvisioningMessage = result.Message;
-            if (!result.Success)
-            {
-                ErrorMessage = result.Message;
-                HasError = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
-        finally
-        {
-            IsProvisioningBusy = false;
-        }
-        await RefreshProvisioningAsync(includeLatestVersion: false);
-    }
+    private Task InstallWslAsync()
+        => RunProvisioningAsync(progress => _host.Provisioning.InstallAsync(enableComponents: false, progress));
 
-    private async Task UpgradeWslAsync()
-    {
-        if (IsProvisioningBusy) return;
-        IsProvisioningBusy = true;
-        HasError = false;
-        try
-        {
-            var progress = new Progress<string>(p => ProvisioningMessage = p);
-            var result = await _host.Provisioning.UpgradeAsync(progress);
-            ProvisioningMessage = result.Message;
-            if (!result.Success)
-            {
-                ErrorMessage = result.Message;
-                HasError = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
-        finally
-        {
-            IsProvisioningBusy = false;
-        }
-        await RefreshProvisioningAsync(includeLatestVersion: false);
-    }
+    private Task UpgradeWslAsync() => RunProvisioningAsync(progress => _host.Provisioning.UpgradeAsync(progress));
 
-    public async Task UninstallWslAsync(bool removeData)
+    public Task UninstallWslAsync(bool removeData)
+        => RunProvisioningAsync(progress => _host.Provisioning.UninstallAsync(removeData, progress));
+
+    private async Task RunProvisioningAsync(Func<IProgress<string>, Task<ProvisioningResult>> operation)
     {
         if (IsProvisioningBusy) return;
         IsProvisioningBusy = true;
         HasError = false;
+        HasSaveMessage = false;
         try
         {
-            var progress = new Progress<string>(p => ProvisioningMessage = p);
-            var result = await _host.Provisioning.UninstallAsync(removeData, progress);
-            ProvisioningMessage = result.Message;
-            if (result.Success)
-            {
-                SaveMessage = result.Message;
-                HasSaveMessage = true;
-            }
-            else
-            {
-                ErrorMessage = result.Message;
-                HasError = true;
-            }
+            var result = await operation(new Progress<string>(text => ProvisioningMessage = text));
+            // In the bar at the top: the line below the buttons goes back to the health of wslc, read again below.
+            if (result.Success) ShowDone(result.Message);
+            else ShowError(result.Message);
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -753,9 +631,9 @@ public partial class SettingsViewModel : ObservableObject
     private static void OpenDataManagement()
         => global::WSLCC_App.App.Main?.NavigateToDataManagement();
 
-    private static void RerunOnboarding()
+    private static async Task RerunOnboardingAsync()
     {
-        global::WSLCC_App.App.ResetOnboarding();
+        await global::WSLCC_App.App.ResetOnboardingAsync();
         global::WSLCC_App.App.ShowOnboarding();
     }
 
@@ -808,8 +686,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -831,7 +708,7 @@ public partial class SettingsViewModel : ObservableObject
                 try
                 {
                     var info = new FileInfo(_host.Database.DatabasePath);
-                    return info.Exists ? FormatFileSize(info.Length) : "0 B";
+                    return UsageText.Memory(info.Exists ? info.Length : 0);
                 }
                 catch
                 {
@@ -849,8 +726,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -866,13 +742,11 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             await _host.Audit.ClearAsync();
-            SaveMessage = L.Get("Settings.AuditCleared");
-            HasSaveMessage = true;
+            ShowDone(L.Get("Settings.AuditCleared"));
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
         finally
         {
@@ -897,8 +771,7 @@ public partial class SettingsViewModel : ObservableObject
         BindingAddress = string.Empty;
         HostLoopback = string.Empty;
         CredentialStore = "wincred";
-        SaveMessage = L.Get("Settings.SessionDefaultsRestored");
-        HasSaveMessage = true;
+        ShowDone(L.Get("Settings.SessionDefaultsRestored"));
     }
 
     private void OpenSettingsFile() => ShowInExplorer(_host.SettingsFile.FilePath);
@@ -915,8 +788,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
         }
     }
 
@@ -944,14 +816,12 @@ public partial class SettingsViewModel : ObservableObject
                 BindingAddress.Trim(),
                 HostLoopback.Trim(),
                 CredentialStore));
-            _host.Runner.Session = await global::WSLCC_App.App.ResolveSessionNameAsync(name);
-            SaveMessage = L.Get("Settings.SessionSavedRestart");
-            HasSaveMessage = true;
+            _host.Runner.Session = await _host.System.FindSessionAsync(name);
+            ShowDone(L.Get("Settings.SessionSavedRestart"));
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            ShowError(ex.Message);
             global::WSLCC_App.App.WriteLog($"设置保存失败：{ex}");
         }
         finally
@@ -960,11 +830,17 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private static string FormatFileSize(long bytes)
+    // Shown in a bar at the top of the page, for what the user asked for with a button. A switch that saves itself
+    // shows its new position and needs no message.
+    private void ShowDone(string message)
     {
-        if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
-        if (bytes < 1024L * 1024 * 1024) return $"{bytes / (1024.0 * 1024):F2} MB";
-        return $"{bytes / (1024.0 * 1024 * 1024):F2} GB";
+        SaveMessage = message;
+        HasSaveMessage = true;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorMessage = message;
+        HasError = true;
     }
 }

@@ -12,8 +12,10 @@ public sealed class BulkObservableCollection<T> : ObservableCollection<T>
 {
     public void ReplaceAll(IEnumerable<T> items)
     {
+        // Read before the list is emptied: the new content may be made from the old one.
+        var content = items.ToList();
         Items.Clear();
-        foreach (var item in items)
+        foreach (var item in content)
             Items.Add(item);
 
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));

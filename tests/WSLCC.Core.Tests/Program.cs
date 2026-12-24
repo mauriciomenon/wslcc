@@ -206,9 +206,9 @@ internal static class RunnerTests
 
     public static void FindsErrorCodeWithoutLabel()
     {
-        Check.Equal("WSLC_E_CONTAINER_NOT_FOUND", WslcRunner.ExtractErrorCode(PortugueseFailure), "translated label");
-        Check.Equal("WSLC_E_IMAGE_NOT_FOUND", WslcRunner.ExtractErrorCode("Error code: WSLC_E_IMAGE_NOT_FOUND"), "English label");
-        Check.True(WslcRunner.ExtractErrorCode("no code here") is null, "text without a code");
+        Check.Equal("WSLC_E_CONTAINER_NOT_FOUND", WslcErrorText.ExtractCode(PortugueseFailure), "translated label");
+        Check.Equal("WSLC_E_IMAGE_NOT_FOUND", WslcErrorText.ExtractCode("Error code: WSLC_E_IMAGE_NOT_FOUND"), "English label");
+        Check.True(WslcErrorText.ExtractCode("no code here") is null, "text without a code");
         Check.Equal("wslc exit code 3", WslcRunner.CreateFailure(3, " ").Message, "message when wslc printed nothing");
     }
 
@@ -220,7 +220,7 @@ internal static class RunnerTests
         Check.True(WslcRunner.IsFailure(0, "Codigo de erro: WSLC_E_IMAGE_NOT_FOUND"), "a wslc code after a translated label");
         Check.Equal(
             "WSLC_E_CONTAINER_NOT_FOUND",
-            WslcRunner.ExtractErrorCode("NODE_E_1 nao encontrado. WSLC_E_CONTAINER_NOT_FOUND"),
+            WslcErrorText.ExtractCode("NODE_E_1 nao encontrado. WSLC_E_CONTAINER_NOT_FOUND"),
             "code of a message that also has the name NODE_E_1");
     }
 }

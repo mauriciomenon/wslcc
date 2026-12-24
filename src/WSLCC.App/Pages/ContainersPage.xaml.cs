@@ -345,8 +345,21 @@ public sealed partial class ContainersPage : Page
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot,
         };
-        // The image is the only field a container cannot be created without.
-        imageBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(imageBox.Text);
+        // The image is the only field a container cannot be created without. A command with an open quote is not the
+        // one that was meant.
+        void Check()
+        {
+            string? problem = null;
+            try { WSLCC.Core.Cli.CommandLine.Split(commandBox.Text); }
+            catch (InvalidDataException ex) { problem = ex.Message; }
+            commandBox.Description = problem;
+            dialog.IsPrimaryButtonEnabled = problem is null && !string.IsNullOrWhiteSpace(imageBox.Text);
+        }
+        imageBox.TextChanged += (_, _) => Check();
+        commandBox.TextChanged += (_, _) => Check();
+        // A container that is removed when it ends has nothing to restart, and wslc refuses the two options together.
+        autoRemove.Checked += (_, _) => { restartBox.SelectedIndex = 0; restartBox.IsEnabled = false; };
+        autoRemove.Unchecked += (_, _) => restartBox.IsEnabled = true;
 
         if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return null;
 

@@ -8,6 +8,12 @@ using WSLCC_App;
 
 namespace WSLCC.App.ViewModels;
 
+internal static class ResultText
+{
+    /// <summary>The database keeps the result in English.</summary>
+    public static string Of(string result) => result == "success" ? L.Get("Result.success") : L.Get("Result.failure");
+}
+
 public sealed partial class AuditLogItemViewModel : ObservableObject
 {
     public AuditLogEntry Source { get; }
@@ -25,7 +31,7 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public string Detail => Source.Detail ?? string.Empty;
 
-    public string Result => L.Get($"Result.{Source.Result}");
+    public string Result => ResultText.Of(Source.Result);
 
     public string DurationText => Source.DurationMs is { } duration ? $"{duration} ms" : string.Empty;
 }
@@ -43,7 +49,7 @@ public sealed partial class PullHistoryItemViewModel : ObservableObject
 
     public string ImageRef => Source.ImageRef;
 
-    public string Status => L.Get($"Result.{Source.Status}");
+    public string Status => ResultText.Of(Source.Status);
 
     public string Error => Source.Error ?? string.Empty;
 }
@@ -61,6 +67,13 @@ public partial class ActivityViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasPullEntries { get; set; }
+
+    /// <summary>False until the first read ends: the page does not say "empty" before it knows.</summary>
+    [ObservableProperty]
+    public partial bool IsAuditEmpty { get; set; }
+
+    [ObservableProperty]
+    public partial bool ArePullsEmpty { get; set; }
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
@@ -94,12 +107,14 @@ public partial class ActivityViewModel : ObservableObject
             foreach (var entry in audits)
                 AuditEntries.Add(new AuditLogItemViewModel(entry));
             HasAuditEntries = AuditEntries.Count > 0;
+            IsAuditEmpty = !HasAuditEntries;
 
             var pulls = await _host.History.QueryPullsAsync(100);
             PullEntries.Clear();
             foreach (var entry in pulls)
                 PullEntries.Add(new PullHistoryItemViewModel(entry));
             HasPullEntries = PullEntries.Count > 0;
+            ArePullsEmpty = !HasPullEntries;
         }
         catch (Exception ex)
         {

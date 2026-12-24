@@ -139,16 +139,17 @@ public partial class DataManagementViewModel : ObservableObject
 
     private void SetResult(DataOperationResult result)
     {
+        // The details say which session or folder it was, and matter most when the operation failed.
+        var text = string.Join(Environment.NewLine, result.Details.Prepend(result.Message));
         if (result.Success)
         {
-            Message = result.Message + (result.Details.Count > 0
-                ? Environment.NewLine + string.Join(Environment.NewLine, result.Details)
-                : string.Empty);
+            Message = text;
             HasMessage = true;
         }
         else
         {
-            ErrorMessage = result.Message;
+            HasMessage = false;
+            ErrorMessage = text;
             HasError = true;
         }
     }

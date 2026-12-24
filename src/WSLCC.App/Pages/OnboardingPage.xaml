@@ -134,12 +134,10 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button
                                 Command="{x:Bind ViewModel.EnableComponentsCommand}"
-                                Content="{loc:Tr Key=Settings.EnableComponents}"
-                                IsEnabled="{x:Bind ViewModel.ComponentsEnabled, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                Content="{loc:Tr Key=Settings.EnableComponents}" />
                             <Button
                                 Command="{x:Bind ViewModel.InstallCommand}"
-                                Content="{loc:Tr Key=Onboarding.InstallButton}"
-                                IsEnabled="{x:Bind ViewModel.PackageInstalled, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                Content="{loc:Tr Key=Onboarding.InstallButton}" />
                             <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=Settings.WslcActionRecheck}" />
                         </StackPanel>
                     </StackPanel>

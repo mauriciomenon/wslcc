@@ -175,11 +175,11 @@ public partial class App : Application
         Main?.DispatcherQueue.TryEnqueue(() => Main?.ShowAndActivate());
     }
 
-    public static void ResetOnboarding()
+    public static async Task ResetOnboardingAsync()
     {
         try
         {
-            _ = WslcHost.Default.Settings.SetOnboardingCompletedAsync(false);
+            await WslcHost.Default.Settings.SetOnboardingCompletedAsync(false);
         }
         catch (Exception ex)
         {
@@ -211,30 +211,15 @@ public partial class App : Application
         try
         {
             var session = await WslcHost.Default.Settings.GetSessionConfigAsync().ConfigureAwait(false);
-            WslcHost.Default.Runner.Session = await ResolveSessionNameAsync(session.Name).ConfigureAwait(false);
+            var found = await WslcHost.Default.System.FindSessionAsync(session.Name).ConfigureAwait(false);
+            if (found is null && !string.IsNullOrWhiteSpace(session.Name))
+                WriteLog($"会话 '{session.Name}' 不存在，回退到 wslc 默认会话。");
+            WslcHost.Default.Runner.Session = found;
         }
         catch (Exception ex)
         {
             WriteLog($"应用会话配置失败：{ex}");
         }
-    }
-
-    /// <summary>The configured session when it exists; null means the default session of wslc.</summary>
-    internal static async Task<string?> ResolveSessionNameAsync(string configuredName)
-    {
-        if (string.IsNullOrWhiteSpace(configuredName)) return null;
-        try
-        {
-            var sessions = await WslcHost.Default.System.ListSessionsAsync().ConfigureAwait(false);
-            if (sessions.Any(s => s.Name.Equals(configuredName, StringComparison.OrdinalIgnoreCase)))
-                return configuredName;
-            WriteLog($"会话 '{configuredName}' 不存在，回退到 wslc 默认会话。");
-        }
-        catch (Exception ex)
-        {
-            WriteLog($"校验会话 '{configuredName}' 失败，回退到默认会话：{ex}");
-        }
-        return null;
     }
 
     private static async Task MigrateLegacyComposeAsync()

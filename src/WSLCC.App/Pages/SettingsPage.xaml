@@ -27,16 +27,26 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!--  仅在出错时显示，正常情况下不占任何顶部空间  -->
-        <InfoBar
-            x:Name="ErrorBar"
-            Margin="32,12,32,0"
-            IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error"
-            Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}"
-            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+        <!--  仅在需要时显示，正常情况下不占任何顶部空间  -->
+        <StackPanel>
+            <InfoBar
+                x:Name="ErrorBar"
+                Margin="32,12,32,0"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error"
+                Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+            <InfoBar
+                Margin="32,12,32,0"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasSaveMessage, Mode=TwoWay}"
+                Message="{x:Bind ViewModel.SaveMessage, Mode=OneWay}"
+                Severity="Success"
+                Title="{loc:Tr Key=HomePage.StatusInfoBar.Title}"
+                Visibility="{x:Bind ViewModel.HasSaveMessage, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
 
         <!--  首页：分组的 SettingsCard 入口  -->
         <ScrollViewer

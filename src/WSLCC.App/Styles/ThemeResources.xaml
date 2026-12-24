@@ -20,10 +20,11 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PanelTileBackgroundBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="PanelTileStrokeBrush" Color="#FFFFFFFF" />
-            <SolidColorBrush x:Key="PanelDividerBrush" Color="#FFFFFFFF" />
-            <SolidColorBrush x:Key="PanelTileHoverBrush" Color="#33FFFFFF" />
-            <SolidColorBrush x:Key="PanelTilePressedBrush" Color="#4CFFFFFF" />
+            <!--  The colours of the contrast theme that the user chose: a light one has black text on white.  -->
+            <SolidColorBrush x:Key="PanelTileStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="PanelDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="PanelTileHoverBrush" Opacity="0.2" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="PanelTilePressedBrush" Opacity="0.3" Color="{ThemeResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

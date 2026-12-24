@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -119,12 +120,16 @@ public partial class ContainersViewModel : ObservableObject
 
     private bool _hasLoadedOnce;
 
+    // The newest listing wins: an operation and the user may ask for one while another is on its way.
+    private int _lastLoad;
+
     public async Task LoadAsync() => await LoadAsync(forceFull: false);
 
     public async Task LoadAsync(bool forceFull)
     {
         // 首次进入或用户主动刷新才显示骨架屏；从其它页面返回时走软刷新，
         // 保留现有列表与滚动位置，只更新数据，避免闪一下加载中。
+        var load = ++_lastLoad;
         var fullRefresh = forceFull || !_hasLoadedOnce;
         if (fullRefresh) IsLoading = true;
         HasError = false;
@@ -155,10 +160,12 @@ public partial class ContainersViewModel : ObservableObject
             var snapshotPorts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var snap in await _history.QueryLatestSnapshotsAsync())
             {
+                // The newest listing comes first, and its ports count.
                 if (!string.IsNullOrEmpty(snap.Ports))
-                    snapshotPorts[snap.Name] = snap.Ports;
+                    snapshotPorts.TryAdd(snap.Name, snap.Ports);
             }
 
+            if (load != _lastLoad) return;
             MergeContainers(list, snapshotPorts);
             foreach (var item in Containers)
             {
@@ -167,15 +174,15 @@ public partial class ContainersViewModel : ObservableObject
             }
             HasContainers = Containers.Count > 0;
             _hasLoadedOnce = true;
-            _ = WSLCC.App.Services.ContainerIconLoader.ApplyIconsAsync(Containers.ToList());
+            _ = ContainerItemViewModel.LoadIconsAsync([.. Containers]);
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            if (load == _lastLoad) ShowError(ex);
         }
         finally
         {
-            if (fullRefresh) IsLoading = false;
+            if (load == _lastLoad) IsLoading = false;
         }
     }
 
@@ -362,10 +369,7 @@ public partial class ContainersViewModel : ObservableObject
 
     private void CheckReparseWarning(string message)
     {
-        var text = message ?? "";
-        var reparse = text.Contains("800701c0", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("不受信任的装入点", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("untrusted mount point", StringComparison.OrdinalIgnoreCase);
+        var reparse = WslcErrorText.IsJunctionRefused(message);
         var paths = reparse
             ? WslcStorageLocations.DetectReparsePoints()
             : [];
@@ -385,16 +389,7 @@ public partial class ContainersViewModel : ObservableObject
     {
         HasNetworkWarning = false;
         NetworkWarningText = "";
-        var text = message ?? "";
-        var networkIssue = text.Contains("E_UNEXPECTED", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("灾难性故障", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("catastrophic", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("网络", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("超时", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("timeout", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("拒绝", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("refused", StringComparison.OrdinalIgnoreCase);
-        if (!networkIssue) return;
+        if (!WslcErrorText.MayBeNetwork(message)) return;
         var tunInterfaces = WslcNetworkDiagnostics.DetectProxyTunInterfaces();
         if (tunInterfaces.Count == 0) return;
         HasNetworkWarning = true;

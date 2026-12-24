@@ -84,6 +84,7 @@
                     x:Name="RefreshButton"
                     Style="{StaticResource MiniIconButtonStyle}"
                     Visibility="{x:Bind ViewModel.IsRefreshing, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}"
+                    AutomationProperties.Name="{x:Bind RefreshTooltip}"
                     ToolTipService.ToolTip="{x:Bind RefreshTooltip}"
                     Click="Refresh_Click">
                     <FontIcon FontSize="13" Glyph="&#xE72C;" />
@@ -99,6 +100,7 @@
                     x:Name="SessionStopButton"
                     Style="{StaticResource MiniStopButtonStyle}"
                     Visibility="{x:Bind ViewModel.IsSessionRunning, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                    AutomationProperties.Name="{x:Bind SessionStopTooltip}"
                     ToolTipService.ToolTip="{x:Bind SessionStopTooltip}"
                     Click="SessionToggle_Click">
                     <Button.Resources>
@@ -121,6 +123,7 @@
                     x:Name="SessionStartButton"
                     Style="{StaticResource MiniIconButtonStyle}"
                     Visibility="{x:Bind ViewModel.IsSessionRunning, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}"
+                    AutomationProperties.Name="{x:Bind SessionStartTooltip}"
                     ToolTipService.ToolTip="{x:Bind SessionStartTooltip}"
                     Click="SessionToggle_Click">
                     <FontIcon FontSize="12" Glyph="&#xE768;" />
@@ -140,6 +143,7 @@
                 Width="28" Height="28" Padding="0"
                 VerticalAlignment="Center"
                 HorizontalContentAlignment="Center"
+                AutomationProperties.Name="{loc:Tr Key=MiniPanel.Collapse}"
                 ToolTipService.ToolTip="{loc:Tr Key=MiniPanel.Collapse}"
                 Click="Collapse_Click">
                 <FontIcon FontSize="12" Glyph="&#xE70D;" />

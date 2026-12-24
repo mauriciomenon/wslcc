@@ -1,0 +1,57 @@
+using System.Text.RegularExpressions;
+
+namespace WSLCC.Core.Cli;
+
+/// <summary>
+/// What the text of a failure of wslc says. Messages come in the display language of Windows, so each question knows
+/// the words of the languages seen so far, and an error code decides wherever there is one: it is never translated.
+/// </summary>
+public static partial class WslcErrorText
+{
+    private static readonly string[] FailureWords = ["灾难性故障", "Catastrophic", "错误代码", "Error code"];
+    private static readonly string[] MissingWords = ["无法识别的命令", "not recognized", "not found", "未找到 wslc", "wslc.exe"];
+    private static readonly string[] NetworkWords =
+        ["E_UNEXPECTED", "灾难性故障", "catastrophic", "网络", "超时", "timeout", "拒绝", "refused"];
+
+    // 0x800701C0: Windows does not follow a junction that another user could have made.
+    private static readonly string[] JunctionWords = ["800701c0", "不受信任的装入点", "untrusted mount point"];
+
+    /// <summary>For text of the error stream of a command that ended with exit code 0.</summary>
+    internal static bool IsFailure(string text)
+        => Mentions(text, FailureWords)
+            || text.Split('\n').Any(line => line.TrimStart().StartsWith("error:", StringComparison.OrdinalIgnoreCase))
+            || WslcCodePattern().IsMatch(text);
+
+    /// <summary>wslc could not be started, or it does not know the command.</summary>
+    public static bool IsWslcMissing(string? text) => Mentions(text, MissingWords);
+
+    /// <summary>The network is one of the possible causes.</summary>
+    public static bool MayBeNetwork(string? text) => Mentions(text, NetworkWords);
+
+    /// <summary>wslc refused a data folder because it is, or lies below, a junction or symbolic link.</summary>
+    public static bool IsJunctionRefused(string? text) => Mentions(text, JunctionWords);
+
+    internal static string? ExtractCode(string text)
+    {
+        var labelled = LabelledCodePattern().Match(text);
+        if (labelled.Success) return labelled.Groups[1].Value;
+        // The label before the code is translated ("Código de erro:"). A container named NODE_E_1 looks like a code of
+        // another component, so a code of wslc goes first.
+        var code = WslcCodePattern().Match(text);
+        if (!code.Success) code = AnyCodePattern().Match(text);
+        return code.Success ? code.Value : null;
+    }
+
+    private static bool Mentions(string? text, string[] words)
+        => text is not null && words.Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    [GeneratedRegex(@"(?:错误代码|Error code)\s*[：:]\s*([A-Za-z0-9_]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex LabelledCodePattern();
+
+    [GeneratedRegex(@"\b(?:[A-Z]+_)?E_[A-Z0-9_]+\b")]
+    private static partial Regex AnyCodePattern();
+
+    // WSLC_E_CONTAINER_NOT_FOUND or the name of an HRESULT (E_FAIL). Case matters: "e_shop" in a progress line is a name.
+    [GeneratedRegex(@"\b(?:WSLC_)?E_[A-Z0-9_]+\b")]
+    private static partial Regex WslcCodePattern();
+}

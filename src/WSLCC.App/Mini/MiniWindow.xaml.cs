@@ -59,16 +59,7 @@ public sealed partial class MiniWindow : Window
         _appWindow.SetPresenter(presenter);
         _appWindow.IsShownInSwitchers = false;
 
-        var backdropStyle = 1;
-        try
-        {
-            backdropStyle = WslcHost.Default.Settings.GetBackdropStyleAsync().GetAwaiter().GetResult();
-        }
-        catch
-        {
-        }
-
-        ApplyBackdropStyle(backdropStyle);
+        _ = ApplySavedBackdropAsync();
 
         if (Content is FrameworkElement root)
         {
@@ -104,6 +95,19 @@ public sealed partial class MiniWindow : Window
     }
 
     public void ApplyTheme(string theme) => Panel.RequestedTheme = global::WSLCC_App.MainWindow.ToElementTheme(theme);
+
+    private async Task ApplySavedBackdropAsync()
+    {
+        try
+        {
+            ApplyBackdropStyle(await WslcHost.Default.Settings.GetBackdropStyleAsync());
+        }
+        catch (Exception ex)
+        {
+            global::WSLCC_App.App.WriteLog($"The saved backdrop of the mini panel could not be read: {ex}");
+            ApplyBackdropStyle(1);
+        }
+    }
 
     private int _pendingBackdropStyle = -1;
 
@@ -262,11 +266,14 @@ public sealed partial class MiniWindow : Window
 
     private void DismissFromDrag()
     {
+        // On its way out from here on: a click on the tray icon during the animation shows it again.
+        _state = VisState.Hiding;
         _statsTimer.Stop();
         WindowChrome.PlaceBelowTaskbar(_hwnd);
         var hidden = SlideMath.Hidden(_targetRect, SlideDirection.BottomUp);
         _slider.Animate(hidden, AnimationSettings.Scale(240), easeIn: true, () =>
         {
+            if (_state != VisState.Hiding) return;
             _state = VisState.Hidden;
             _appWindow.Hide();
             _appWindow.MoveAndResize(_targetRect);

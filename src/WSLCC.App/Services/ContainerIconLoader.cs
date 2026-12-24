@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
-using WSLCC.App.ViewModels;
 
 namespace WSLCC.App.Services;
 
@@ -35,26 +34,6 @@ internal static class ContainerIconLoader
         catch
         {
             return null;
-        }
-    }
-
-    /// <summary>Finds the icon of each container that publishes a web page and has none yet.</summary>
-    public static async Task ApplyIconsAsync(IReadOnlyList<ContainerItemViewModel> items)
-    {
-        var icons = ContainerIconService.Shared;
-        foreach (var item in items)
-        {
-            if (!item.ShouldResolveIcon() || item.WebUrl is not { } url) continue;
-            try
-            {
-                var path = icons.TryGetCached(url) ?? await icons.ResolveAsync(url);
-                item.ApplyIcon(path is null ? null : await LoadAsync(path));
-            }
-            catch (Exception ex)
-            {
-                global::WSLCC_App.App.WriteLog($"容器图标解析失败（{item.Name}）：{ex}");
-                item.ApplyIcon(null);
-            }
         }
     }
 }

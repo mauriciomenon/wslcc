@@ -1,4 +1,4 @@
-# 获取 Microsoft.WSL.Containers SDK 包到本地 NuGet 源。
+﻿# 获取 Microsoft.WSL.Containers SDK 包到本地 NuGet 源。
 # 该包仅随 microsoft/WSL 的 GitHub Release 发布，不在 nuget.org 上，
 # 因此需要显式下载后由 nuget.config 中的 wsl-containers 本地源提供。
 param(
