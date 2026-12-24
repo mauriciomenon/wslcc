@@ -2,7 +2,7 @@ name: Build & Publish
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, 'v*-dev' ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, dev ]
@@ -32,9 +32,11 @@ jobs:
       - name: Compute version
         id: version
         shell: powershell
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          if ($tag -match '^v[0-9]') { $ver = $tag.Substring(1) } else { $ver = "0.1.0" }
+          # Only the numbers: the installer refuses "1.11.0-dev", which is what a development branch gives.
+          if ($env:REF_NAME -match '^v(\d+\.\d+\.\d+)') { $ver = $Matches[1] } else { $ver = "0.1.0" }
           Add-Content -Path $env:GITHUB_OUTPUT -Value "ver=$ver"
           Write-Output "version=$ver"
 
