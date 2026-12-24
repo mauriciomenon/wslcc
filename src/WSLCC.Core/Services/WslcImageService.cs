@@ -58,44 +58,18 @@ public sealed class WslcImageService : IWslcImageService
         args.Add(imageRef);
         try
         {
-            await _runner.RunStreamingAsync(args, progress, ct).ConfigureAwait(false);
-            await SafeRecordAsync(async () =>
-            {
-                await _audit.RecordAsync("image", "pull", imageRef, true, durationMs: ElapsedMs(started)).ConfigureAwait(false);
-                await _history.RecordPullAsync(imageRef, true, null, started, DateTimeOffset.Now).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            await AuditedAsync(_audit, "image", "pull", imageRef, () => _runner.RunStreamingAsync(args, progress, ct)).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (ex is not OperationCanceledException)
-            {
-                await SafeRecordAsync(async () =>
-                {
-                    await _audit.RecordAsync("image", "pull", imageRef, false, ex.Message, ElapsedMs(started)).ConfigureAwait(false);
-                    await _history.RecordPullAsync(imageRef, false, ex.Message, started, DateTimeOffset.Now).ConfigureAwait(false);
-                }).ConfigureAwait(false);
-            }
+            await SafeRecordAsync(() => _history.RecordPullAsync(imageRef, false, ex.Message, started, DateTimeOffset.Now)).ConfigureAwait(false);
             throw;
         }
+        await SafeRecordAsync(() => _history.RecordPullAsync(imageRef, true, null, started, DateTimeOffset.Now)).ConfigureAwait(false);
     }
 
-    public async Task DeleteAsync(string imageRef, CancellationToken ct = default)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            await _runner.RunAsync(["rmi", imageRef], ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync("image", "delete", imageRef, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-            {
-                await SafeRecordAsync(() => _audit.RecordAsync("image", "delete", imageRef, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            }
-            throw;
-        }
-    }
+    public Task DeleteAsync(string imageRef, CancellationToken ct = default)
+        => AuditedAsync(_audit, "image", "delete", imageRef, () => _runner.RunAsync(["rmi", imageRef], ct: ct));
 
     private static ImageItem Parse(JsonElement e)
     {

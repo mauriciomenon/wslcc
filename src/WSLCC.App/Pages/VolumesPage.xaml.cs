@@ -23,42 +23,21 @@ public sealed partial class VolumesPage : Page
     private async void VolumeAction_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: VolumeItemViewModel volume }) return;
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("VolumesPage.DeleteVolumeTitle"),
-            Content = L.GetFormat("VolumesPage.DeleteVolumeConfirm", volume.Source.Name),
-            PrimaryButtonText = L.Get("VolumesPage.DeleteAction"),
-            CloseButtonText = L.Get("VolumesPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("VolumesPage.DeleteVolumeTitle"),
+            L.GetFormat("VolumesPage.DeleteVolumeConfirm", volume.Source.Name),
+            L.Get("VolumesPage.DeleteAction")))
             await ViewModel.DeleteAsync(volume);
     }
 
     private async void Prune_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("Prune.ConfirmTitle"),
-            Content = L.Get("Prune.VolumesConfirm"),
-            PrimaryButtonText = L.Get("VolumesPage.DeleteAction"),
-            CloseButtonText = L.Get("VolumesPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(XamlRoot, L.Get("Prune.ConfirmTitle"), L.Get("Prune.VolumesConfirm"), L.Get("VolumesPage.DeleteAction"))) return;
         var output = await ViewModel.PruneAsync();
         // Null: the prune failed and the error bar says why.
         if (output is null) return;
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("Prune.ConfirmTitle"),
-            Content = string.IsNullOrWhiteSpace(output) ? L.GetFormat("Prune.ResultFormat", 0) : output,
-            CloseButtonText = L.Get("VolumesPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
+        await Dialogs.ShowInfoAsync(
+            XamlRoot, L.Get("Prune.ConfirmTitle"),
+            string.IsNullOrWhiteSpace(output) ? L.GetFormat("Prune.ResultFormat", 0) : output);
     }
 }

@@ -13,7 +13,6 @@ public interface INetworkService
     Task RemoveAsync(string name, bool force = false, CancellationToken ct = default);
     Task ConnectAsync(string network, string container, IReadOnlyList<string> aliases, string? ip, CancellationToken ct = default);
     Task DisconnectAsync(string network, string container, bool force = false, CancellationToken ct = default);
-    Task<string> PruneAsync(CancellationToken ct = default);
     Task<string> InspectAsync(string name, CancellationToken ct = default);
 }
 
@@ -50,7 +49,7 @@ public sealed class WslcNetworkService : INetworkService
         if (ipv6 && await _capabilities.SupportsAsync(WslcFeature.NetworkIpv6, ct).ConfigureAwait(false))
             args.Add("--ipv6");
         args.Add(name);
-        await ExecuteAsync(args, "network", "create", name, ct).ConfigureAwait(false);
+        await ExecuteAsync(args, "create", name, ct).ConfigureAwait(false);
     }
 
     public async Task RemoveAsync(string name, bool force = false, CancellationToken ct = default)
@@ -58,7 +57,7 @@ public sealed class WslcNetworkService : INetworkService
         var args = force
             ? new List<string> { "network", "rm", "-f", name }
             : ["network", "rm", name];
-        await ExecuteAsync(args, "network", "remove", name, ct).ConfigureAwait(false);
+        await ExecuteAsync(args, "remove", name, ct).ConfigureAwait(false);
     }
 
     public async Task ConnectAsync(string network, string container, IReadOnlyList<string> aliases, string? ip, CancellationToken ct = default)
@@ -68,7 +67,7 @@ public sealed class WslcNetworkService : INetworkService
         if (!string.IsNullOrWhiteSpace(ip)) { args.Add("--ip"); args.Add(ip.Trim()); }
         args.Add(network);
         args.Add(container);
-        await ExecuteAsync(args, "network", "connect", $"{network}/{container}", ct).ConfigureAwait(false);
+        await ExecuteAsync(args, "connect", $"{network}/{container}", ct).ConfigureAwait(false);
     }
 
     public async Task DisconnectAsync(string network, string container, bool force = false, CancellationToken ct = default)
@@ -77,45 +76,14 @@ public sealed class WslcNetworkService : INetworkService
         if (force) args.Add("-f");
         args.Add(network);
         args.Add(container);
-        await ExecuteAsync(args, "network", "disconnect", $"{network}/{container}", ct).ConfigureAwait(false);
-    }
-
-    public async Task<string> PruneAsync(CancellationToken ct = default)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            var output = await _runner.RunAsync(["network", "prune", "-f"], ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync("network", "prune", "unused", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-            return string.Join(Environment.NewLine,
-                output.Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0));
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-                await SafeRecordAsync(() => _audit.RecordAsync("network", "prune", "unused", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            throw;
-        }
+        await ExecuteAsync(args, "disconnect", $"{network}/{container}", ct).ConfigureAwait(false);
     }
 
     public Task<string> InspectAsync(string name, CancellationToken ct = default)
         => _runner.RunAsync(["network", "inspect", name], ct: ct);
 
-    private async Task ExecuteAsync(IReadOnlyList<string> args, string category, string action, string target, CancellationToken ct)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            await _runner.RunAsync(args, ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync(category, action, target, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-                await SafeRecordAsync(() => _audit.RecordAsync(category, action, target, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            throw;
-        }
-    }
+    private Task ExecuteAsync(IReadOnlyList<string> args, string action, string target, CancellationToken ct)
+        => AuditedAsync(_audit, "network", action, target, () => _runner.RunAsync(args, ct: ct));
 
     private static NetworkItem Parse(JsonElement e)
         => new(
@@ -128,7 +96,6 @@ public sealed class WslcNetworkService : INetworkService
             JsonGet(e, "Internal", "internal") ?? "",
             JsonGet(e, "Labels", "labels") ?? "",
             JsonGet(e, "CreatedAt", "createdAt"));
-
 }
 
 public interface IWslcPruneService
@@ -163,21 +130,7 @@ public sealed class WslcPruneService : IWslcPruneService
         => PruneAsync("network", ["network", "prune", "-f"], ct);
 
     private async Task<string> PruneAsync(string category, IReadOnlyList<string> args, CancellationToken ct)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            var output = await _runner.RunAsync(args, ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync(category, "prune", "unused", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-            return Summarize(output);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-                await SafeRecordAsync(() => _audit.RecordAsync(category, "prune", "unused", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            throw;
-        }
-    }
+        => Summarize(await AuditedAsync(_audit, category, "prune", "unused", () => _runner.RunAsync(args, ct: ct)).ConfigureAwait(false));
 
     private static string Summarize(string output)
         => string.Join(Environment.NewLine,

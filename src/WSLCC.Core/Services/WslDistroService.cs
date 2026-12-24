@@ -156,20 +156,8 @@ public sealed class WslDistroService : IWslDistroService
         => LinuxProcessSampler.Parse(await _wsl.RunAsync(
             ["--distribution", name, "--exec", .. LinuxProcessSampler.Command], ct: ct).ConfigureAwait(false));
 
-    private async Task ExecuteAsync(string action, string name, Func<Task> operation)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            await operation().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await SafeRecordAsync(() => _audit.RecordAsync("wsl", action, name, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            throw;
-        }
-        await SafeRecordAsync(() => _audit.RecordAsync("wsl", action, name, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-    }
+    private Task ExecuteAsync(string action, string name, Func<Task> operation)
+        => AuditedAsync(_audit, "wsl", action, name, operation);
 
     private static long SizeOf(string? disk)
     {

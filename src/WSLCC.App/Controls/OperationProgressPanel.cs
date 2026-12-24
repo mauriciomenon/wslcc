@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using WSLCC.App.Services;
 using WSLCC.Core.Cli;
 using WSLCC_App;
@@ -48,10 +47,10 @@ internal sealed class OperationProgressPanel
 
     /// <summary>
     /// Runs an operation behind a dialog that shows its lines and its result. The user may leave it running
-    /// in the background, or cancel it: then <paramref name="cancel"/> is called.
+    /// in the background, or cancel it: then <paramref name="cancel"/> is called. Null: it cannot be cancelled.
     /// </summary>
     public static async Task RunInDialogAsync(
-        XamlRoot xamlRoot, string title, Func<IProgress<string>, Task<string>> run, Action cancel)
+        XamlRoot xamlRoot, string title, Func<IProgress<string>, Task<string>> run, Action? cancel)
     {
         var panel = new OperationProgressPanel(L.Get("ComposePage.ProgressRunning"));
         var dialog = new ContentDialog
@@ -59,7 +58,7 @@ internal sealed class OperationProgressPanel
             Title = title,
             Content = panel.Root,
             PrimaryButtonText = L.Get("ComposePage.RunInBackground"),
-            SecondaryButtonText = L.Get("ComposePage.CancelButton"),
+            SecondaryButtonText = cancel is null ? string.Empty : L.Get("About.Cancel"),
             DefaultButton = ContentDialogButton.None,
             XamlRoot = xamlRoot,
         };
@@ -68,19 +67,11 @@ internal sealed class OperationProgressPanel
         var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Primary && !operation.IsCompleted)
         {
-            var info = new ContentDialog
-            {
-                Title = title,
-                Content = L.Get("ComposePage.BackgroundHint"),
-                CloseButtonText = L.Get("ComposePage.DoneButton"),
-                DefaultButton = ContentDialogButton.Close,
-                XamlRoot = xamlRoot,
-            };
-            await info.ShowQueuedAsync();
+            await Dialogs.ShowInfoAsync(xamlRoot, title, L.Get("ComposePage.BackgroundHint"));
         }
         else if (result == ContentDialogResult.Secondary)
         {
-            cancel();
+            cancel?.Invoke();
         }
     }
 
@@ -115,15 +106,19 @@ internal sealed class OperationProgressPanel
         {
             if (string.IsNullOrWhiteSpace(lines[index])) continue;
             last = lines[index].TrimEnd();
-            AppendLog(last, emphasize: true);
+            AppendLog(last);
         }
         if (last is null) return;
         _phase.Text = last;
         ScrollToEnd();
     }
 
-    // The lines still on their way go in before the final text, so the summary stays last.
-    private void Flush() => _sink?.Deliver();
+    // The lines still on their way go in before the final text, and none after it, so the summary stays last.
+    private void Flush()
+    {
+        _sink?.Deliver();
+        _sink?.Close();
+    }
 
     public void Complete(string summary)
     {
@@ -151,6 +146,8 @@ internal sealed class OperationProgressPanel
         _phase.Text = message;
     }
 
+    // Colours come from styles and never from Application.Current.Resources: those are of the Windows theme, and the
+    // dialog follows the theme of the app.
     private void AppendSummary(string text, bool isError)
     {
         var block = new TextBlock
@@ -158,23 +155,19 @@ internal sealed class OperationProgressPanel
             Text = text,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
-            Foreground = isError
-                ? (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"]
-                : (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"],
         };
+        if (isError) block.Style = (Style)Application.Current.Resources["CriticalTextStyle"];
         var divider = new Border
         {
-            Height = 1,
             Margin = new Thickness(0, 6, 0, 6),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = (Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
+            Style = (Style)Application.Current.Resources["DividerStyle"],
         };
         _logPanel.Children.Add(divider);
         _logPanel.Children.Add(block);
         ScrollToEnd();
     }
 
-    private void AppendLog(string text, bool emphasize)
+    private void AppendLog(string text)
     {
         while (_logPanel.Children.Count >= MaxLogEntries)
             _logPanel.Children.RemoveAt(0);
@@ -185,9 +178,6 @@ internal sealed class OperationProgressPanel
             TextWrapping = TextWrapping.Wrap,
             FontSize = 12,
             IsTextSelectionEnabled = true,
-            Foreground = emphasize
-                ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
-                : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         };
         _logPanel.Children.Add(block);
     }

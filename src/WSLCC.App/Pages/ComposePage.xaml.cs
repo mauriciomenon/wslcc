@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -40,16 +39,21 @@ public sealed partial class ComposePage : Page
         var dir = await ViewModel.GetComposeDirectoryAsync();
         if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
         {
-            await ShowInfoAsync(L.Get("ComposePage.NoComposeDir"));
+            await Dialogs.ShowInfoAsync(XamlRoot, L.Get("ComposePage.ComposeDirTitle"), L.Get("ComposePage.NoComposeDir"));
             return;
         }
+        OpenInExplorer(dir);
+    }
+
+    private static void OpenInExplorer(string folder)
+    {
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            ExplorerLauncher.Open(folder);
         }
         catch (Exception ex)
         {
-            global::WSLCC_App.App.WriteLog($"打开 Compose 目录失败：{ex}");
+            global::WSLCC_App.App.WriteLog($"打开目录失败：{ex}");
         }
     }
 
@@ -57,36 +61,17 @@ public sealed partial class ComposePage : Page
     {
         try
         {
-            var picker = new Windows.Storage.Pickers.FolderPicker
-            {
-                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder,
-            };
-            picker.FileTypeFilter.Add("*");
-            WinRT.Interop.InitializeWithWindow.Initialize(
-                picker, WinRT.Interop.WindowNative.GetWindowHandle(global::WSLCC_App.App.Main!));
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder is null) return;
+            if (await FilePickers.FolderAsync() is not { } folder) return;
 
-            await ViewModel.SetComposeDirectoryAsync(folder.Path);
+            await ViewModel.SetComposeDirectoryAsync(folder);
             await ViewModel.LoadAsync();
-            await ShowInfoAsync(L.GetFormat("ComposePage.DirChangedFormat", folder.Path));
+            await Dialogs.ShowInfoAsync(
+                XamlRoot, L.Get("ComposePage.ComposeDirTitle"), L.GetFormat("ComposePage.DirChangedFormat", folder));
         }
         catch (Exception ex)
         {
             global::WSLCC_App.App.WriteLog($"更改 Compose 目录失败：{ex}");
         }
-    }
-
-    private async Task ShowInfoAsync(string message)
-    {
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("ComposePage.ComposeDirTitle"),
-            Content = message,
-            CloseButtonText = L.Get("ComposePage.OkButton"),
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
@@ -95,15 +80,7 @@ public sealed partial class ComposePage : Page
         if (project is null) return;
         if (string.IsNullOrEmpty(project.FilePath)) return;
         var directory = Path.GetDirectoryName(project.FilePath);
-        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            global::WSLCC_App.App.WriteLog($"打开项目目录失败：{ex}");
-        }
+        if (!string.IsNullOrEmpty(directory) && Directory.Exists(directory)) OpenInExplorer(directory);
     }
 
     private async void Deploy_Click(object sender, RoutedEventArgs e)
@@ -131,16 +108,10 @@ public sealed partial class ComposePage : Page
         var project = GetProject(sender);
         if (project is null) return;
 
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("ComposePage.RebuildTitle"),
-            Content = L.GetFormat("ComposePage.RebuildConfirm", project.Name),
-            PrimaryButtonText = L.Get("ComposePage.RebuildAction"),
-            CloseButtonText = L.Get("ComposePage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("ComposePage.RebuildTitle"),
+            L.GetFormat("ComposePage.RebuildConfirm", project.Name),
+            L.Get("ComposePage.RebuildAction"))) return;
 
         var mirror = await ViewModel.GetRegistryMirrorAsync();
         await ShowProgressAsync(L.Get("ComposePage.RebuildProgressTitle"), async progress =>
@@ -168,16 +139,10 @@ public sealed partial class ComposePage : Page
             return;
         }
 
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("ComposePage.StopProjectTitle"),
-            Content = L.GetFormat("ComposePage.StopProjectConfirm", project.Name),
-            PrimaryButtonText = L.Get("ComposePage.StopButton"),
-            CloseButtonText = L.Get("ComposePage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("ComposePage.StopProjectTitle"),
+            L.GetFormat("ComposePage.StopProjectConfirm", project.Name),
+            L.Get("ComposePage.StopButton"))) return;
 
         await ShowProgressAsync(L.Get("ComposePage.StopProgressTitle"), async progress =>
         {
@@ -203,16 +168,10 @@ public sealed partial class ComposePage : Page
         var project = GetProject(sender);
         if (project is null) return;
 
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("ComposePage.DeleteProjectTitle"),
-            Content = L.GetFormat("ComposePage.DeleteProjectConfirm", project.Name),
-            PrimaryButtonText = L.Get("ComposePage.DeleteButton"),
-            CloseButtonText = L.Get("ComposePage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("ComposePage.DeleteProjectTitle"),
+            L.GetFormat("ComposePage.DeleteProjectConfirm", project.Name),
+            L.Get("ComposePage.DeleteButton"))) return;
 
         await ShowProgressAsync(L.Get("ComposePage.DeleteProgressTitle"), async progress =>
         {
@@ -253,7 +212,7 @@ public sealed partial class ComposePage : Page
     {
         try
         {
-            if (await ComposeFilePicker.PickAsync() is not { } path) return;
+            if (await FilePickers.OpenComposeAsync() is not { } path) return;
             var content = await File.ReadAllTextAsync(path);
             EditorBox.Document.SetText(TextSetOptions.None, content);
             EditorPathText.Text = path;
@@ -297,7 +256,8 @@ public sealed partial class ComposePage : Page
                 : project.FilePath;
             var saved = await ViewModel.SaveProjectFileAsync(targetPath, content);
             HideEditor();
-            await ShowInfoAsync(saved ? L.Get("ComposePage.SavedTitle") : L.Get("ComposePage.SaveFailedTitle"),
+            await Dialogs.ShowInfoAsync(
+                XamlRoot, saved ? L.Get("ComposePage.SavedTitle") : L.Get("ComposePage.SaveFailedTitle"),
                 saved
                     ? L.GetFormat("ComposePage.SavedDetailFormat", Path.GetFileName(targetPath ?? string.Empty))
                     : L.Get("ComposePage.CannotWriteFile"));
@@ -311,17 +271,4 @@ public sealed partial class ComposePage : Page
 
     private Task ShowProgressAsync(string title, Func<IProgress<string>, Task<string>> run)
         => WSLCC.App.Controls.OperationProgressPanel.RunInDialogAsync(XamlRoot, title, run, ViewModel.CancelCurrentOperation);
-
-    private async Task ShowInfoAsync(string mainText, string detail)
-    {
-        var dialog = new ContentDialog
-        {
-            Title = mainText,
-            Content = detail,
-            CloseButtonText = L.Get("ComposePage.CloseButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
-    }
 }

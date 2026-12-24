@@ -251,23 +251,12 @@ public sealed class WslcContainerService : IWslcContainerService
 
     public async Task CopyAsync(string source, string target, bool followLink = false, CancellationToken ct = default)
     {
-        var started = DateTimeOffset.Now;
         var args = new List<string> { "container", "cp" };
         if (followLink && await _capabilities.SupportsAsync(WslcFeature.CopyFollowLink, ct).ConfigureAwait(false))
             args.Add("--follow-link");
         args.Add(source);
         args.Add(target);
-        try
-        {
-            await _runner.RunAsync(args, ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync("container", "cp", $"{source} -> {target}", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-                await SafeRecordAsync(() => _audit.RecordAsync("container", "cp", $"{source} -> {target}", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            throw;
-        }
+        await AuditedAsync(_audit, "container", "cp", $"{source} -> {target}", () => _runner.RunAsync(args, ct: ct)).ConfigureAwait(false);
     }
 
     private static ContainerItem? ParseInspect(string fallbackName, string json)
@@ -333,28 +322,12 @@ public sealed class WslcContainerService : IWslcContainerService
         return string.Join(", ", parts);
     }
 
-    private async Task ExecuteAsync(
+    /// <param name="action">The name in the audit log; null takes the wslc command.</param>
+    private Task ExecuteAsync(
         IReadOnlyList<string> args, string target, CancellationToken ct, string? action = null, IProgress<string>? progress = null)
-    {
-        var started = DateTimeOffset.Now;
-        action ??= args.FirstOrDefault() ?? "container";
-        try
-        {
-            if (progress is null)
-                await _runner.RunAsync(args, ct: ct).ConfigureAwait(false);
-            else
-                await _runner.RunStreamingAsync(args, progress, ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync("container", action, target, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-            {
-                await SafeRecordAsync(() => _audit.RecordAsync("container", action, target, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            }
-            throw;
-        }
-    }
+        => AuditedAsync(_audit, "container", action ?? args[0], target, () => progress is null
+            ? _runner.RunAsync(args, ct: ct)
+            : _runner.RunStreamingAsync(args, progress, ct));
 
     private static ContainerItem Parse(JsonElement e)
     {

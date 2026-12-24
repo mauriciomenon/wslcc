@@ -20,6 +20,34 @@ internal static class ServiceSupport
     public static long ElapsedMs(DateTimeOffset started)
         => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 
+    /// <summary>
+    /// Runs an operation and writes to the audit log how it ended and how long it took. A cancelled one leaves no record.
+    /// </summary>
+    public static async Task<T> AuditedAsync<T>(
+        IWslcAuditService audit, string category, string action, string? target, Func<Task<T>> operation)
+    {
+        var started = DateTimeOffset.Now;
+        T result;
+        try
+        {
+            result = await operation().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await SafeRecordAsync(() => audit.RecordAsync(category, action, target, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
+            throw;
+        }
+        await SafeRecordAsync(() => audit.RecordAsync(category, action, target, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
+        return result;
+    }
+
+    public static Task AuditedAsync(IWslcAuditService audit, string category, string action, string? target, Func<Task> operation)
+        => AuditedAsync(audit, category, action, target, async () =>
+        {
+            await operation().ConfigureAwait(false);
+            return true;
+        });
+
     /// <summary>The text of the first of these fields that holds a string or a boolean.</summary>
     public static string? JsonGet(JsonElement element, params string[] names)
     {

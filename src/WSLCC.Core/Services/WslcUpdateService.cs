@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Text.Json;
 
 namespace WSLCC.Core.Services;
@@ -36,12 +35,12 @@ public sealed class WslcUpdateService : IWslcUpdateService
 
     // No request and no download: the pages show the version and this notice.
     private static UpdateInfo Disabled()
-        => LastResult = new UpdateInfo(GetCurrentVersion(), null, null, null, null, false, CoreText.Get("Update.Disabled"));
+        => LastResult = new UpdateInfo(AppVersion.Number, null, null, null, null, false, CoreText.Get("Update.Disabled"));
 
     public async Task<UpdateInfo> CheckAsync(CancellationToken ct = default)
     {
         if (!Enabled) return Disabled();
-        var current = GetCurrentVersion();
+        var current = AppVersion.Number;
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
@@ -140,17 +139,4 @@ public sealed class WslcUpdateService : IWslcUpdateService
         }
     }
 
-    private static string GetCurrentVersion()
-    {
-        try
-        {
-            // The version of the app, not of this library: only the app project sets one.
-            var version = (Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly()).GetName().Version;
-            return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
-        }
-        catch
-        {
-            return "0.0.0";
-        }
-    }
 }

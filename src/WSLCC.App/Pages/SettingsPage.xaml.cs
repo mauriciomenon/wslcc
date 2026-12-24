@@ -2,7 +2,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
-using Windows.Storage.Pickers;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
@@ -92,29 +91,12 @@ public sealed partial class SettingsPage : Page
 
     private async void BrowseStoragePath_Click(object sender, RoutedEventArgs e)
     {
-        var path = await PickFolderAsync();
-        if (!string.IsNullOrEmpty(path)) ViewModel.StoragePath = path;
+        if (await FilePickers.FolderAsync() is { } path) ViewModel.StoragePath = path;
     }
 
     private async void BrowseComposeDirectory_Click(object sender, RoutedEventArgs e)
     {
-        var path = await PickFolderAsync();
-        if (!string.IsNullOrEmpty(path)) ViewModel.ComposeDirectory = path;
-    }
-
-    private static async Task<string?> PickFolderAsync()
-    {
-        var window = global::WSLCC_App.App.Main;
-        if (window is null) return null;
-
-        var picker = new FolderPicker
-        {
-            SuggestedStartLocation = PickerLocationId.ComputerFolder,
-        };
-        picker.FileTypeFilter.Add("*");
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
-        var folder = await picker.PickSingleFolderAsync();
-        return folder?.Path;
+        if (await FilePickers.FolderAsync() is { } path) ViewModel.ComposeDirectory = path;
     }
 
     private async void UninstallWsl_Click(object sender, RoutedEventArgs e)
@@ -124,51 +106,26 @@ public sealed partial class SettingsPage : Page
             Content = L.Get("Settings.UninstallRemoveData"),
             IsChecked = false,
         };
-        var dialog = new ContentDialog
+        var content = new StackPanel
         {
-            Title = L.Get("Settings.UninstallDialogTitle"),
-            Content = new StackPanel
+            Spacing = 12,
+            Children =
             {
-                Spacing = 12,
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = L.Get("Settings.UninstallDialogMessage"),
-                        TextWrapping = TextWrapping.Wrap,
-                    },
-                    removeDataBox,
-                },
+                new TextBlock { Text = L.Get("Settings.UninstallDialogMessage"), TextWrapping = TextWrapping.Wrap },
+                removeDataBox,
             },
-            PrimaryButtonText = L.Get("Settings.UninstallDialogConfirm"),
-            CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
         };
-
-        var result = await dialog.ShowQueuedAsync();
-        if (result == ContentDialogResult.Primary)
-        {
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("Settings.UninstallDialogTitle"), content, L.Get("Settings.UninstallDialogConfirm")))
             await ViewModel.UninstallWslAsync(removeDataBox.IsChecked == true);
-        }
     }
 
     private async void ClearAudit_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("Settings.ClearAuditDialogTitle"),
-            Content = L.Get("Settings.ClearAuditDialogMessage"),
-            PrimaryButtonText = L.Get("Settings.ClearButton"),
-            CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-
-        var result = await dialog.ShowQueuedAsync();
-        if (result == ContentDialogResult.Primary)
-        {
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("Settings.ClearAuditDialogTitle"),
+            L.Get("Settings.ClearAuditDialogMessage"),
+            L.Get("Settings.ClearButton")))
             await ViewModel.ClearAuditLogAsync();
-        }
     }
 }

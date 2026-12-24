@@ -23,17 +23,10 @@ public sealed partial class ActivityPage : Page
     // Same question as ClearAudit_Click of the settings page: the records cannot be recovered.
     private async void ClearAudit_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("Settings.ClearAuditDialogTitle"),
-            Content = L.Get("Settings.ClearAuditDialogMessage"),
-            PrimaryButtonText = L.Get("Settings.ClearButton"),
-            CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-
-        if (await dialog.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("Settings.ClearAuditDialogTitle"),
+            L.Get("Settings.ClearAuditDialogMessage"),
+            L.Get("Settings.ClearButton")))
             await ViewModel.ClearAuditCommand.ExecuteAsync(null);
     }
 }

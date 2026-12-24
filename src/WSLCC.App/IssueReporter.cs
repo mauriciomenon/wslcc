@@ -1,7 +1,7 @@
-using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WSLCC.App.Services;
+using WSLCC.Core;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -67,7 +67,7 @@ public static class IssueReporter
         if (result == ContentDialogResult.Primary)
         {
             CopyToClipboard(diagnostics);
-            await ShowCopiedAsync(xamlRoot);
+            await Dialogs.ShowInfoAsync(xamlRoot, L.Get("Feedback.CopiedTitle"), L.Get("Feedback.CopiedMessage"));
         }
         else if (result == ContentDialogResult.Secondary)
         {
@@ -89,23 +89,6 @@ public static class IssueReporter
         }
     }
 
-    private static async Task ShowCopiedAsync(XamlRoot xamlRoot)
-    {
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("Feedback.CopiedTitle"),
-            Content = new TextBlock
-            {
-                Text = L.Get("Feedback.CopiedMessage"),
-                TextWrapping = TextWrapping.Wrap,
-            },
-            CloseButtonText = L.Get("Feedback.Close"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = xamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
-    }
-
     private static async Task LaunchAsync(string context, string? detail, IssueReportContext info)
     {
         try
@@ -124,7 +107,7 @@ public static class IssueReporter
         var tun = WslcNetworkDiagnostics.DetectProxyTunInterfaces();
         var audit = await CollectRecentAuditAsync();
         var log = CollectAppLogTail();
-        return new IssueReportContext(GetAppVersion(), await ResolveWslcVersionAsync(), tun, audit, log);
+        return new IssueReportContext(AppVersion.Number, await ResolveWslcVersionAsync(), tun, audit, log);
     }
 
     private static async Task<IReadOnlyList<string>> CollectRecentAuditAsync()
@@ -180,16 +163,4 @@ public static class IssueReporter
         }
     }
 
-    private static string GetAppVersion()
-    {
-        try
-        {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            return version is null ? "-" : $"{version.Major}.{version.Minor}.{version.Build}";
-        }
-        catch
-        {
-            return "-";
-        }
-    }
 }

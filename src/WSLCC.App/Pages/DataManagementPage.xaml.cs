@@ -48,18 +48,7 @@ public sealed partial class DataManagementPage : Page
         if (confirmed) await ViewModel.CleanOrphansCommand.ExecuteAsync(null);
     }
 
-    // These operations overwrite or delete session data, so each one asks first and closing is the default answer.
-    private async Task<bool> ConfirmAsync(string title, string message, string confirmText)
-    {
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = message,
-            PrimaryButtonText = confirmText,
-            CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        return await dialog.ShowQueuedAsync() == ContentDialogResult.Primary;
-    }
+    // These operations overwrite or delete session data, so each one asks first.
+    private Task<bool> ConfirmAsync(string title, string message, string confirmText)
+        => Dialogs.ConfirmAsync(XamlRoot, title, message, confirmText);
 }

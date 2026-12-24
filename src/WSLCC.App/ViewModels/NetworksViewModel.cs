@@ -8,6 +8,7 @@ namespace WSLCC.App.ViewModels;
 public partial class NetworksViewModel : ObservableObject
 {
     private readonly INetworkService _networks;
+    private readonly IWslcPruneService _prune;
 
     public ObservableCollection<NetworkItemViewModel> Networks { get; } = new();
 
@@ -23,9 +24,10 @@ public partial class NetworksViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasError { get; set; }
 
-    public NetworksViewModel(INetworkService networks)
+    public NetworksViewModel(INetworkService networks, IWslcPruneService prune)
     {
         _networks = networks;
+        _prune = prune;
         ErrorMessage = string.Empty;
         RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
@@ -133,7 +135,7 @@ public partial class NetworksViewModel : ObservableObject
     {
         try
         {
-            var output = await _networks.PruneAsync();
+            var output = await _prune.PruneNetworksAsync();
             await LoadAsync();
             return output;
         }

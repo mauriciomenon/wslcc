@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
@@ -15,7 +14,7 @@ public sealed partial class NetworksPage : Page
     public NetworksPage()
     {
         InitializeComponent();
-        ViewModel = new NetworksViewModel(WslcHost.Default.Networks);
+        ViewModel = new NetworksViewModel(WslcHost.Default.Networks, WslcHost.Default.Prune);
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Networks"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -40,17 +39,9 @@ public sealed partial class NetworksPage : Page
         panel.Children.Add(internalBox);
         panel.Children.Add(ipv6Box);
 
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("NetworksPage.CreateNetworkTitle"),
-            Content = panel,
-            PrimaryButtonText = L.Get("NetworksPage.CreateButton"),
-            CloseButtonText = L.Get("NetworksPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
-        };
-        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return;
-        if (string.IsNullOrWhiteSpace(nameBox.Text)) return;
+        if (!await Dialogs.FillInAsync(
+            XamlRoot, L.Get("NetworksPage.CreateNetworkTitle"), panel, L.Get("NetworksPage.CreateButton"),
+            () => !string.IsNullOrWhiteSpace(nameBox.Text))) return;
 
         await ViewModel.CreateAsync(
             nameBox.Text.Trim(),
@@ -64,22 +55,16 @@ public sealed partial class NetworksPage : Page
 
     private async void Prune_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("NetworksPage.PruneConfirmTitle"),
-            Content = L.Get("NetworksPage.PruneConfirmMessage"),
-            PrimaryButtonText = L.Get("NetworksPage.DeleteAction"),
-            CloseButtonText = L.Get("NetworksPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("NetworksPage.PruneConfirmTitle"),
+            L.Get("NetworksPage.PruneConfirmMessage"),
+            L.Get("NetworksPage.DeleteAction"))) return;
 
         var output = await ViewModel.PruneAsync();
         // Null: the prune failed and the error bar says why.
         if (output is null) return;
-        await ShowInfoAsync(
-            L.Get("NetworksPage.PruneConfirmTitle"),
+        await Dialogs.ShowInfoAsync(
+            XamlRoot, L.Get("NetworksPage.PruneConfirmTitle"),
             string.IsNullOrWhiteSpace(output) ? L.GetFormat("NetworksPage.PrunedFormat", 0) : output);
     }
 
@@ -89,87 +74,36 @@ public sealed partial class NetworksPage : Page
         switch (sender is FrameworkElement f ? f.Tag?.ToString() : null)
         {
             case "delete":
-                var confirm = new ContentDialog
-                {
-                    Title = L.Get("NetworksPage.DeleteNetworkTitle"),
-                    Content = L.GetFormat("NetworksPage.DeleteNetworkConfirm", item.Source.Name),
-                    PrimaryButtonText = L.Get("NetworksPage.DeleteAction"),
-                    CloseButtonText = L.Get("NetworksPage.CancelButton"),
-                    DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = XamlRoot,
-                };
-                if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
+                if (await Dialogs.ConfirmAsync(
+                    XamlRoot, L.Get("NetworksPage.DeleteNetworkTitle"),
+                    L.GetFormat("NetworksPage.DeleteNetworkConfirm", item.Source.Name),
+                    L.Get("NetworksPage.DeleteAction")))
                     await ViewModel.DeleteAsync(item);
                 break;
             case "connect":
-                var connectBox = new TextBox
-                {
-                    Header = L.Get("NetworksPage.ConnectPlaceholder"),
-                    PlaceholderText = L.Get("NetworksPage.ConnectPlaceholder"),
-                };
-                var connectDialog = new ContentDialog
-                {
-                    Title = L.GetFormat("NetworksPage.ConnectTitle", item.Source.Name),
-                    Content = connectBox,
-                    PrimaryButtonText = L.Get("NetworksPage.ConnectAction"),
-                    CloseButtonText = L.Get("NetworksPage.CancelButton"),
-                    DefaultButton = ContentDialogButton.Primary,
-                    XamlRoot = XamlRoot,
-                };
-                if (await connectDialog.ShowQueuedAsync() == ContentDialogResult.Primary
-                    && !string.IsNullOrWhiteSpace(connectBox.Text))
-                    await ViewModel.ConnectAsync(item.Source.Name, connectBox.Text.Trim());
+                if (await AskContainerAsync(L.GetFormat("NetworksPage.ConnectTitle", item.Name), L.Get("NetworksPage.ConnectAction")) is { } joining)
+                    await ViewModel.ConnectAsync(item.Name, joining);
                 break;
             case "disconnect":
-                var disconnectBox = new TextBox
-                {
-                    Header = L.Get("NetworksPage.ConnectPlaceholder"),
-                    PlaceholderText = L.Get("NetworksPage.ConnectPlaceholder"),
-                };
-                var disconnectDialog = new ContentDialog
-                {
-                    Title = L.GetFormat("NetworksPage.DisconnectAction", item.Source.Name),
-                    Content = disconnectBox,
-                    PrimaryButtonText = L.Get("NetworksPage.DisconnectAction"),
-                    CloseButtonText = L.Get("NetworksPage.CancelButton"),
-                    DefaultButton = ContentDialogButton.Primary,
-                    XamlRoot = XamlRoot,
-                };
-                if (await disconnectDialog.ShowQueuedAsync() == ContentDialogResult.Primary
-                    && !string.IsNullOrWhiteSpace(disconnectBox.Text))
-                    await ViewModel.DisconnectAsync(item.Source.Name, disconnectBox.Text.Trim());
+                if (await AskContainerAsync(L.GetFormat("NetworksPage.DisconnectTitle", item.Name), L.Get("NetworksPage.DisconnectAction")) is { } leaving)
+                    await ViewModel.DisconnectAsync(item.Name, leaving);
                 break;
             case "inspect":
                 var json = await ViewModel.InspectAsync(item.Source.Name);
                 if (json is null) return;
-                var scroll = new ScrollViewer
-                {
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    MaxHeight = 420,
-                    Content = new TextBlock
-                    {
-                        Text = json,
-                        FontFamily = new FontFamily("Consolas"),
-                        FontSize = 12,
-                        IsTextSelectionEnabled = true,
-                    },
-                };
-                await ShowInfoAsync(L.Get("NetworksPage.InspectTitle"), scroll);
+                await Dialogs.ShowInfoAsync(XamlRoot, L.Get("NetworksPage.InspectTitle"), Dialogs.TextViewer(json));
                 break;
         }
     }
 
-    private async Task ShowInfoAsync(string title, object content)
+    /// <returns>The name of a container, or null when the user gave up.</returns>
+    private async Task<string?> AskContainerAsync(string title, string actionText)
     {
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = content,
-            CloseButtonText = L.Get("NetworksPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
+        var fields = new StackPanel();
+        var nameBox = new TextBox { Header = L.Get("NetworksPage.ConnectPlaceholder") };
+        fields.Children.Add(nameBox);
+        return await Dialogs.FillInAsync(XamlRoot, title, fields, actionText, () => !string.IsNullOrWhiteSpace(nameBox.Text))
+            ? nameBox.Text.Trim()
+            : null;
     }
 }

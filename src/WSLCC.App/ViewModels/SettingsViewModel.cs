@@ -901,47 +901,17 @@ public partial class SettingsViewModel : ObservableObject
         HasSaveMessage = true;
     }
 
-    private void OpenSettingsFile()
-    {
-        try
-        {
-            var path = _host.SettingsFile.FilePath;
-            if (File.Exists(path))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-            }
-            else
-            {
-                var dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
-    }
+    private void OpenSettingsFile() => ShowInExplorer(_host.SettingsFile.FilePath);
 
-    private void OpenDatabaseFolder()
+    private void OpenDatabaseFolder() => ShowInExplorer(_host.Database.DatabasePath);
+
+    private void ShowInExplorer(string file)
     {
         try
         {
-            var path = _host.Database.DatabasePath;
-            if (File.Exists(path))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-            }
-            else
-            {
-                var dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
-            }
+            // The folder of settings.yaml does not exist before wslc runs for the first time.
+            if (Path.GetDirectoryName(file) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+            Services.ExplorerLauncher.Show(file);
         }
         catch (Exception ex)
         {

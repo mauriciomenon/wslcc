@@ -196,13 +196,11 @@ public sealed class WslcComposeService : IWslcComposeService
             ct.ThrowIfCancellationRequested();
             index++;
             progress?.Report(CoreText.Get("Compose.Deploying", index, ordered.Count, service.ContainerName, ApplyMirror(service.Image, registryMirror)));
-            var started = DateTimeOffset.Now;
             try
             {
-                var options = ToCreateOptions(service, baseDirectory, projectName, registryMirror, forcePull, localImages);
-                await _containers.RunAsync(options, progress, ct).ConfigureAwait(false);
+                await AuditedAsync(_audit, "compose", "deploy", $"{projectName}/{service.Name}", () => _containers.RunAsync(
+                    ToCreateOptions(service, baseDirectory, projectName, registryMirror, forcePull, localImages), progress, ct)).ConfigureAwait(false);
                 await SafeRecordAsync(() => _deployments.AddAsync(projectName, service.Name, service.ContainerName, composeFilePath, originalDirectory)).ConfigureAwait(false);
-                await SafeRecordAsync(() => _audit.RecordAsync("compose", "deploy", $"{projectName}/{service.Name}", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
                 var restartNote = IsUnsupportedRestartPolicy(service.Restart)
                     ? CoreText.Get("Compose.RestartNotApplied", service.Restart)
                     : string.Empty;
@@ -211,7 +209,6 @@ public sealed class WslcComposeService : IWslcComposeService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await SafeRecordAsync(() => _audit.RecordAsync("compose", "deploy", $"{projectName}/{service.Name}", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, service.ContainerName, false, ex.Message));
                 progress?.Report(CoreText.Get("Compose.DeployFailed", index, ordered.Count, service.ContainerName, ex.Message));
             }
@@ -307,18 +304,15 @@ public sealed class WslcComposeService : IWslcComposeService
             await StopAndRemoveAsync(entry.ContainerName, ct).ConfigureAwait(false);
 
             var directory = VolumeBaseDirectory(entry.BaseDirectory, entry.ComposeFilePath);
-            var started = DateTimeOffset.Now;
             try
             {
-                var options = ToCreateOptions(service, directory, projectName, registryMirror, forcePull, localImages);
-                await _containers.RunAsync(options, progress, ct).ConfigureAwait(false);
-                await SafeRecordAsync(() => _audit.RecordAsync("compose", "rebuild", $"{projectName}/{service.Name}", true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
+                await AuditedAsync(_audit, "compose", "rebuild", $"{projectName}/{service.Name}", () => _containers.RunAsync(
+                    ToCreateOptions(service, directory, projectName, registryMirror, forcePull, localImages), progress, ct)).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, service.ContainerName, true, null));
                 progress?.Report(CoreText.Get("Compose.Rebuilt", index, entries.Count, entry.ContainerName));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                await SafeRecordAsync(() => _audit.RecordAsync("compose", "rebuild", $"{projectName}/{service.Name}", false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
                 results.Add(new ComposeDeploymentResult(service.Name, entry.ContainerName, false, ex.Message));
                 progress?.Report(CoreText.Get("Compose.RebuildFailed", index, entries.Count, entry.ContainerName, ex.Message));
             }

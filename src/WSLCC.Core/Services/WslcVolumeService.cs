@@ -28,23 +28,8 @@ public sealed class WslcVolumeService : IWslcVolumeService
         return lines.Select(Parse).ToList();
     }
 
-    public async Task DeleteAsync(string name, CancellationToken ct = default)
-    {
-        var started = DateTimeOffset.Now;
-        try
-        {
-            await _runner.RunAsync(["volume", "rm", name], ct: ct).ConfigureAwait(false);
-            await SafeRecordAsync(() => _audit.RecordAsync("volume", "delete", name, true, durationMs: ElapsedMs(started))).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            if (ex is not OperationCanceledException)
-            {
-                await SafeRecordAsync(() => _audit.RecordAsync("volume", "delete", name, false, ex.Message, ElapsedMs(started))).ConfigureAwait(false);
-            }
-            throw;
-        }
-    }
+    public Task DeleteAsync(string name, CancellationToken ct = default)
+        => AuditedAsync(_audit, "volume", "delete", name, () => _runner.RunAsync(["volume", "rm", name], ct: ct));
 
     private static VolumeItem Parse(JsonElement e)
     {
