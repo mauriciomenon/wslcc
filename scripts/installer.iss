@@ -42,20 +42,30 @@ VersionInfoVersion={#AppVersion}
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+; The texts of the tasks, icons and the last page come with the language files ({cm:...}). These are the ones of this script.
+[CustomMessages]
+chinesesimplified.DotNetRuntime=.NET 10 桌面运行时
+chinesesimplified.MissingRuntimes=这是框架依赖（分离版），检测到以下运行时未安装：%n%n%1%n缺少运行时应用将无法启动。是否现在打开下载页面？%n选择「否」将忽略并继续安装。
+english.DotNetRuntime=.NET 10 Desktop Runtime
+english.MissingRuntimes=This edition needs runtimes that are not installed:%n%n%1%nThe app does not start without them. Open the download pages now?%nChoose No to install anyway.
+brazilianportuguese.DotNetRuntime=.NET 10 Desktop Runtime
+brazilianportuguese.MissingRuntimes=Esta edição precisa de componentes que não estão instalados:%n%n%1%nSem eles o aplicativo não abre. Abrir as páginas de download agora?%nEscolha Não para instalar mesmo assim.
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\data"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{group}\{#MyAppName} 卸载"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "立即运行 {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 #if FrameworkDependent == "true"
@@ -117,17 +127,14 @@ begin
   Result := True;
   Missing := '';
   if not IsDotNet10DesktopInstalled then
-    Missing := Missing + '  - .NET 10 桌面运行时' + #13#10;
+    Missing := Missing + '  - ' + CustomMessage('DotNetRuntime') + #13#10;
   if not IsWindowsAppRuntimeInstalled then
     Missing := Missing + '  - Windows App Runtime 2.4' + #13#10;
 
   if Missing = '' then
     Exit;
 
-  if MsgBox('这是框架依赖（分离版），检测到以下运行时未安装：' + #13#10#13#10 + Missing
-            + #13#10 + '缺少运行时应用将无法启动。是否现在打开下载页面？' + #13#10
-            + '选择「否」将忽略并继续安装。',
-            mbConfirmation, MB_YESNO) = IDYES then
+  if MsgBox(FmtMessage(CustomMessage('MissingRuntimes'), [Missing]), mbConfirmation, MB_YESNO) = IDYES then
   begin
     if not IsDotNet10DesktopInstalled then
       ShellExec('open', DotNetDownloadUrl, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);

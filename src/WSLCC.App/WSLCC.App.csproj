@@ -20,6 +20,8 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- The default name, WSLCC.pri, is found only by a program called WSLCC.exe: a renamed exe closed at the start. -->
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

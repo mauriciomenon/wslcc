@@ -1,4 +1,5 @@
-﻿using Microsoft.UI.Xaml;
+﻿using System.Runtime.InteropServices;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
@@ -27,10 +28,21 @@ public partial class App : Application
 #else
         WslcUpdateService.InstallerAssetName = "WSLCC-Setup.exe";
 #endif
-        UnhandledException += (_, e) => WriteLog($"UnhandledException: {e.Exception}");
+        UnhandledException += (_, e) =>
+        {
+            WriteLog($"UnhandledException: {e.Exception}");
+            // Without a window the app would end with no sign of life. The box of the system needs no XAML, which may be what failed.
+            if (Main is null)
+                _ = MessageBoxW(IntPtr.Zero, L.GetFormat("App.StartFailed", e.Exception.Message, LogPath), "WSLCC", MessageBoxIconError);
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteLog($"AppDomain: {e.ExceptionObject}");
         TaskScheduler.UnobservedTaskException += (_, e) => WriteLog($"UnobservedTask: {e.Exception}");
     }
+
+    private const uint MessageBoxIconError = 0x10;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
 
     public static void WriteLog(string message)
     {
