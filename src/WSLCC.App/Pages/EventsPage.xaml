@@ -36,14 +36,9 @@
                 Orientation="Horizontal"
                 Spacing="8"
                 VerticalAlignment="Center">
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=Activity.RefreshButton.Content}"
-                    IsEnabled="{x:Bind ViewModel.IsSupported, Mode=OneWay}" />
-                <Button
-                    Command="{x:Bind ViewModel.ToggleStreamCommand}"
-                    Content="{x:Bind ViewModel.StreamButtonText, Mode=OneWay}"
-                    IsEnabled="{x:Bind ViewModel.IsSupported, Mode=OneWay}" />
+                <!--  Each command enables its own button: Refresh waits while the stream runs.  -->
+                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=Activity.RefreshButton.Content}" />
+                <Button Command="{x:Bind ViewModel.ToggleStreamCommand}" Content="{x:Bind ViewModel.StreamButtonText, Mode=OneWay}" />
             </StackPanel>
         </Grid>
 
@@ -105,20 +100,33 @@
                 Visibility="{x:Bind ViewModel.HasEvents, Converter={StaticResource BoolToVis}, Mode=OneWay}">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:EventItemViewModel">
-                        <Grid ColumnSpacing="16" Padding="0,6">
+                        <!--  Time, type, action, name of the object, short details. The tooltip holds the whole record.  -->
+                        <Grid
+                            ColumnSpacing="16"
+                            Padding="0,6"
+                            Background="Transparent"
+                            ToolTipService.ToolTip="{x:Bind Summary}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="3*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText, Mode=OneWay}" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind Type, Mode=OneWay}" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind Action, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Type}" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind Action}" />
                             <TextBlock
                                 Grid.Column="3"
                                 IsTextSelectionEnabled="True"
-                                Text="{x:Bind Summary, Mode=OneWay}" />
+                                Text="{x:Bind Subject}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                Grid.Column="4"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                IsTextSelectionEnabled="True"
+                                Text="{x:Bind Details}"
+                                TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>

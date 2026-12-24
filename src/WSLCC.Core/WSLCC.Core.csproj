@@ -20,4 +20,8 @@
     <ProjectReference Include="..\WSLCC.Data\WSLCC.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="WSLCC.Core.Tests" />
+  </ItemGroup>
+
 </Project>
