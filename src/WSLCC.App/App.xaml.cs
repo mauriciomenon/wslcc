@@ -96,7 +96,7 @@ public partial class App : Application
         _window = new MainWindow();
         Main = (MainWindow)_window;
         _window.Activate();
-        var onboardingPending = !await WslcHost.Default.Settings.GetOnboardingCompletedAsync().ConfigureAwait(false);
+        var onboardingPending = await IsOnboardingPendingAsync().ConfigureAwait(false);
         if (onboardingPending)
         {
             // 初始化未完成时不缩到托盘，否则用户看不到引导。
@@ -108,6 +108,20 @@ public partial class App : Application
         _ = MigrateLegacyComposeAsync();
         if (!onboardingPending)
             _ = ApplyStartMinimizedAsync();
+    }
+
+    // Like the settings read above, a database that cannot be read must not end the app.
+    private static async Task<bool> IsOnboardingPendingAsync()
+    {
+        try
+        {
+            return !await WslcHost.Default.Settings.GetOnboardingCompletedAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            WriteLog($"The onboarding state could not be read: {ex}");
+            return false;
+        }
     }
 
     private static bool TryAcquireSingleInstance()

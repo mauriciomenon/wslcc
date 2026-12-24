@@ -51,21 +51,21 @@
             <InfoBar
                 x:Name="ErrorBar"
                 IsClosable="True"
-                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                 Severity="Error"
                 Title="{loc:Tr Key=ContainersPage.ErrorInfoBar.Title}" />
 
             <InfoBar
                 IsClosable="True"
-                IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.NetworkWarningText, Mode=OneWay}"
                 Severity="Warning"
                 Title="{loc:Tr Key=ContainersPage.NetworkWarningInfoBar.Title}" />
 
             <InfoBar
                 IsClosable="True"
-                IsOpen="{x:Bind ViewModel.HasReparseWarning, Mode=OneWay}"
+                IsOpen="{x:Bind ViewModel.HasReparseWarning, Mode=TwoWay}"
                 Message="{x:Bind ViewModel.ReparseWarningText, Mode=OneWay}"
                 Severity="Warning"
                 Title="{loc:Tr Key=ContainersPage.ReparseWarningInfoBar.Title}" />

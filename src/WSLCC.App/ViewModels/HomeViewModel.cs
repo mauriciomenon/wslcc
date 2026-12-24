@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -9,6 +10,9 @@ namespace WSLCC.App.ViewModels;
 
 public partial class HomeViewModel : ObservableObject
 {
+    private static readonly TimeSpan SessionReadyTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SessionPollInterval = TimeSpan.FromSeconds(2);
+
     private readonly WslcHost _host;
 
     [ObservableProperty]
@@ -134,9 +138,10 @@ public partial class HomeViewModel : ObservableObject
         AuditCount = "-";
         PullCount = "-";
         SnapshotCount = "-";
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
     public async Task LoadAsync()
     {
@@ -152,7 +157,9 @@ public partial class HomeViewModel : ObservableObject
             var info = await _host.Environment.GetEnvironmentAsync();
             if (info.Client is null && info.Server is null)
             {
-                ErrorMessage = L.Get("Home.EnvUnavailable");
+                ErrorMessage = string.IsNullOrWhiteSpace(info.Error)
+                    ? L.Get("Home.EnvUnavailable")
+                    : L.Get("Home.EnvUnavailable") + Environment.NewLine + info.Error;
                 HasError = true;
                 BuildGuidance(ErrorMessage);
             }
@@ -178,11 +185,11 @@ public partial class HomeViewModel : ObservableObject
 
             DatabasePath = _host.Database.DatabasePath;
             AuditCount = (await _host.Audit.CountAsync()).ToString();
-            PullCount = (await _host.History.QueryPullsAsync()).Count.ToString();
-            SnapshotCount = (await _host.History.QueryLatestSnapshotsAsync()).Count.ToString();
+            PullCount = (await _host.History.CountPullsAsync()).ToString();
+            SnapshotCount = (await _host.History.CountSnapshotsAsync()).ToString();
             var quota = await _host.System.GetResourceQuotaAsync();
-            QuotaCpu = quota.Cpu;
-            QuotaMemory = quota.Memory;
+            QuotaCpu = quota.Cpu ?? L.Get("Home.QuotaAllCores");
+            QuotaMemory = quota.Memory ?? L.GetFormat("Home.QuotaHalfMemory", quota.DefaultMemoryGb);
             QuotaStorage = quota.Storage;
 
             await LoadCountsAsync();
@@ -253,157 +260,119 @@ public partial class HomeViewModel : ObservableObject
         HasGuidance = true;
     }
 
-    public async Task ShutdownWslAsync()
-    {
-        if (IsWslBusy) return;
-        IsWslBusy = true;
-        HasError = false;
-        HasStatus = false;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        try
+    public Task ShutdownWslAsync()
+        => RunExclusiveAsync(async () =>
         {
             await _host.System.ShutdownWslAsync();
-            // 不调用 LoadAsync()，避免 wslc 命令立刻再次拉起 WSL 虚拟机。
-            SessionList.Clear();
-            ActiveSessions = "0";
-            RunningContainersCount = "0";
-            StatusMessage = L.Get("Home.ShutdownWslDone");
-            HasStatus = true;
-            await _host.Audit.RecordAsync("wsl", "shutdown", "wsl --shutdown", true, null, sw.ElapsedMilliseconds);
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-            await _host.Audit.RecordAsync("wsl", "shutdown", "wsl --shutdown", false, ex.Message, sw.ElapsedMilliseconds);
-        }
-        finally
-        {
-            IsWslBusy = false;
-        }
-    }
+            ShowNoSessions();
+            return L.Get("Home.ShutdownWslDone");
+        }, "shutdown", "wsl --shutdown");
 
-    public async Task StartWslAsync()
-    {
-        if (IsWslBusy) return;
-        IsWslBusy = true;
-        HasError = false;
-        HasStatus = false;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        try
+    public Task StartWslAsync()
+        => RunExclusiveAsync(async () =>
         {
             await _host.System.StartWslAsync();
-            var ready = await WaitForSessionReadyAsync();
-            await LoadAsync();
-            StatusMessage = ready
-                ? L.Get("Home.StartWslReady")
-                : L.Get("Home.StartWslSlow");
-            HasStatus = true;
-            await _host.Audit.RecordAsync("wsl", "start", null, true, null, sw.ElapsedMilliseconds);
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-            await _host.Audit.RecordAsync("wsl", "start", null, false, ex.Message, sw.ElapsedMilliseconds);
-        }
-        finally
-        {
-            IsWslBusy = false;
-        }
-    }
+            return await ReloadWhenReadyAsync("Home.StartWslReady", "Home.StartWslSlow");
+        }, "start");
 
-    public async Task RestartWslAsync()
+    public Task RestartWslAsync()
+        => RunExclusiveAsync(async () =>
+        {
+            await _host.System.RestartWslAsync();
+            return await ReloadWhenReadyAsync("Home.RestartWslReady", "Home.RestartWslRecovering");
+        }, "restart", "wsl --shutdown + start");
+
+    public Task TerminateSessionsAsync()
+        => RunExclusiveAsync(async () =>
+        {
+            await _host.System.TerminateSessionsAsync();
+            ShowNoSessions();
+            return L.Get("Home.TerminateReady");
+        });
+
+    public Task StartSessionsAsync()
+        => RunExclusiveAsync(() => StartSessionAndReloadAsync("Home.StartReady", "Home.StartSlow"));
+
+    public Task RestartSessionsAsync()
+        => RunExclusiveAsync(async () =>
+        {
+            try
+            {
+                await _host.System.TerminateSessionsAsync();
+            }
+            catch (WslcCliException ex)
+            {
+                // Also thrown when no session runs. The start below is what the user asked for.
+                global::WSLCC_App.App.WriteLog($"Restart sessions: terminate failed: {ex}");
+            }
+            return await StartSessionAndReloadAsync("Home.RestartReady", "Home.RestartRecovering");
+        });
+
+    /// <summary>
+    /// Runs one operation on WSL or on its sessions at a time; the six buttons share <see cref="IsWslBusy"/>.
+    /// The operation returns the text for the status bar. With an audit action the result is also recorded.
+    /// </summary>
+    private async Task RunExclusiveAsync(Func<Task<string>> operation, string? auditAction = null, string? auditDetail = null)
     {
         if (IsWslBusy) return;
         IsWslBusy = true;
         HasError = false;
         HasStatus = false;
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        string? error = null;
         try
         {
-            await _host.System.RestartWslAsync();
-            var ready = await WaitForSessionReadyAsync();
-            await LoadAsync();
-            StatusMessage = ready
-                ? L.Get("Home.RestartWslReady")
-                : L.Get("Home.RestartWslRecovering");
+            StatusMessage = await operation();
             HasStatus = true;
-            await _host.Audit.RecordAsync("wsl", "restart", "wsl --shutdown + start", true, null, sw.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
+            error = ex.Message;
             ErrorMessage = ex.Message;
             HasError = true;
-            await _host.Audit.RecordAsync("wsl", "restart", "wsl --shutdown + start", false, ex.Message, sw.ElapsedMilliseconds);
         }
         finally
         {
             IsWslBusy = false;
         }
-    }
-
-    public async Task TerminateSessionsAsync()
-    {
+        if (auditAction is null) return;
         try
         {
-            await _host.System.TerminateSessionsAsync();
-            var ready = await WaitForSessionReadyAsync();
-            await LoadAsync();
-            StatusMessage = ready
-                ? L.Get("Home.TerminateReady")
-                : L.Get("Home.TerminateSlow");
-            HasStatus = true;
+            await _host.Audit.RecordAsync("wsl", auditAction, auditDetail, error is null, error, sw.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
-            HasError = true;
+            // The operation has already ended: a record that fails must not change its result on the page.
+            global::WSLCC_App.App.WriteLog($"Audit record of 'wsl {auditAction}' failed: {ex}");
         }
     }
 
-    public async Task StartSessionsAsync()
+    // 不调用 LoadAsync()，避免 wslc 命令立刻再次拉起 WSL 虚拟机。
+    private void ShowNoSessions()
     {
-        try
-        {
-            // 会话由容器命令隐式拉起：执行一次容器列表即会创建会话。
-            await _host.Containers.ListAsync();
-            var ready = await WaitForSessionReadyAsync();
-            await LoadAsync();
-            StatusMessage = ready
-                ? L.Get("Home.StartReady")
-                : L.Get("Home.StartSlow");
-            HasStatus = true;
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
+        SessionList.Clear();
+        ActiveSessions = "0";
+        RunningContainersCount = "0";
+        StoppedContainersCount = ContainersCount;
     }
 
-    public async Task RestartSessionsAsync()
+    private async Task<string> StartSessionAndReloadAsync(string readyKey, string slowKey)
     {
-        try
-        {
-            await _host.System.TerminateSessionsAsync();
-            var ready = await WaitForSessionReadyAsync();
-            await LoadAsync();
-            StatusMessage = ready
-                ? L.Get("Home.RestartReady")
-                : L.Get("Home.RestartRecovering");
-            HasStatus = true;
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = ex.Message;
-            HasError = true;
-        }
+        // 会话由容器命令隐式拉起：执行一次容器列表即会创建会话。
+        await _host.Containers.ListAsync();
+        return await ReloadWhenReadyAsync(readyKey, slowKey);
+    }
+
+    private async Task<string> ReloadWhenReadyAsync(string readyKey, string slowKey)
+    {
+        var ready = await WaitForSessionReadyAsync();
+        await LoadAsync();
+        return L.Get(ready ? readyKey : slowKey);
     }
 
     private async Task<bool> WaitForSessionReadyAsync()
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var deadline = DateTime.UtcNow + SessionReadyTimeout;
         while (DateTime.UtcNow < deadline)
         {
             try
@@ -415,7 +384,7 @@ public partial class HomeViewModel : ObservableObject
             catch
             {
             }
-            await Task.Delay(2000);
+            await Task.Delay(SessionPollInterval);
         }
         return false;
     }

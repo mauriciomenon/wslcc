@@ -220,6 +220,8 @@ public sealed partial class MiniPanelViewModel : ObservableObject
             await _host.System.TerminateSessionsAsync();
             // 终止后立即判定为已停止：不再调用容器列表，否则会隐式把会话重新拉起。
             IsSessionRunning = false;
+            // The cached probe must agree, or a reload within its lifetime lists containers and starts the session again.
+            _cachedSessionRunning = false;
             _lastSessionCheck = DateTimeOffset.UtcNow;
             _hasLoadedOnce = false;
             ClearContainers();

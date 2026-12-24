@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -22,30 +23,7 @@ public sealed partial class HomePage : Page
     {
         if (sender is not Microsoft.UI.Xaml.FrameworkElement { Tag: string sessionName } || string.IsNullOrWhiteSpace(sessionName))
             return;
-        var target = sessionName.Contains(' ') ? $"\"{sessionName}\"" : sessionName;
-        var command = $"wslc --session {target} system session shell";
-        try
-        {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("wt.exe", $"-- {command}")
-            {
-                UseShellExecute = false,
-            });
-        }
-        catch (Exception ex)
-        {
-            global::WSLCC_App.App.WriteLog($"会话终端启动失败：{ex}");
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c start {command}")
-                {
-                    UseShellExecute = false,
-                });
-            }
-            catch (Exception fallbackEx)
-            {
-                global::WSLCC_App.App.WriteLog($"cmd 会话终端启动失败：{fallbackEx}");
-            }
-        }
+        TerminalLauncher.Open(sessionName, "system", "session", "shell");
     }
 
     private async void StartWsl_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
@@ -62,7 +40,7 @@ public sealed partial class HomePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
             await ViewModel.RestartWslAsync();
     }
 
@@ -77,7 +55,7 @@ public sealed partial class HomePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
             await ViewModel.ShutdownWslAsync();
     }
 
@@ -95,7 +73,7 @@ public sealed partial class HomePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
             await ViewModel.TerminateSessionsAsync();
     }
 
@@ -110,7 +88,7 @@ public sealed partial class HomePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
             await ViewModel.RestartSessionsAsync();
     }
 }

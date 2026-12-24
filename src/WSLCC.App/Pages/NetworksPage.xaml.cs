@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -48,7 +49,7 @@ public sealed partial class NetworksPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return;
         if (string.IsNullOrWhiteSpace(nameBox.Text)) return;
 
         await ViewModel.CreateAsync(
@@ -72,7 +73,7 @@ public sealed partial class NetworksPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         var output = await ViewModel.PruneAsync();
         // Null: the prune failed and the error bar says why.
@@ -97,7 +98,7 @@ public sealed partial class NetworksPage : Page
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = XamlRoot,
                 };
-                if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
                     await ViewModel.DeleteAsync(item);
                 break;
             case "connect":
@@ -115,7 +116,7 @@ public sealed partial class NetworksPage : Page
                     DefaultButton = ContentDialogButton.Primary,
                     XamlRoot = XamlRoot,
                 };
-                if (await connectDialog.ShowAsync() == ContentDialogResult.Primary
+                if (await connectDialog.ShowQueuedAsync() == ContentDialogResult.Primary
                     && !string.IsNullOrWhiteSpace(connectBox.Text))
                     await ViewModel.ConnectAsync(item.Source.Name, connectBox.Text.Trim());
                 break;
@@ -134,7 +135,7 @@ public sealed partial class NetworksPage : Page
                     DefaultButton = ContentDialogButton.Primary,
                     XamlRoot = XamlRoot,
                 };
-                if (await disconnectDialog.ShowAsync() == ContentDialogResult.Primary
+                if (await disconnectDialog.ShowQueuedAsync() == ContentDialogResult.Primary
                     && !string.IsNullOrWhiteSpace(disconnectBox.Text))
                     await ViewModel.DisconnectAsync(item.Source.Name, disconnectBox.Text.Trim());
                 break;
@@ -169,6 +170,6 @@ public sealed partial class NetworksPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -31,7 +32,7 @@ public sealed partial class VolumesPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
             await ViewModel.DeleteAsync(volume);
     }
 
@@ -46,7 +47,7 @@ public sealed partial class VolumesPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
         var output = await ViewModel.PruneAsync();
         // Null: the prune failed and the error bar says why.
         if (output is null) return;
@@ -58,6 +59,6 @@ public sealed partial class VolumesPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 }

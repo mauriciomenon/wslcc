@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
@@ -20,7 +20,7 @@ public sealed partial class ContainersPage : Page
         InitializeComponent();
         ViewModel = new ContainersViewModel(
             WslcHost.Default.Containers, WslcHost.Default.Compose, WslcHost.Default.Settings,
-            WslcHost.Default.History);
+            WslcHost.Default.History, WslcHost.Default.Prune);
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Containers"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) =>
@@ -37,7 +37,14 @@ public sealed partial class ContainersPage : Page
     }
 
     private async void NewContainer_Click(object sender, RoutedEventArgs e)
-        => await ShowCreateDialogAsync();
+    {
+        if (await ShowCreateDialogAsync() is not { } options) return;
+        await ShowComposeProgressAsync(L.Get("ContainersPage.CreateContainerTitle"), async progress =>
+        {
+            await ViewModel.CreateContainerAsync(options, progress);
+            return L.GetFormat("ContainersPage.CreatedFormat", options.Name);
+        });
+    }
 
     private async void CopyFiles_Click(object sender, RoutedEventArgs e)
     {
@@ -69,7 +76,7 @@ public sealed partial class ContainersPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return;
         if (string.IsNullOrWhiteSpace(sourceBox.Text) || string.IsNullOrWhiteSpace(targetBox.Text)) return;
         try
         {
@@ -93,8 +100,10 @@ public sealed partial class ContainersPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
         var output = await ViewModel.PruneStoppedAsync();
+        // Null: the prune failed and the error bar says why.
+        if (output is null) return;
         await ShowInfoDialogAsync(
             L.Get("Prune.ConfirmTitle"),
             string.IsNullOrWhiteSpace(output) ? L.GetFormat("Prune.ResultFormat", 0) : output);
@@ -139,7 +148,7 @@ public sealed partial class ContainersPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         var mirror = string.IsNullOrWhiteSpace(mirrorBox.Text) ? null : mirrorBox.Text.Trim();
         var forcePull = forcePullBox.IsChecked == true;
@@ -171,7 +180,7 @@ public sealed partial class ContainersPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         await ShowComposeProgressAsync(L.Get("ContainersPage.ComposeStopProgressTitle"), async progress =>
         {
@@ -216,7 +225,7 @@ public sealed partial class ContainersPage : Page
             });
         }, TaskScheduler.Default);
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Primary)
         {
             if (!runTask.IsCompleted)
@@ -229,7 +238,7 @@ public sealed partial class ContainersPage : Page
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = XamlRoot,
                 };
-                await info.ShowAsync();
+                await info.ShowQueuedAsync();
             }
         }
         else if (result == ContentDialogResult.Secondary)
@@ -274,7 +283,7 @@ public sealed partial class ContainersPage : Page
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = XamlRoot,
                 };
-                if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
                     await ViewModel.DeleteContainerAsync(item);
                 break;
             case "logs":
@@ -284,7 +293,7 @@ public sealed partial class ContainersPage : Page
                 await ShowInspectDialogAsync(item);
                 break;
             case "terminal":
-                LaunchTerminal(item.Source.Name);
+                TerminalLauncher.Open(WslcHost.Default.Runner.Session, "exec", "-it", item.Source.Name, "/bin/sh");
                 break;
             case "web":
                 if (item.WebUrl is not null)
@@ -292,30 +301,6 @@ public sealed partial class ContainersPage : Page
                 break;
         }
     }
-
-    private static void LaunchTerminal(string containerName)
-    {
-        var target = QuoteShell(containerName);
-        try
-        {
-            Process.Start(new ProcessStartInfo("wt.exe", $"-- wslc exec -it {target} /bin/sh") { UseShellExecute = false });
-        }
-        catch (Exception ex)
-        {
-            global::WSLCC_App.App.WriteLog($"Windows Terminal 启动失败：{ex}");
-            try
-            {
-                Process.Start(new ProcessStartInfo("cmd.exe", $"/c start wslc exec -it {target} /bin/sh") { UseShellExecute = false });
-            }
-            catch (Exception fallbackEx)
-            {
-                global::WSLCC_App.App.WriteLog($"cmd 终端启动失败：{fallbackEx}");
-            }
-        }
-    }
-
-    private static string QuoteShell(string value)
-        => value.Contains(' ') ? $"\"{value}\"" : value;
 
     private async Task ShowInspectDialogAsync(ContainerItemViewModel container)
     {
@@ -355,7 +340,7 @@ public sealed partial class ContainersPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 
     private async Task<ContainerCreateOptions?> ShowCreateDialogAsync()
@@ -450,12 +435,13 @@ public sealed partial class ContainersPage : Page
             PrimaryButtonText = L.Get("ContainersPage.CreateButton"),
             CloseButtonText = L.Get("ContainersPage.CancelButton"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot,
         };
+        // The image is the only field a container cannot be created without.
+        imageBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(imageBox.Text);
 
-        var result = await dialog.ShowAsync();
-        if (result != ContentDialogResult.Primary) return null;
-        if (string.IsNullOrWhiteSpace(imageBox.Text)) return null;
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return null;
 
         var name = string.IsNullOrWhiteSpace(nameBox.Text)
             ? Guid.NewGuid().ToString("N")[..8]

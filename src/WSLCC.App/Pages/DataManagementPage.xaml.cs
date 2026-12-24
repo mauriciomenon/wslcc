@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -59,6 +60,6 @@ public sealed partial class DataManagementPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await dialog.ShowQueuedAsync() == ContentDialogResult.Primary;
     }
 }

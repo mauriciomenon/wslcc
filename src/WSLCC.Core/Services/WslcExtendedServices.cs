@@ -125,6 +125,7 @@ public interface IWslcSystemService
 public sealed class WslcSystemService : IWslcSystemService
 {
     private const string WslUtf8Variable = "WSL_UTF8";
+    private const string DefaultStorageLimit = "1 TB";
 
     private readonly WslcRunner _runner;
     private readonly IWslcSettingsFileService _settingsFile;
@@ -236,16 +237,14 @@ public sealed class WslcSystemService : IWslcSystemService
     public async Task<ResourceQuota> GetResourceQuotaAsync(CancellationToken ct = default)
     {
         var settings = _settingsFile.Read();
-        var cpu = string.IsNullOrEmpty(settings.CpuCount) || settings.CpuCount == WslcSettingsFileService.DefaultSentinel
-            ? "全部核心"
-            : settings.CpuCount;
-        var storage = string.IsNullOrEmpty(settings.MaxStorageSize) || settings.MaxStorageSize == WslcSettingsFileService.DefaultSentinel
-            ? "1 TB"
-            : settings.MaxStorageSize;
-        var memory = string.IsNullOrEmpty(settings.MemorySize) || settings.MemorySize == WslcSettingsFileService.DefaultSentinel
-            ? $"物理内存一半（约 {Math.Max(GetTotalPhysicalMemoryGb() / 2, 1)} GB）"
-            : settings.MemorySize;
-        return new ResourceQuota(cpu, memory, storage);
+        return new ResourceQuota(
+            Configured(settings.CpuCount),
+            Configured(settings.MemorySize),
+            Configured(settings.MaxStorageSize) ?? DefaultStorageLimit,
+            Math.Max(GetTotalPhysicalMemoryGb() / 2, 1));
+
+        static string? Configured(string? value)
+            => string.IsNullOrEmpty(value) || value == WslcSettingsFileService.DefaultSentinel ? null : value;
     }
 
     private static long GetTotalPhysicalMemoryGb()

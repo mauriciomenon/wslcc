@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using WSLCC.App.Services;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -105,7 +106,7 @@ public sealed partial class AboutPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         DownloadUpdateBtn.IsEnabled = false;
         UpdateStatusText.Text = L.Get("About.Downloading");

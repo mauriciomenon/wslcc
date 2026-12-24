@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WSLCC.App.Services;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -9,6 +10,8 @@ namespace WSLCC.App;
 
 public static class IssueReporter
 {
+    private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(5);
+
     public static void AttachTo(InfoBar bar, string pageLabel, Func<string?> detail)
     {
         var button = new Button
@@ -60,7 +63,7 @@ public static class IssueReporter
             XamlRoot = xamlRoot,
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Primary)
         {
             CopyToClipboard(diagnostics);
@@ -100,7 +103,7 @@ public static class IssueReporter
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = xamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 
     private static async Task LaunchAsync(string context, string? detail, IssueReportContext info)
@@ -121,7 +124,7 @@ public static class IssueReporter
         var tun = WslcNetworkDiagnostics.DetectProxyTunInterfaces();
         var audit = await CollectRecentAuditAsync();
         var log = CollectAppLogTail();
-        return new IssueReportContext(GetAppVersion(), ResolveWslcVersion(), tun, audit, log);
+        return new IssueReportContext(GetAppVersion(), await ResolveWslcVersionAsync(), tun, audit, log);
     }
 
     private static async Task<IReadOnlyList<string>> CollectRecentAuditAsync()
@@ -162,12 +165,13 @@ public static class IssueReporter
         }
     }
 
-    private static string? ResolveWslcVersion()
+    private static async Task<string?> ResolveWslcVersionAsync()
     {
         try
         {
-            var output = WslcHost.Default.Runner.RunAsync(
-                ["--version"], new WslcRunner.RunOptions(CheckOutputForErrors: false)).GetAwaiter().GetResult();
+            using var timeout = new CancellationTokenSource(VersionTimeout);
+            var output = await WslcHost.Default.Runner.RunAsync(
+                ["--version"], new WslcRunner.RunOptions(CheckOutputForErrors: false), timeout.Token);
             return output.Trim();
         }
         catch

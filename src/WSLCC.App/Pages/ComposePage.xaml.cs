@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -85,7 +86,7 @@ public sealed partial class ComposePage : Page
             CloseButtonText = L.Get("ComposePage.OkButton"),
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
@@ -139,7 +140,7 @@ public sealed partial class ComposePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         var mirror = await ViewModel.GetRegistryMirrorAsync();
         await ShowProgressAsync(L.Get("ComposePage.RebuildProgressTitle"), async progress =>
@@ -176,7 +177,7 @@ public sealed partial class ComposePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         await ShowProgressAsync(L.Get("ComposePage.StopProgressTitle"), async progress =>
         {
@@ -211,7 +212,7 @@ public sealed partial class ComposePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
 
         await ShowProgressAsync(L.Get("ComposePage.DeleteProgressTitle"), async progress =>
         {
@@ -351,7 +352,7 @@ public sealed partial class ComposePage : Page
             });
         }, TaskScheduler.Default);
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Primary)
         {
             if (!runTask.IsCompleted)
@@ -364,7 +365,7 @@ public sealed partial class ComposePage : Page
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = XamlRoot,
                 };
-                await info.ShowAsync();
+                await info.ShowQueuedAsync();
             }
         }
         else if (result == ContentDialogResult.Secondary)
@@ -384,6 +385,6 @@ public sealed partial class ComposePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 }

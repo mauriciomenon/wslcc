@@ -540,6 +540,9 @@ public static class AppStrings
         ["TimeFilter.TimestampHint"] = "Unix 秒或 RFC3339",
         ["TimeFilter.Until"] = "截止时间",
         // Fork: strings for the upstream v1.11.0 screens.
+        ["ContainersPage.CreatedFormat"] = "已创建容器 {0}。",
+        ["Home.QuotaAllCores"] = "全部核心",
+        ["Home.QuotaHalfMemory"] = "物理内存一半（约 {0} GB）",
         ["Settings.EngineGroup"] = "容器引擎与环境",
         ["Settings.Hosting"] = "WSL 托管",
         ["Settings.HostingHint"] = "安装、升级、卸载与数据管理",
@@ -1249,6 +1252,9 @@ public static class AppStrings
         ["TimeFilter.TimestampHint"] = "Unix time in seconds or RFC 3339",
         ["TimeFilter.Until"] = "End time",
         // Fork: strings for the upstream v1.11.0 screens.
+        ["ContainersPage.CreatedFormat"] = "Container {0} created.",
+        ["Home.QuotaAllCores"] = "All cores",
+        ["Home.QuotaHalfMemory"] = "Half of the physical memory (about {0} GB)",
         ["Settings.EngineGroup"] = "Container engine and environment",
         ["Settings.Hosting"] = "WSL hosting",
         ["Settings.HostingHint"] = "Install, upgrade, uninstall and data management",
@@ -1953,6 +1959,9 @@ public static class AppStrings
         ["TimeFilter.TimestampHint"] = "Hora Unix em segundos ou RFC 3339",
         ["TimeFilter.Until"] = "Fim",
         // Fork: strings for the upstream v1.11.0 screens.
+        ["ContainersPage.CreatedFormat"] = "Conteiner {0} criado.",
+        ["Home.QuotaAllCores"] = "Todos os nucleos",
+        ["Home.QuotaHalfMemory"] = "Metade da memoria fisica (cerca de {0} GB)",
         ["NetworksPage.CreateIpv6"] = "Habilitar rede IPv6 (--ipv6)",
         ["ContainersPage.CreateCapAddPlaceholder"] = "Adicionar capacidades do Linux (--cap-add, separadas por virgulas, ex.: NET_ADMIN)",
         ["ContainersPage.CreateCapDropPlaceholder"] = "Remover capacidades do Linux (--cap-drop, separadas por virgulas, ex.: ALL)",

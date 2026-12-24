@@ -58,6 +58,7 @@ public partial class ComposeViewModel : ObservableObject
         _settings = settings;
         _audit = audit;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
 
     private CancellationTokenSource? _operationCts;
@@ -80,7 +81,7 @@ public partial class ComposeViewModel : ObservableObject
         }
     }
 
-    public AsyncRelayCommand RefreshCommand => new(LoadAsync);
+    public AsyncRelayCommand RefreshCommand { get; }
 
     public async Task LoadAsync()
     {

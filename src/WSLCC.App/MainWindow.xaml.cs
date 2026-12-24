@@ -37,6 +37,8 @@ public sealed partial class MainWindow : Window
         }
         _ = InitializeAppearanceAsync();
         _ = RestoreNavLayoutAsync();
+        // The logs page receives its container this way, and needs it again after the tray released the page.
+        NavFrame.Navigated += (_, e) => _lastPageParameter = e.Parameter;
         NavFrame.Navigate(typeof(HomePage));
 
         CreateTrayIcon();
@@ -125,6 +127,7 @@ public sealed partial class MainWindow : Window
         {
             _forceExit = true;
             CloseMiniWindow();
+            _tray.Dispose();
             return;
         }
 
@@ -154,7 +157,7 @@ public sealed partial class MainWindow : Window
             XamlRoot = this.Content?.XamlRoot,
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Primary)
         {
             if (remember.IsChecked == true)
@@ -185,6 +188,7 @@ public sealed partial class MainWindow : Window
     }
 
     private Type? _lastPageType;
+    private object? _lastPageParameter;
 
     private void CaptureCurrentPage()
     {
@@ -228,7 +232,7 @@ public sealed partial class MainWindow : Window
         if (NavFrame.Content is not null || _lastPageType is null) return;
         try
         {
-            NavFrame.Navigate(_lastPageType);
+            NavFrame.Navigate(_lastPageType, _lastPageParameter);
         }
         catch (Exception ex)
         {
@@ -334,13 +338,7 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    public void ExitForUpdate()
-    {
-        _forceExit = true;
-        CloseMiniWindow();
-        _tray.Dispose();
-        Close();
-    }
+    public void ExitForUpdate() => ExitFromTray();
 
     private void CloseMiniWindow()
     {
@@ -442,19 +440,14 @@ public sealed partial class MainWindow : Window
     }
 
     public void ApplyNavLayout(bool isTop)
-    {
-        NavView.PaneDisplayMode = isTop ? NavigationViewPaneDisplayMode.Top : NavigationViewPaneDisplayMode.Left;
-        _ = WslcHost.Default.Settings.SetNavLayoutAsync(isTop ? "top" : "left");
-    }
+        => NavView.PaneDisplayMode = isTop ? NavigationViewPaneDisplayMode.Top : NavigationViewPaneDisplayMode.Left;
 
     private async Task RestoreNavLayoutAsync()
     {
         try
         {
             var layout = await WslcHost.Default.Settings.GetNavLayoutAsync().ConfigureAwait(true);
-            NavView.PaneDisplayMode = layout == "top"
-                ? NavigationViewPaneDisplayMode.Top
-                : NavigationViewPaneDisplayMode.Left;
+            ApplyNavLayout(layout == "top");
         }
         catch (Exception ex)
         {

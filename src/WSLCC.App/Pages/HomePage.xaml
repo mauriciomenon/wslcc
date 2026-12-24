@@ -96,7 +96,7 @@
 
                 <InfoBar
                     IsClosable="True"
-                    IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=OneWay}"
+                    IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.NetworkWarningText, Mode=OneWay}"
                     Severity="Warning"
                     Title="{loc:Tr Key=HomePage.NetworkWarningInfoBar.Title}" />
@@ -378,15 +378,18 @@ Glyph="&#xEB9F;" />
                                 <Button
                                     Padding="8,3"
                                     Click="StartSessions_Click"
-                                    Content="{loc:Tr Key=ContainersPage.StartButton.Content}" />
+                                    Content="{loc:Tr Key=ContainersPage.StartButton.Content}"
+                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                                 <Button
                                     Padding="8,3"
                                     Click="TerminateSessions_Click"
-                                    Content="{loc:Tr Key=HomePage.TerminateButton.Content}" />
+                                    Content="{loc:Tr Key=HomePage.TerminateButton.Content}"
+                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                                 <Button
                                     Padding="8,3"
                                     Click="RestartSessions_Click"
-                                    Content="{loc:Tr Key=HomePage.RestartButton.Content}" />
+                                    Content="{loc:Tr Key=HomePage.RestartButton.Content}"
+                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </StackPanel>
                         </Grid>
                         <ListView

@@ -20,6 +20,7 @@ public sealed class WslcEnvironmentService : IWslcEnvironmentService
     {
         var client = default(WslcClientInfo);
         var server = default(WslcServerInfo);
+        string? error = null;
         try
         {
             var json = await _runner.RunAsync(["info", "--format", "json"], ct: ct).ConfigureAwait(false);
@@ -49,11 +50,9 @@ public sealed class WslcEnvironmentService : IWslcEnvironmentService
                 server = new WslcServerInfo(JsonGet(serverEl, "SessionManagerVersion") ?? "", sessions);
             }
         }
-        catch (WslcCliException)
+        catch (Exception ex) when (ex is WslcCliException or JsonException)
         {
-        }
-        catch (JsonException)
-        {
+            error = ex.Message;
         }
 
         var missing = Array.Empty<string>();
@@ -68,7 +67,7 @@ public sealed class WslcEnvironmentService : IWslcEnvironmentService
         {
         }
 
-        return new WslcEnvironmentInfo(client, server, missing, apiAvailable);
+        return new WslcEnvironmentInfo(client, server, missing, apiAvailable, error);
     }
 
     private static string? JsonGet(JsonElement element, string name)

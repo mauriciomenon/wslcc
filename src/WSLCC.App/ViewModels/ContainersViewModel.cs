@@ -14,6 +14,7 @@ public partial class ContainersViewModel : ObservableObject
     private readonly IWslcComposeService _compose;
     private readonly IWslcSettingsService _settings;
     private readonly IWslcHistoryService _history;
+    private readonly IWslcPruneService _prune;
     private readonly DispatcherTimer _statsTimer;
     private readonly WSLCC.App.Services.ContainerIconService _icons = WSLCC.App.Services.ContainerIconService.Shared;
 
@@ -48,13 +49,15 @@ public partial class ContainersViewModel : ObservableObject
 
     public ContainersViewModel(
         IWslcContainerService containers, IWslcComposeService compose, IWslcSettingsService settings,
-        IWslcHistoryService history)
+        IWslcHistoryService history, IWslcPruneService prune)
     {
         _containers = containers;
         _compose = compose;
         _settings = settings;
         _history = history;
+        _prune = prune;
         ErrorMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(() => LoadAsync(forceFull: true));
         _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _statsTimer.Tick += async (_, _) => await RefreshStatsAsync();
     }
@@ -65,6 +68,7 @@ public partial class ContainersViewModel : ObservableObject
 
     private CancellationTokenSource? _operationCts;
     private string? _lastStatsError;
+    private bool _statsRefreshing;
 
     private CancellationToken BeginOperation()
     {
@@ -86,6 +90,9 @@ public partial class ContainersViewModel : ObservableObject
 
     private async Task RefreshStatsAsync()
     {
+        // A listing that takes longer than the timer interval must not pile up calls.
+        if (_statsRefreshing) return;
+        _statsRefreshing = true;
         try
         {
             var stats = await _containers.GetStatsAsync();
@@ -103,9 +110,13 @@ public partial class ContainersViewModel : ObservableObject
             global::WSLCC_App.App.WriteLog($"容器统计刷新失败：{ex}");
             CheckReparseWarning(ex.Message);
         }
+        finally
+        {
+            _statsRefreshing = false;
+        }
     }
 
-    public AsyncRelayCommand RefreshCommand => new(() => LoadAsync(forceFull: true));
+    public AsyncRelayCommand RefreshCommand { get; }
 
     private bool _hasLoadedOnce;
 
@@ -118,6 +129,8 @@ public partial class ContainersViewModel : ObservableObject
         var fullRefresh = forceFull || !_hasLoadedOnce;
         if (fullRefresh) IsLoading = true;
         HasError = false;
+        HasNetworkWarning = false;
+        HasReparseWarning = false;
 
         try
         {
@@ -136,8 +149,8 @@ public partial class ContainersViewModel : ObservableObject
                 {
                     _lastStatsError = ex.Message;
                     global::WSLCC_App.App.WriteLog($"容器统计获取失败：{ex}");
-                    CheckReparseWarning(ex.Message);
                 }
+                CheckReparseWarning(ex.Message);
             }
 
             var snapshotPorts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -208,6 +221,13 @@ public partial class ContainersViewModel : ObservableObject
     public Task DeleteContainerAsync(ContainerItemViewModel item)
         => ExecuteRemoveAsync(item);
 
+    /// <summary>Creates and starts a container. The caller shows the failure, so it is not caught here.</summary>
+    public async Task CreateContainerAsync(ContainerCreateOptions options, IProgress<string> progress)
+    {
+        await _containers.RunAsync(options, progress, BeginOperation());
+        await LoadAsync();
+    }
+
     public Task<string> GetRegistryMirrorAsync() => _settings.GetRegistryMirrorAsync();
 
     public async Task<IReadOnlyList<ComposeDeploymentResult>> DeployComposeAsync(
@@ -273,7 +293,7 @@ public partial class ContainersViewModel : ObservableObject
     {
         try
         {
-            var output = await WslcHost.Default.Prune.PruneContainersAsync();
+            var output = await _prune.PruneContainersAsync();
             await LoadAsync();
             return output;
         }

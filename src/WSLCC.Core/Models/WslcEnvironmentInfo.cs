@@ -10,6 +10,8 @@ public sealed record WslcEnvironmentInfo(
     WslcClientInfo? Client,
     WslcServerInfo? Server,
     IReadOnlyList<string> MissingComponents,
-    bool ApiAvailable);
+    bool ApiAvailable,
+    string? Error = null);
 
-public sealed record ResourceQuota(string Cpu, string Memory, string Storage);
+/// <summary>The limits of a session. A null CPU means all cores; a null memory means half of the machine, about DefaultMemoryGb.</summary>
+public sealed record ResourceQuota(string? Cpu, string? Memory, string Storage, long DefaultMemoryGb);
