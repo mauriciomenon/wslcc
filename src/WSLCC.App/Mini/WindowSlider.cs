@@ -112,7 +112,8 @@ internal sealed class WindowSlider : IDisposable
         {
             if (!_hasRequest)
             {
-                _signal.WaitOne(250);
+                // Animate, Cancel and Dispose all set the signal, so the idle thread needs no timed wake-up.
+                _signal.WaitOne();
                 continue;
             }
 

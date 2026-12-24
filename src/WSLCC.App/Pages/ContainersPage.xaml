@@ -139,7 +139,7 @@
                                         VerticalAlignment="Center"
                                         Style="{StaticResource BodyStrongTextBlockStyle}"
                                         TextTrimming="CharacterEllipsis"
-                                        Text="{x:Bind Name}" />
+                                        Text="{x:Bind Name, Mode=OneWay}" />
                                     <StackPanel
                                         Grid.Column="2"
                                         Orientation="Horizontal"
@@ -168,14 +168,14 @@
                                     TextWrapping="Wrap"
                                     MaxLines="2"
                                     TextTrimming="CharacterEllipsis"
-                                    Text="{x:Bind Image}" />
+                                    Text="{x:Bind Image, Mode=OneWay}" />
 
 <TextBlock
                                     Grid.Row="2"
                                     Style="{StaticResource CaptionTextBlockStyle}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     IsTextSelectionEnabled="True"
-                                    Text="{x:Bind Ports}" />
+                                    Text="{x:Bind Ports, Mode=OneWay}" />
 
                                 <TextBlock
                                     Grid.Row="3"

@@ -230,7 +230,10 @@ public partial class App : Application
 
             await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
             var snapshots = await WslcHost.Default.History.QueryLatestSnapshotsAsync().ConfigureAwait(false);
-            foreach (var s in snapshots.Where(
+            // The rows come newest first and a container has one per list refresh: only its newest row
+            // says how it was left. Without this a container the user stopped is started again, once per old row.
+            var lastStates = snapshots.DistinctBy(s => s.Name);
+            foreach (var s in lastStates.Where(
                 s => s.State?.Equals("running", StringComparison.OrdinalIgnoreCase) == true))
             {
                 try
