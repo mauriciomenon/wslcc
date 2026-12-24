@@ -13,7 +13,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WSL.Containers" Version="3.0.5" />
     <PackageReference Include="System.Management" Version="10.0.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
