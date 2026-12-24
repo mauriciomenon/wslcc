@@ -19,125 +19,105 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Spacing="2">
-                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.DashboardTitle.Text}" />
-                    <TextBlock
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind ViewModel.TodayText, Mode=OneWay}" />
-                </StackPanel>
-                <StackPanel
-                    Grid.Column="1"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    VerticalAlignment="Center">
-                    <ProgressRing
-                        Width="18"
-                        Height="18"
-                        IsActive="{x:Bind ViewModel.IsWslBusy, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
-                    <Button
-                        Click="StartWsl_Click"
-                        IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
-                        ToolTipService.ToolTip="{loc:Tr Key=HomePage.StartWslTooltip}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE768;" />
-                            <TextBlock Text="{loc:Tr Key=HomePage.StartWsl}" />
+            <!--  In one row with the title: what is collapsed here leaves no gap above the cards.  -->
+            <StackPanel Spacing="16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2">
+                        <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.DashboardTitle.Text}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.TodayText, Mode=OneWay}" />
+                            <StackPanel
+                                Orientation="Horizontal"
+                                Spacing="6"
+                                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                                <ProgressRing Width="12" Height="12" MinWidth="12" MinHeight="12" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{loc:Tr Key=Home.Loading}" />
+                            </StackPanel>
                         </StackPanel>
-                    </Button>
+                    </StackPanel>
                     <Button
-                        Click="RestartWsl_Click"
-                        IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
-                        ToolTipService.ToolTip="{loc:Tr Key=HomePage.RestartWslTooltip}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE777;" />
-                            <TextBlock Text="{loc:Tr Key=HomePage.RestartWsl}" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        Click="ShutdownWsl_Click"
-                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                        IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
-                        ToolTipService.ToolTip="{loc:Tr Key=HomePage.ShutdownWslTooltip}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE7E8;" />
-                            <TextBlock Text="{loc:Tr Key=HomePage.ShutdownWsl}" />
-                        </StackPanel>
-                    </Button>
-                    <Button
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
                         Command="{x:Bind ViewModel.RefreshCommand}"
                         Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
-                        IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
-                </StackPanel>
-            </Grid>
+                        IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                        ToolTipService.ToolTip="{loc:Tr Key=HomePage.RefreshTooltip}" />
+                </Grid>
 
-<StackPanel Grid.Row="1" Spacing="8">
                 <InfoBar
                     x:Name="ErrorBar"
                     IsClosable="True"
                     IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                     Severity="Error"
-                    Title="{loc:Tr Key=HomePage.ErrorInfoBar.Title}" />
+                    Title="{loc:Tr Key=HomePage.ErrorInfoBar.Title}"
+                    Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
                 <InfoBar
                     IsClosable="True"
                     IsOpen="{x:Bind ViewModel.HasStatus, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
                     Severity="Success"
-                    Title="{loc:Tr Key=HomePage.StatusInfoBar.Title}" />
+                    Title="{loc:Tr Key=HomePage.StatusInfoBar.Title}"
+                    Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
                 <InfoBar
                     IsClosable="True"
                     IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=TwoWay}"
                     Message="{x:Bind ViewModel.NetworkWarningText, Mode=OneWay}"
                     Severity="Warning"
-                    Title="{loc:Tr Key=HomePage.NetworkWarningInfoBar.Title}" />
+                    Title="{loc:Tr Key=HomePage.NetworkWarningInfoBar.Title}"
+                    Visibility="{x:Bind ViewModel.HasNetworkWarning, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+                <Border
+                    Padding="16"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Visibility="{x:Bind ViewModel.HasGuidance, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                FontSize="13"
+                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Glyph="&#xE946;" />
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.GuidanceTitle.Text}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.GuidanceSteps, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <StackPanel
+                                        Margin="0,2"
+                                        Orientation="Horizontal"
+                                        Spacing="8">
+                                        <TextBlock
+                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                            Text="›" />
+                                        <TextBlock MaxWidth="640" TextWrapping="Wrap" Text="{x:Bind}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
             </StackPanel>
 
-            <Border
-                Grid.Row="2"
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Visibility="{x:Bind ViewModel.HasGuidance, Mode=OneWay, Converter={StaticResource BoolToVis}}">
-                <StackPanel Spacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon
-                            FontSize="13"
-                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                            Glyph="&#xE946;" />
-                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.GuidanceTitle.Text}" />
-                    </StackPanel>
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.GuidanceSteps, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <StackPanel
-                                    Margin="0,2"
-                                    Orientation="Horizontal"
-                                    Spacing="8">
-                                    <TextBlock
-                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                        Text="›" />
-                                    <TextBlock MaxWidth="640" TextWrapping="Wrap" Text="{x:Bind}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <Grid Grid.Row="3" ColumnSpacing="16">
+            <Grid Grid.Row="1" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -250,7 +230,126 @@ Glyph="&#xEB9F;" />
                 </Border>
             </Grid>
 
-<Grid Grid.Row="4" ColumnSpacing="16">
+<!--  The height it usually needs, so that the cards below move little when the numbers arrive.  -->
+            <Border
+                Grid.Row="2"
+                MinHeight="180"
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            FontSize="13"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Glyph="&#xE9D9;" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=Usage.Title}" />
+                        <StackPanel
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <ProgressRing
+                                Width="12"
+                                Height="12"
+                                MinWidth="12"
+                                MinHeight="12"
+                                IsActive="{x:Bind ViewModel.IsMeasuring, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsMeasuring, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.UsageCaption, Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.VirtualMachines, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VmUsageViewModel">
+                                <Grid Padding="0,4" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="150" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Bind Label}" />
+                                    <ProgressBar
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{x:Bind Label}"
+                                        Maximum="100"
+                                        Value="{x:Bind Percent}" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Text="{x:Bind Text}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.HasUsageRows, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                        <Border Margin="0,0,0,4" Style="{StaticResource DividerStyle}" />
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="90" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Usage.Running}" />
+                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaCpuCaption.Text}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                HorizontalAlignment="Right"
+                                Style="{StaticResource SecondaryForegroundTextStyle}"
+                                Text="{loc:Tr Key=HomePage.QuotaMemoryCaption.Text}"
+                                ToolTipService.ToolTip="{loc:Tr Key=Usage.MemoryHint}" />
+                        </Grid>
+                        <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.UsageRows, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UsageRowViewModel">
+                                    <Grid Padding="0,2" ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="90" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind Kind}" />
+                                        <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{x:Bind Cpu}" />
+                                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{x:Bind Memory}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <TextBlock
+                        Style="{StaticResource SecondaryForegroundTextStyle}"
+                        Text="{loc:Tr Key=Usage.Nothing}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.HasNothingRunning, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock
+                        IsTextSelectionEnabled="True"
+                        Style="{StaticResource CriticalTextStyle}"
+                        Text="{x:Bind ViewModel.UsageError, Mode=OneWay}"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.HasUsageError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Row="3" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -277,7 +376,7 @@ Glyph="&#xEB9F;" />
                         </Grid>
                         <Grid ColumnSpacing="10" RowSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="86" />
+                                <ColumnDefinition Width="80" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -292,22 +391,22 @@ Glyph="&#xEB9F;" />
                             </Grid.RowDefinitions>
 
                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WslcVersionCaption.Text}" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WslcVersion, Mode=OneWay}" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WslcVersion, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.KernelVersionCaption.Text}" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.KernelVersion, Mode=OneWay}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.KernelVersion, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WindowsVersionCaption.Text}" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WindowsVersion, Mode=OneWay}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WindowsVersion, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.SessionManagerCaption.Text}" />
-                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.SessionManagerVersion, Mode=OneWay}" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.SessionManagerVersion, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="4" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.MissingComponentsCaption.Text}" />
-                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.MissingComponents, Mode=OneWay}" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.MissingComponents, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="5" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.ApiStatusCaption.Text}" />
-                            <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.ApiStatus, Mode=OneWay}" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.ApiStatus, Mode=OneWay}" />
 
                             <TextBlock Grid.Row="6" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.DatabaseCaption.Text}" />
                             <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.DatabasePath, Mode=OneWay}" />
@@ -326,13 +425,17 @@ Glyph="&#xEB9F;" />
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="10">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <FontIcon
                                 FontSize="13"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                 Glyph="&#xE7F3;" />
-                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.QuotaTitle.Text}" />
-                        </StackPanel>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.QuotaTitle.Text}" />
+                        </Grid>
                         <Grid ColumnSpacing="10" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="96" />
@@ -366,29 +469,47 @@ Glyph="&#xEB9F;" />
                     <StackPanel Spacing="10">
                         <!--  The buttons have a row of their own: beside the title they covered it in English and Portuguese.  -->
                         <StackPanel Spacing="8">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <FontIcon
                                     FontSize="13"
                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                     Glyph="&#xE7F4;" />
-                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.SessionListTitle.Text}" />
-                            </StackPanel>
+                                <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.SessionListTitle.Text}" />
+                                <ProgressRing
+                                    Grid.Column="2"
+                                    Width="14"
+                                    Height="14"
+                                    MinWidth="14"
+                                    MinHeight="14"
+                                    VerticalAlignment="Center"
+                                    IsActive="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                            </Grid>
+                            <TextBlock
+                                Style="{StaticResource SecondaryForegroundTextStyle}"
+                                Text="{loc:Tr Key=HomePage.SessionHint}"
+                                TextWrapping="Wrap" />
                             <controls:WrapRow LineSpacing="4" Spacing="4">
                                 <Button
                                     Padding="8,3"
                                     Click="StartSessions_Click"
                                     Content="{loc:Tr Key=ContainersPage.StartButton.Content}"
-                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                    IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                                 <Button
                                     Padding="8,3"
                                     Click="TerminateSessions_Click"
                                     Content="{loc:Tr Key=HomePage.TerminateButton.Content}"
-                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                    IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                                 <Button
                                     Padding="8,3"
                                     Click="RestartSessions_Click"
                                     Content="{loc:Tr Key=HomePage.RestartButton.Content}"
-                                    IsEnabled="{x:Bind ViewModel.IsWslBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                    IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                             </controls:WrapRow>
                         </StackPanel>
                         <ListView

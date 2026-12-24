@@ -1,8 +1,8 @@
-using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using WSLCC.App.Services;
+using WSLCC.Core;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -13,7 +13,11 @@ public sealed partial class AboutPage : Page
     public AboutPage()
     {
         InitializeComponent();
-        VersionText.Text = L.GetFormat("About.Version", GetVersion());
+        // The commit tells one test build from the next, which has the same version.
+        VersionText.Text = L.GetFormat(
+            "About.Version", AppVersion.Commit.Length > 0 ? $"{AppVersion.Number} ({AppVersion.Commit})" : AppVersion.Number);
+        LanguagesText.Text = L.GetFormat("About.Languages", string.Join(", ",
+            L.Get("Settings.LanguagePortuguese"), L.Get("Settings.LanguageEnglish"), L.Get("Settings.LanguageSimplifiedChinese")));
         Loaded += OnLoaded;
     }
 
@@ -38,19 +42,6 @@ public sealed partial class AboutPage : Page
         catch
         {
             return null;
-        }
-    }
-
-    private static string GetVersion()
-    {
-        try
-        {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            return version is null ? "-" : $"{version.Major}.{version.Minor}.{version.Build}";
-        }
-        catch
-        {
-            return "-";
         }
     }
 
@@ -97,16 +88,10 @@ public sealed partial class AboutPage : Page
             return;
         }
 
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("About.DownloadAndUpdate"),
-            Content = L.GetFormat("About.DownloadConfirm", info.LatestVersion),
-            PrimaryButtonText = L.Get("About.DownloadAndUpdate"),
-            CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("About.DownloadAndUpdate"),
+            L.GetFormat("About.DownloadConfirm", info.LatestVersion),
+            L.Get("About.DownloadAndUpdate"))) return;
 
         DownloadUpdateBtn.IsEnabled = false;
         UpdateStatusText.Text = L.Get("About.Downloading");

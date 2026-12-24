@@ -12,7 +12,9 @@ public sealed record WslcDataInventory(
 {
     public string TotalText => FormatBytes(TotalBytes);
 
-    public static string FormatBytes(long bytes)
+    /// <param name="format">The number of decimals.</param>
+    /// <param name="culture">Null: the one of the current thread.</param>
+    public static string FormatBytes(long bytes, string format = "0.##", IFormatProvider? culture = null)
     {
         if (bytes <= 0) return "0 B";
         string[] units = ["B", "KB", "MB", "GB", "TB"];
@@ -23,7 +25,7 @@ public sealed record WslcDataInventory(
             value /= 1024;
             index++;
         }
-        return $"{value:0.##} {units[index]}";
+        return $"{value.ToString(format, culture)} {units[index]}";
     }
 }
 

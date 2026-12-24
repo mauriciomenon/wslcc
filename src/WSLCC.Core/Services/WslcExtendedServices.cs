@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
-using YamlDotNet.RepresentationModel;
+using static WSLCC.Core.Services.ServiceSupport;
 
 namespace WSLCC.Core.Services;
 
@@ -116,9 +116,13 @@ public interface IWslcSystemService
 {
     Task<IReadOnlyList<WslcSessionInfo>> ListSessionsAsync(CancellationToken ct = default);
     Task TerminateSessionsAsync(CancellationToken ct = default);
+
+    /// <summary>Stops every container session and every distribution.</summary>
     Task ShutdownWslAsync(CancellationToken ct = default);
-    Task StartWslAsync(CancellationToken ct = default);
+
+    /// <summary>The same, and then starts the container session again. A distribution starts when it is used.</summary>
     Task RestartWslAsync(CancellationToken ct = default);
+
     Task<ResourceQuota> GetResourceQuotaAsync(CancellationToken ct = default);
 }
 
@@ -126,16 +130,20 @@ public sealed class WslcSystemService : IWslcSystemService
 {
     private const string DefaultStorageLimit = "1 TB";
 
+    private static readonly TimeSpan PauseBeforeStart = TimeSpan.FromMilliseconds(1500);
+
     private readonly WslcRunner _runner;
     private readonly WslcRunner _wsl;
     private readonly IWslcSettingsFileService _settingsFile;
+    private readonly IWslcAuditService _audit;
 
     /// <param name="wsl">Runs wsl.exe.</param>
-    public WslcSystemService(WslcRunner runner, WslcRunner wsl, IWslcSettingsFileService settingsFile)
+    public WslcSystemService(WslcRunner runner, WslcRunner wsl, IWslcSettingsFileService settingsFile, IWslcAuditService audit)
     {
         _runner = runner;
         _wsl = wsl;
         _settingsFile = settingsFile;
+        _audit = audit;
     }
 
     public async Task<IReadOnlyList<WslcSessionInfo>> ListSessionsAsync(CancellationToken ct = default)
@@ -158,7 +166,10 @@ public sealed class WslcSystemService : IWslcSystemService
     public Task TerminateSessionsAsync(CancellationToken ct = default)
         => _runner.RunAsync(["system", "session", "terminate"], ct: ct);
 
-    public async Task ShutdownWslAsync(CancellationToken ct = default)
+    public Task ShutdownWslAsync(CancellationToken ct = default)
+        => AuditedAsync(_audit, "wsl", "shutdown", "wsl --shutdown", () => ShutdownAsync(ct));
+
+    private async Task ShutdownAsync(CancellationToken ct)
     {
         // 先尝试优雅终止 wslc 会话，再执行 wsl --shutdown 彻底关闭 WSL 虚拟机与全部发行版。
         try
@@ -177,18 +188,14 @@ public sealed class WslcSystemService : IWslcSystemService
         await _wsl.RunAsync(["--shutdown"], ct: ct).ConfigureAwait(false);
     }
 
-    public async Task StartWslAsync(CancellationToken ct = default)
-    {
-        // 通过 wslc list 隐式拉起 WSL 与容器会话（无需依赖已安装 Linux 发行版）。
-        await _runner.RunAsync(["list", "--format", "json"], ct: ct).ConfigureAwait(false);
-    }
-
-    public async Task RestartWslAsync(CancellationToken ct = default)
-    {
-        await ShutdownWslAsync(ct).ConfigureAwait(false);
-        await Task.Delay(1500, ct).ConfigureAwait(false);
-        await StartWslAsync(ct).ConfigureAwait(false);
-    }
+    public Task RestartWslAsync(CancellationToken ct = default)
+        => AuditedAsync(_audit, "wsl", "restart", "wsl --shutdown + start", async () =>
+        {
+            await ShutdownAsync(ct).ConfigureAwait(false);
+            await Task.Delay(PauseBeforeStart, ct).ConfigureAwait(false);
+            // 通过 wslc list 隐式拉起 WSL 与容器会话（无需依赖已安装 Linux 发行版）。
+            await _runner.RunAsync(["list", "--format", "json"], ct: ct).ConfigureAwait(false);
+        });
 
     public async Task<ResourceQuota> GetResourceQuotaAsync(CancellationToken ct = default)
     {

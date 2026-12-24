@@ -2,7 +2,11 @@ namespace WSLCC.Core.Models;
 
 public sealed record WslcClientInfo(string Version, string WindowsVersion, string KernelVersion, string SettingsFile);
 
-public sealed record WslcSessionInfo(uint Id, string Name, uint? CreatorPid);
+public sealed record WslcSessionInfo(uint Id, string Name, uint? CreatorPid)
+{
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => Name;
+}
 
 public sealed record WslcServerInfo(string SessionManagerVersion, IReadOnlyList<WslcSessionInfo> Sessions);
 

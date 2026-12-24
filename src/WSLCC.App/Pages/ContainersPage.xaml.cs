@@ -1,6 +1,5 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Models;
@@ -11,6 +10,10 @@ namespace WSLCC.App.Pages;
 
 public sealed partial class ContainersPage : Page
 {
+    // The dialog with both parts fits the smallest window of the app.
+    private const double DetailsMaxHeight = 460;
+    private const double JsonMaxHeight = 300;
+
     public ContainersViewModel ViewModel { get; }
 
     private bool _isActive;
@@ -67,22 +70,14 @@ public sealed partial class ContainersPage : Page
         panel.Children.Add(sourceBox);
         panel.Children.Add(targetBox);
         panel.Children.Add(followLinkBox);
-        var dialog = new ContentDialog
-        {
-            Title = L.Get("ContainersPage.CopyTitle"),
-            Content = panel,
-            PrimaryButtonText = L.Get("ContainersPage.CopyAction"),
-            CloseButtonText = L.Get("ContainersPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
-        };
-        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary) return;
-        if (string.IsNullOrWhiteSpace(sourceBox.Text) || string.IsNullOrWhiteSpace(targetBox.Text)) return;
+        if (!await Dialogs.FillInAsync(
+            XamlRoot, L.Get("ContainersPage.CopyTitle"), panel, L.Get("ContainersPage.CopyAction"),
+            () => !string.IsNullOrWhiteSpace(sourceBox.Text) && !string.IsNullOrWhiteSpace(targetBox.Text))) return;
         try
         {
             await ViewModel.CopyFilesAsync(
                 sourceBox.Text.Trim(), targetBox.Text.Trim(), followLinkBox.IsChecked == true);
-            await ShowInfoDialogAsync(L.Get("ContainersPage.CopyTitle"), L.Get("ContainersPage.CopyDone"));
+            await Dialogs.ShowInfoAsync(XamlRoot, L.Get("ContainersPage.CopyTitle"), L.Get("ContainersPage.CopyDone"));
         }
         catch
         {
@@ -91,27 +86,21 @@ public sealed partial class ContainersPage : Page
 
     private async void PruneStopped_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("Prune.ConfirmTitle"),
-            Content = L.Get("Prune.ContainersConfirm"),
-            PrimaryButtonText = L.Get("ContainersPage.DeleteButton.Content"),
-            CloseButtonText = L.Get("ContainersPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("Prune.ConfirmTitle"),
+            L.Get("Prune.ContainersConfirm"),
+            L.Get("ContainersPage.DeleteButton.Content"))) return;
         var output = await ViewModel.PruneStoppedAsync();
         // Null: the prune failed and the error bar says why.
         if (output is null) return;
-        await ShowInfoDialogAsync(
-            L.Get("Prune.ConfirmTitle"),
+        await Dialogs.ShowInfoAsync(
+            XamlRoot, L.Get("Prune.ConfirmTitle"),
             string.IsNullOrWhiteSpace(output) ? L.GetFormat("Prune.ResultFormat", 0) : output);
     }
 
     private async void ComposeDeploy_Click(object sender, RoutedEventArgs e)
     {
-        var path = await ComposeFilePicker.PickAsync();
+        var path = await FilePickers.OpenComposeAsync();
         if (path is null) return;
 
         var services = await ViewModel.ParseComposeAsync(path);
@@ -164,23 +153,17 @@ public sealed partial class ContainersPage : Page
 
     private async void ComposeDown_Click(object sender, RoutedEventArgs e)
     {
-        var path = await ComposeFilePicker.PickAsync();
+        var path = await FilePickers.OpenComposeAsync();
         if (path is null) return;
 
         var services = await ViewModel.ParseComposeAsync(path);
         if (services.Count == 0) return;
 
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("ContainersPage.ComposeStopTitle"),
-            Content = L.GetFormat("ContainersPage.ComposeStopContent",
+        if (!await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("ContainersPage.ComposeStopTitle"),
+            L.GetFormat("ContainersPage.ComposeStopContent",
                 string.Join("\n", services.Select(s => $"• {s.ContainerName}"))),
-            PrimaryButtonText = L.Get("ContainersPage.StopAndDeleteButton"),
-            CloseButtonText = L.Get("ContainersPage.CancelButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary) return;
+            L.Get("ContainersPage.StopAndDeleteButton"))) return;
 
         await ShowProgressAsync(L.Get("ContainersPage.ComposeStopProgressTitle"), async progress =>
         {
@@ -207,16 +190,10 @@ public sealed partial class ContainersPage : Page
                 await ViewModel.RestartContainerAsync(item);
                 break;
             case "delete":
-                var confirm = new ContentDialog
-                {
-                    Title = L.Get("ContainersPage.DeleteContainerTitle"),
-                    Content = L.GetFormat("ContainersPage.DeleteContainerConfirm", item.Source.Name),
-                    PrimaryButtonText = L.Get("ContainersPage.DeleteButton.Content"),
-                    CloseButtonText = L.Get("ContainersPage.CancelButton"),
-                    DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = XamlRoot,
-                };
-                if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
+                if (await Dialogs.ConfirmAsync(
+                    XamlRoot, L.Get("ContainersPage.DeleteContainerTitle"),
+                    L.GetFormat("ContainersPage.DeleteContainerConfirm", item.Source.Name),
+                    L.Get("ContainersPage.DeleteButton.Content")))
                     await ViewModel.DeleteContainerAsync(item);
                 break;
             case "logs":
@@ -244,37 +221,34 @@ public sealed partial class ContainersPage : Page
         }
         catch (Exception ex)
         {
-            await ShowInfoDialogAsync(L.Get("ContainersPage.InspectUnavailable"), ex.Message);
+            await Dialogs.ShowInfoAsync(XamlRoot, L.Get("ContainersPage.InspectUnavailable"), ex.Message);
             return;
         }
-        var scroll = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MaxHeight = 420,
-        };
-        scroll.Content = new TextBlock
-        {
-            Text = json,
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 12,
-            IsTextSelectionEnabled = true,
-        };
-        await ShowInfoDialogAsync(L.GetFormat("ContainersPage.ContainerDetailTitle", container.Source.Name), scroll);
+        await Dialogs.ShowInfoAsync(
+            XamlRoot, L.GetFormat("ContainersPage.ContainerDetailTitle", container.Source.Name),
+            container.IsRunning ? DetailsWithProcesses(container.Source.Name, json) : Dialogs.TextViewer(json));
     }
 
-    private async Task ShowInfoDialogAsync(string title, object content)
+    // What is using the machine comes first; the whole description of the container opens below it.
+    private static ScrollViewer DetailsWithProcesses(string name, string json) => new()
     {
-        var dialog = new ContentDialog
+        MaxHeight = DetailsMaxHeight,
+        Content = new StackPanel
         {
-            Title = title,
-            Content = content,
-            CloseButtonText = L.Get("ContainersPage.CloseButton"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        await dialog.ShowQueuedAsync();
-    }
+            Spacing = 16,
+            Children =
+            {
+                new Controls.ProcessList(() => WslcHost.Default.Usage.GetContainerUsageAsync(name)),
+                new Expander
+                {
+                    Header = L.Get("ContainersPage.FullDetails"),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Left,
+                    Content = Dialogs.TextViewer(json, JsonMaxHeight),
+                },
+            },
+        },
+    };
 
     private async Task<ContainerCreateOptions?> ShowCreateDialogAsync()
     {

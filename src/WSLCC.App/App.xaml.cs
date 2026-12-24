@@ -101,6 +101,7 @@ public partial class App : Application
         // a snapshot taken after the restart, where nothing runs yet.
         var containersToRestore = await ReadContainersLeftRunningAsync();
         InitializeComponent();
+        ApplyAccentContrast();
         _window = new MainWindow();
         Main = (MainWindow)_window;
         _ = Main.InitializeAppearanceAsync();
@@ -117,6 +118,19 @@ public partial class App : Application
         _ = MigrateLegacyComposeAsync();
         if (!onboardingPending)
             _ = ApplyStartMinimizedAsync();
+    }
+
+    // Only the look of some buttons depends on it: it must not end the app.
+    private void ApplyAccentContrast()
+    {
+        try
+        {
+            WSLCC.App.Services.AccentContrast.Apply(Resources);
+        }
+        catch (Exception ex)
+        {
+            WriteLog($"The text colour for the accent could not be set: {ex}");
+        }
     }
 
     // Like the settings read above, a database that cannot be read must not end the app.

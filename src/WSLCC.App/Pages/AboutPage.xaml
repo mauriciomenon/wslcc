@@ -46,6 +46,10 @@
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Text="{loc:Tr Key=About.DescriptionText.Text}" />
+                            <TextBlock
+                                x:Name="LanguagesText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                     </Grid>
                 </StackPanel>
@@ -206,6 +210,34 @@
                     </Grid>
                 </Border>
             </Grid>
+
+            <TextBlock
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                Margin="4,8,0,0"
+                Text="{loc:Tr Key=About.ModifiedTitle}" />
+
+            <Border
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <StackPanel Spacing="4">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Mauricio Menon" />
+                    <TextBlock
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{loc:Tr Key=About.ModifiedText}" />
+                    <HyperlinkButton
+                        Padding="0"
+                        NavigateUri="https://github.com/mauriciomenon/wslcc"
+                        Content="github.com/mauriciomenon/wslcc" />
+                    <HyperlinkButton
+                        Padding="0"
+                        NavigateUri="https://gitlab.com/mauricio.menon/wslcc"
+                        Content="gitlab.com/mauricio.menon/wslcc" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

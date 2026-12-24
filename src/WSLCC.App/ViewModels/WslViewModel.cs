@@ -1,0 +1,207 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Models;
+using WSLCC.Core.Services;
+using WSLCC_App;
+
+namespace WSLCC.App.ViewModels;
+
+public sealed class DistroItemViewModel(WslDistro source)
+{
+    public WslDistro Source { get; } = source;
+
+    public string Name => Source.Name;
+
+    public bool IsRunning => Source.IsRunning;
+
+    public bool IsNotDefault => !Source.IsDefault;
+
+    public bool HasDisk => Source.DiskPath is not null;
+
+    public string StateText { get; } = string.Join(" · ", Describe(source));
+
+    public string DiskText { get; } = source.DiskPath is not { } path
+        ? string.Empty
+        : source.DiskBytes > 0
+            ? L.GetFormat("WslPage.Disk", UsageText.Memory(source.DiskBytes), path)
+            : L.GetFormat("WslPage.DiskMissing", path);
+
+    private static IEnumerable<string> Describe(WslDistro distro)
+    {
+        // The words of wsl.exe, which it does not translate.
+        yield return distro.State switch
+        {
+            "Running" => L.Get("WslPage.StateRunning"),
+            "Stopped" => L.Get("WslPage.StateStopped"),
+            "Installing" => L.Get("WslPage.StateInstalling"),
+            "Uninstalling" => L.Get("WslPage.StateUninstalling"),
+            "Converting" => L.Get("WslPage.StateConverting"),
+            "Exporting" => L.Get("WslPage.StateExporting"),
+            "Compacting" => L.Get("WslPage.StateCompacting"),
+            _ => distro.State,
+        };
+        yield return $"WSL {distro.Version}";
+        if (distro.IsDefault) yield return L.Get("WslPage.Default");
+    }
+
+    // Read by screen readers as the name of the list row.
+    public override string ToString() => $"{Name}, {StateText}";
+}
+
+/// <summary>The distributions of WSL, and the two operations that reach them and the containers at once.</summary>
+public sealed partial class WslViewModel : ObservableObject
+{
+    private readonly IWslDistroService _distros;
+    private readonly IWslcSystemService _system;
+    private CancellationTokenSource? _operation;
+
+    public ObservableCollection<DistroItemViewModel> Distros { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    /// <summary>An operation that ends soon is running: the buttons of the page wait for it.</summary>
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasDistros { get; set; }
+
+    [ObservableProperty]
+    public partial string ErrorMessage { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasError { get; set; }
+
+    [ObservableProperty]
+    public partial string StatusMessage { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasStatus { get; set; }
+
+    public WslViewModel(IWslDistroService distros, IWslcSystemService system)
+    {
+        _distros = distros;
+        _system = system;
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
+    }
+
+    public AsyncRelayCommand RefreshCommand { get; }
+
+    public async Task LoadAsync()
+    {
+        IsLoading = true;
+        HasError = false;
+        try
+        {
+            await ReadAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        var distros = await _distros.ListAsync();
+        Distros.Clear();
+        foreach (var distro in distros) Distros.Add(new DistroItemViewModel(distro));
+        HasDistros = Distros.Count > 0;
+    }
+
+    public Task TerminateAsync(DistroItemViewModel distro)
+        => RunAsync(() => _distros.TerminateAsync(distro.Name), L.GetFormat("WslPage.Terminated", distro.Name));
+
+    public Task SetDefaultAsync(DistroItemViewModel distro)
+        => RunAsync(() => _distros.SetDefaultAsync(distro.Name), L.GetFormat("WslPage.DefaultSet", distro.Name));
+
+    public Task UnregisterAsync(DistroItemViewModel distro)
+        => RunAsync(() => _distros.UnregisterAsync(distro.Name), L.GetFormat("WslPage.Deleted", distro.Name));
+
+    public Task RestartAllAsync() => RunAsync(() => _system.RestartWslAsync(), L.Get("WslPage.RestartAllDone"));
+
+    public Task ShutdownAllAsync() => RunAsync(() => _system.ShutdownWslAsync(), L.Get("WslPage.ShutdownAllDone"));
+
+    private async Task RunAsync(Func<Task> operation, string doneText)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        HasError = false;
+        HasStatus = false;
+        try
+        {
+            await operation();
+            StatusMessage = doneText;
+            HasStatus = true;
+            await ReadAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public Task<LinuxUsage> MeasureAsync(DistroItemViewModel distro) => _distros.GetUsageAsync(distro.Name);
+
+    // The operations below take minutes. The caller shows their progress, their result and their failure.
+
+    /// <returns>What the disk took before and what it takes now.</returns>
+    public async Task<string> CompactAsync(DistroItemViewModel distro, IProgress<string> progress)
+    {
+        await _distros.CompactAsync(distro.Name, progress);
+        await ReadAsync();
+        var now = Distros.FirstOrDefault(item => item.Name == distro.Name)?.Source.DiskBytes ?? 0;
+        return L.GetFormat("WslPage.CompactDone", distro.Name, UsageText.Memory(distro.Source.DiskBytes), UsageText.Memory(now));
+    }
+
+    public async Task<string> ExportAsync(DistroItemViewModel distro, string path, IProgress<string> progress)
+    {
+        await _distros.ExportAsync(distro.Name, path, progress, BeginOperation());
+        await ReadAsync();
+        return L.GetFormat("WslPage.ExportDone", distro.Name, path, UsageText.Memory(new FileInfo(path).Length));
+    }
+
+    public Task<IReadOnlyList<OnlineDistro>> ListOnlineAsync() => _distros.ListOnlineAsync();
+
+    /// <param name="name">Null keeps the name of the distribution.</param>
+    public async Task<string> InstallAsync(string distro, string? name, IProgress<string> progress)
+    {
+        await _distros.InstallAsync(distro, name, progress, BeginOperation());
+        await ReadAsync();
+        return L.GetFormat("WslPage.InstallDone", name ?? distro);
+    }
+
+    public async Task<string> ImportAsync(string name, string folder, string file, IProgress<string> progress)
+    {
+        await _distros.ImportAsync(name, folder, file, progress, BeginOperation());
+        await ReadAsync();
+        return L.GetFormat("WslPage.ImportDone", name);
+    }
+
+    private CancellationToken BeginOperation()
+    {
+        _operation?.Dispose();
+        _operation = new CancellationTokenSource();
+        return _operation.Token;
+    }
+
+    public void CancelCurrentOperation() => _operation?.Cancel();
+
+    public void ShowError(Exception ex)
+    {
+        ErrorMessage = ex.Message;
+        HasError = true;
+    }
+}

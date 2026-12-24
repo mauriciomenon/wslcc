@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="WSLCC.App.Controls.ProcessList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:WSLCC_App"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:WSLCC.App.ViewModels"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="ProcessRowTemplate" x:DataType="vm:ProcessRowViewModel">
+            <Grid Padding="0,2" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind Pid}" />
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Cpu}" />
+                <TextBlock Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Memory}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="8">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8"
+                Visibility="{x:Bind ViewModel.MeasureCommand.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <ProgressRing Width="16" Height="16" MinWidth="16" MinHeight="16" IsActive="{x:Bind ViewModel.MeasureCommand.IsRunning, Mode=OneWay}" />
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Text="{loc:Tr Key=Processes.Measuring}" />
+            </StackPanel>
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.TotalText, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.MeasureCommand.IsRunning, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}" />
+            <Button
+                Grid.Column="1"
+                Padding="8,3"
+                Command="{x:Bind ViewModel.MeasureCommand}"
+                Content="{loc:Tr Key=Processes.Again}" />
+        </Grid>
+
+        <TextBlock
+            Style="{StaticResource CriticalTextStyle}"
+            IsTextSelectionEnabled="True"
+            Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            TextWrapping="Wrap"
+            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+        <StackPanel Spacing="2" Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=Processes.MostCpu}" />
+                <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="PID" />
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaCpuCaption.Text}" />
+                <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaMemoryCaption.Text}" />
+            </Grid>
+            <ItemsControl IsTabStop="False" ItemTemplate="{StaticResource ProcessRowTemplate}" ItemsSource="{x:Bind ViewModel.TopCpu, Mode=OneWay}" />
+            <TextBlock
+                Style="{StaticResource SecondaryForegroundTextStyle}"
+                Text="{loc:Tr Key=Processes.NoCpu}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasCpuRows, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}" />
+
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=Processes.MostMemory}" />
+            <ItemsControl IsTabStop="False" ItemTemplate="{StaticResource ProcessRowTemplate}" ItemsSource="{x:Bind ViewModel.TopMemory, Mode=OneWay}" />
+
+            <TextBlock
+                Margin="0,10,0,0"
+                Style="{StaticResource SecondaryForegroundTextStyle}"
+                Text="{loc:Tr Key=Processes.Hint}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

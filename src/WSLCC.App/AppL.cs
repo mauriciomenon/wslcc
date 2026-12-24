@@ -6,7 +6,9 @@ namespace WSLCC_App;
 public static class L
 {
     private static IReadOnlyDictionary<string, string> Table = AppStrings.En;
-    private static CultureInfo Culture = CultureInfo.CurrentCulture;
+
+    /// <summary>How numbers and dates are written in the language of the app.</summary>
+    internal static CultureInfo Culture { get; private set; } = CultureInfo.CurrentCulture;
 
     public static void SetLanguage(string preference)
     {

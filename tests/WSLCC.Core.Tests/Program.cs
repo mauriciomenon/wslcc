@@ -478,7 +478,7 @@ internal static class LiveTests
         var distros = new WslDistroService(wsl, null!);
         var before = distros.ListAsync().GetAwaiter().GetResult();
         var overview = new WslcUsageService(
-            runner, new WslcSystemService(runner, wsl, null!), new WslcContainerService(runner, null!, null!, null!), distros)
+            runner, new WslcSystemService(runner, wsl, null!, null!), new WslcContainerService(runner, null!, null!, null!), distros)
             .GetOverviewAsync().GetAwaiter().GetResult();
         foreach (var row in overview.Rows)
             Console.WriteLine($"      {(row.IsContainer ? "container" : "distribution")} {row.Name}: {row.CpuPercent:F1}% {WslcDataInventory.FormatBytes(row.MemoryBytes)}");

@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
 using WSLCC_App;
@@ -19,7 +18,7 @@ public partial class HomeViewModel : ObservableObject
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
-    public partial bool IsWslBusy { get; set; }
+    public partial bool IsSessionBusy { get; set; }
 
     [ObservableProperty]
     public partial string WslcVersion { get; set; }
@@ -101,6 +100,30 @@ public partial class HomeViewModel : ObservableObject
 
     public ObservableCollection<WslcSessionInfo> SessionList { get; } = new();
 
+    public ObservableCollection<VmUsageViewModel> VirtualMachines { get; } = new();
+
+    /// <summary>The containers and distributions that run, the one with the most memory first.</summary>
+    public ObservableCollection<UsageRowViewModel> UsageRows { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsMeasuring { get; set; }
+
+    /// <summary>When the use was measured, or that it is being measured.</summary>
+    [ObservableProperty]
+    public partial string UsageCaption { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasUsageRows { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasNothingRunning { get; set; }
+
+    [ObservableProperty]
+    public partial string UsageError { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasUsageError { get; set; }
+
     [ObservableProperty]
     public partial bool HasGuidance { get; set; }
 
@@ -138,6 +161,8 @@ public partial class HomeViewModel : ObservableObject
         AuditCount = "-";
         PullCount = "-";
         SnapshotCount = "-";
+        UsageCaption = string.Empty;
+        UsageError = string.Empty;
         RefreshCommand = new AsyncRelayCommand(LoadAsync);
     }
 
@@ -204,6 +229,39 @@ public partial class HomeViewModel : ObservableObject
         {
             IsLoading = false;
         }
+        // Takes some seconds: the rest of the page does not wait for it.
+        _ = MeasureUsageAsync();
+    }
+
+    private async Task MeasureUsageAsync()
+    {
+        if (IsMeasuring) return;
+        IsMeasuring = true;
+        UsageCaption = L.Get("Usage.Measuring");
+        try
+        {
+            var usage = await _host.Usage.GetOverviewAsync();
+            VirtualMachines.Clear();
+            if (usage.Distros is { } distros) VirtualMachines.Add(new VmUsageViewModel(L.Get("Usage.Distros"), distros));
+            if (usage.Containers is { } containers) VirtualMachines.Add(new VmUsageViewModel(L.Get("Usage.Containers"), containers));
+            UsageRows.Clear();
+            foreach (var row in usage.Rows) UsageRows.Add(new UsageRowViewModel(row));
+            HasUsageRows = UsageRows.Count > 0;
+            HasNothingRunning = !HasUsageRows && usage.Error is null;
+            UsageError = usage.Error ?? string.Empty;
+            HasUsageError = usage.Error is not null;
+            UsageCaption = L.GetFormat("Usage.MeasuredAt", DateTime.Now);
+        }
+        catch (Exception ex)
+        {
+            UsageCaption = string.Empty;
+            UsageError = ex.Message;
+            HasUsageError = true;
+        }
+        finally
+        {
+            IsMeasuring = false;
+        }
     }
 
     private void BuildGuidance(string message)
@@ -260,28 +318,6 @@ public partial class HomeViewModel : ObservableObject
         HasGuidance = true;
     }
 
-    public Task ShutdownWslAsync()
-        => RunExclusiveAsync(async () =>
-        {
-            await _host.System.ShutdownWslAsync();
-            ShowNoSessions();
-            return L.Get("Home.ShutdownWslDone");
-        }, "shutdown", "wsl --shutdown");
-
-    public Task StartWslAsync()
-        => RunExclusiveAsync(async () =>
-        {
-            await _host.System.StartWslAsync();
-            return await ReloadWhenReadyAsync("Home.StartWslReady", "Home.StartWslSlow");
-        }, "start");
-
-    public Task RestartWslAsync()
-        => RunExclusiveAsync(async () =>
-        {
-            await _host.System.RestartWslAsync();
-            return await ReloadWhenReadyAsync("Home.RestartWslReady", "Home.RestartWslRecovering");
-        }, "restart", "wsl --shutdown + start");
-
     public Task TerminateSessionsAsync()
         => RunExclusiveAsync(async () =>
         {
@@ -296,54 +332,38 @@ public partial class HomeViewModel : ObservableObject
     public Task RestartSessionsAsync()
         => RunExclusiveAsync(async () =>
         {
-            try
-            {
+            // With no session to end, wslc fails, and the start below is all there is to do.
+            if ((await _host.System.ListSessionsAsync()).Count > 0)
                 await _host.System.TerminateSessionsAsync();
-            }
-            catch (WslcCliException ex)
-            {
-                // Also thrown when no session runs. The start below is what the user asked for.
-                global::WSLCC_App.App.WriteLog($"Restart sessions: terminate failed: {ex}");
-            }
             return await StartSessionAndReloadAsync("Home.RestartReady", "Home.RestartRecovering");
         });
 
     /// <summary>
-    /// Runs one operation on WSL or on its sessions at a time; the six buttons share <see cref="IsWslBusy"/>.
-    /// The operation returns the text for the status bar. With an audit action the result is also recorded.
+    /// Runs one operation on the sessions at a time; the three buttons share <see cref="IsSessionBusy"/>.
+    /// The operation returns the text for the status bar.
     /// </summary>
-    private async Task RunExclusiveAsync(Func<Task<string>> operation, string? auditAction = null, string? auditDetail = null)
+    private async Task RunExclusiveAsync(Func<Task<string>> operation)
     {
-        if (IsWslBusy) return;
-        IsWslBusy = true;
+        if (IsSessionBusy) return;
+        IsSessionBusy = true;
         HasError = false;
         HasStatus = false;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        string? error = null;
         try
         {
-            StatusMessage = await operation();
+            var done = await operation();
+            // The page was read again at the end, and what failed there says more than "done".
+            if (HasError) return;
+            StatusMessage = done;
             HasStatus = true;
         }
         catch (Exception ex)
         {
-            error = ex.Message;
             ErrorMessage = ex.Message;
             HasError = true;
         }
         finally
         {
-            IsWslBusy = false;
-        }
-        if (auditAction is null) return;
-        try
-        {
-            await _host.Audit.RecordAsync("wsl", auditAction, auditDetail, error is null, error, sw.ElapsedMilliseconds);
-        }
-        catch (Exception ex)
-        {
-            // The operation has already ended: a record that fails must not change its result on the page.
-            global::WSLCC_App.App.WriteLog($"Audit record of 'wsl {auditAction}' failed: {ex}");
+            IsSessionBusy = false;
         }
     }
 
@@ -354,6 +374,8 @@ public partial class HomeViewModel : ObservableObject
         ActiveSessions = "0";
         RunningContainersCount = "0";
         StoppedContainersCount = ContainersCount;
+        // It asks which sessions run before anything else, and so starts none.
+        _ = MeasureUsageAsync();
     }
 
     private async Task<string> StartSessionAndReloadAsync(string readyKey, string slowKey)

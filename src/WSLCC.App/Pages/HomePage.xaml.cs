@@ -26,69 +26,24 @@ public sealed partial class HomePage : Page
         TerminalLauncher.Open(sessionName, "system", "session", "shell");
     }
 
-    private async void StartWsl_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-        => await ViewModel.StartWslAsync();
-
-    private async void RestartWsl_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-    {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("HomePage.RestartWslDialogTitle"),
-            Content = L.Get("HomePage.RestartWslDialogMessage"),
-            PrimaryButtonText = L.Get("HomePage.RestartWslDialogConfirm"),
-            CloseButtonText = L.Get("HomePage.RestartDialogCancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
-            await ViewModel.RestartWslAsync();
-    }
-
-    private async void ShutdownWsl_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-    {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("HomePage.ShutdownWslDialogTitle"),
-            Content = L.Get("HomePage.ShutdownWslDialogMessage"),
-            PrimaryButtonText = L.Get("HomePage.ShutdownWslDialogConfirm"),
-            CloseButtonText = L.Get("HomePage.TerminateDialogCancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
-            await ViewModel.ShutdownWslAsync();
-    }
-
     private async void StartSessions_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
         => await ViewModel.StartSessionsAsync();
 
     private async void TerminateSessions_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("HomePage.TerminateDialogTitle"),
-            Content = L.Get("HomePage.TerminateDialogMessage"),
-            PrimaryButtonText = L.Get("HomePage.TerminateDialogConfirm"),
-            CloseButtonText = L.Get("HomePage.TerminateDialogCancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("HomePage.TerminateDialogTitle"),
+            L.Get("HomePage.TerminateDialogMessage"),
+            L.Get("HomePage.TerminateDialogConfirm")))
             await ViewModel.TerminateSessionsAsync();
     }
 
     private async void RestartSessions_Click(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
-        var confirm = new ContentDialog
-        {
-            Title = L.Get("HomePage.RestartDialogTitle"),
-            Content = L.Get("HomePage.RestartDialogMessage"),
-            PrimaryButtonText = L.Get("HomePage.RestartDialogConfirm"),
-            CloseButtonText = L.Get("HomePage.RestartDialogCancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot,
-        };
-        if (await confirm.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await Dialogs.ConfirmAsync(
+            XamlRoot, L.Get("HomePage.RestartDialogTitle"),
+            L.Get("HomePage.RestartDialogMessage"),
+            L.Get("HomePage.RestartDialogConfirm")))
             await ViewModel.RestartSessionsAsync();
     }
 }

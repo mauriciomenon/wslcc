@@ -222,7 +222,7 @@ internal static class UsageTests
             var program = new WslcRunner(In("wsl.cmd"));
             Distros = new WslDistroService(program, Audit) { ReadDisks = () => Disks };
             Usage = new WslcUsageService(
-                program, new WslcSystemService(program, program, null!), new WslcContainerService(program, null!, null!, null!), Distros);
+                program, new WslcSystemService(program, program, null!, Audit), new WslcContainerService(program, null!, null!, null!), Distros);
         }
 
         public Dictionary<string, string> Disks { get; } = new(StringComparer.OrdinalIgnoreCase);

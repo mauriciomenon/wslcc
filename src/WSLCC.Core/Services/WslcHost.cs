@@ -90,7 +90,7 @@ public sealed class WslcHost
         Logs = new WslcLogService(Runner);
         Inspect = new WslcInspectService(Runner);
         var wsl = new WslcRunner(SystemPrograms.Wsl);
-        System = new WslcSystemService(Runner, wsl, SettingsFile);
+        System = new WslcSystemService(Runner, wsl, SettingsFile, Audit);
         Distros = new WslDistroService(wsl, Audit);
         Usage = new WslcUsageService(Runner, System, Containers, Distros);
         Events = new WslcEventService(Runner, Capabilities);

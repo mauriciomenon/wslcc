@@ -1,13 +1,15 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
 using WSLCC.App.Mini;
 using WSLCC.App.Pages;
 using WSLCC.App.Services;
+using WSLCC.Core;
 using WSLCC.Core.Services;
 
 namespace WSLCC_App;
@@ -23,10 +25,11 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Title = L.Get("MainWindow.Title");
-        AppVersionText.Text = $"v{GetAppVersion()}";
+        AppVersionText.Text = $"v{AppVersion.Number}";
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppTitleBar.ActualThemeChanged += (_, _) => ApplyWindowButtonColors();
         // 半高标题栏：Standard 为常规高度（约 32px），Tall 为 48px。
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
@@ -87,27 +90,26 @@ public sealed partial class MainWindow : Window
         _ => ElementTheme.Default,
     };
 
-    // The window buttons are drawn by the system: without this they keep the colour of the Windows theme,
-    // white on a light window.
     public void ApplyTitleBarTheme(string theme)
-        => AppWindow.TitleBar.PreferredTheme = ToElementTheme(theme) switch
+    {
+        AppWindow.TitleBar.PreferredTheme = ToElementTheme(theme) switch
         {
             ElementTheme.Dark => TitleBarTheme.Dark,
             ElementTheme.Light => TitleBarTheme.Light,
             _ => TitleBarTheme.UseDefaultAppMode,
         };
+        ApplyWindowButtonColors();
+    }
 
-    private static string GetAppVersion()
+    // The TitleBar control gives the buttons of the active window the colours of the Windows theme, whatever theme the
+    // app has: white on a light window. It does so on each change of theme, so these are set after it.
+    private void ApplyWindowButtonColors()
     {
-        try
-        {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            return version is null ? "-" : $"{version.Major}.{version.Minor}.{version.Build}";
-        }
-        catch
-        {
-            return "-";
-        }
+        var light = AppTitleBar.ActualTheme == ElementTheme.Light;
+        var bar = AppWindow.TitleBar;
+        bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = light ? Colors.Black : Colors.White;
+        bar.ButtonHoverBackgroundColor = light ? Color.FromArgb(255, 233, 233, 233) : Color.FromArgb(255, 45, 45, 45);
+        bar.ButtonPressedBackgroundColor = light ? Color.FromArgb(255, 237, 237, 237) : Color.FromArgb(255, 41, 41, 41);
     }
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -481,6 +483,9 @@ public sealed partial class MainWindow : Window
         {
             case "home":
                 NavFrame.Navigate(typeof(HomePage));
+                break;
+            case "wsl":
+                NavFrame.Navigate(typeof(WslPage));
                 break;
             case "containers":
                 NavFrame.Navigate(typeof(ContainersPage));
