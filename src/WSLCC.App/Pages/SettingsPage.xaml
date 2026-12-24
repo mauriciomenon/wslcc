@@ -173,6 +173,7 @@
                 <Button
                     Padding="8,6"
                     VerticalAlignment="Center"
+                    AutomationProperties.Name="{loc:Tr Key=Settings.BackTooltip}"
                     Click="Back_Click"
                     ToolTipService.ToolTip="{loc:Tr Key=Settings.BackTooltip}">
                     <FontIcon FontSize="14" Glyph="&#xE72B;" />
