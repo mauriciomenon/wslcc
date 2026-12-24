@@ -128,9 +128,9 @@ public sealed class WslcSettingsService : IWslcSettingsService
         var file = _settingsFile.Read();
         var all = await _repository.GetAllAsync();
         return new WslcSessionOptions(
-            Normalize(file.StoragePath) ?? (all.TryGetValue(KeyPath, out var p) ? p : string.Empty),
-            Normalize(file.CpuCount) ?? (all.TryGetValue(KeyCpu, out var c) ? c : string.Empty),
-            Normalize(file.MemorySize) ?? (all.TryGetValue(KeyMem, out var m) ? m : string.Empty),
+            FileOrStored(file.StoragePath, all.GetValueOrDefault(KeyPath)),
+            FileOrStored(file.CpuCount, all.GetValueOrDefault(KeyCpu)),
+            FileOrStored(file.MemorySize, all.GetValueOrDefault(KeyMem)),
             Normalize(file.MaxStorageSize) ?? string.Empty,
             Normalize(file.IdleTimeout) ?? string.Empty,
             Normalize(file.DefaultBindingAddress) ?? string.Empty,
@@ -154,6 +154,11 @@ public sealed class WslcSettingsService : IWslcSettingsService
         await _repository.SetAsync(KeyCpu, options.CpuCount);
         await _repository.SetAsync(KeyMem, options.MemoryMb);
     }
+
+    // A key that the file has decides, also when it says "default": a value that this app stored before would
+    // come back on the settings page, and the next save would write it into the file.
+    private static string FileOrStored(string? fileValue, string? stored)
+        => (fileValue is null ? stored : Normalize(fileValue)) ?? string.Empty;
 
     private static string? Normalize(string? value)
         => string.IsNullOrWhiteSpace(value) || value == WslcSettingsFileService.DefaultSentinel ? null : value.Trim();
@@ -274,9 +279,9 @@ public sealed class WslcSettingsService : IWslcSettingsService
 
         var sessionName = Get(KeyName) ?? WslcHost.SessionName;
         var sessionOptions = new WslcSessionOptions(
-            Normalize(file.StoragePath) ?? Get(KeyPath) ?? string.Empty,
-            Normalize(file.CpuCount) ?? Get(KeyCpu) ?? string.Empty,
-            Normalize(file.MemorySize) ?? Get(KeyMem) ?? string.Empty,
+            FileOrStored(file.StoragePath, Get(KeyPath)),
+            FileOrStored(file.CpuCount, Get(KeyCpu)),
+            FileOrStored(file.MemorySize, Get(KeyMem)),
             Normalize(file.MaxStorageSize) ?? string.Empty,
             Normalize(file.IdleTimeout) ?? string.Empty,
             Normalize(file.DefaultBindingAddress) ?? string.Empty,

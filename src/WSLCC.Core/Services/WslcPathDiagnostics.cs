@@ -2,17 +2,14 @@ namespace WSLCC.Core.Services;
 
 public static class WslcPathDiagnostics
 {
+    /// <summary>The junctions and symbolic links that the paths are or go through, each one once.</summary>
     public static IReadOnlyList<string> DetectUntrustedReparsePoints(params string?[] paths)
-    {
-        var result = new List<string>();
-        foreach (var path in paths)
-        {
-            if (string.IsNullOrWhiteSpace(path)) continue;
-            var full = Environment.ExpandEnvironmentVariables(path);
-            if (IsReparsePoint(full)) result.Add(full);
-        }
-        return result;
-    }
+        => paths
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => FindReparsePoint(Environment.ExpandEnvironmentVariables(path!)))
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>True when the path itself is a junction or symbolic link. False also when it cannot be read.</summary>
     public static bool IsReparsePoint(string path)
@@ -34,9 +31,12 @@ public static class WslcPathDiagnostics
     /// The path, or the nearest folder above it, that is a junction or symbolic link; null when there is none.
     /// wslc refuses a path that crosses one at any level, and a folder that does not exist yet has none itself.
     /// </summary>
-    public static string? FindReparsePoint(string path)
+    /// <param name="below">The search stops at this folder, which is not checked. Null goes up to the drive.</param>
+    public static string? FindReparsePoint(string path, string? below = null)
     {
-        for (var current = Path.GetFullPath(path); !string.IsNullOrEmpty(current); current = Path.GetDirectoryName(current))
+        for (var current = Path.GetFullPath(path);
+            !string.IsNullOrEmpty(current) && !string.Equals(current, below, StringComparison.OrdinalIgnoreCase);
+            current = Path.GetDirectoryName(current))
         {
             if (IsReparsePoint(current)) return current;
         }
@@ -77,12 +77,15 @@ public static class WslcStorageLocations
 
     public static string SessionsDirectory(string root) => Path.Combine(root, DataFolderName, SessionsFolderName);
 
-    /// <summary>Removes what a failed copy or save left behind. Best effort: the caller reports the failure that led here.</summary>
+    /// <summary>
+    /// Removes what a failed copy or save left behind; a folder goes only when it is empty.
+    /// Best effort: the caller reports the failure that led here.
+    /// </summary>
     internal static void DeleteIncomplete(string path)
     {
         try
         {
-            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            if (Directory.Exists(path)) Directory.Delete(path);
             else File.Delete(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

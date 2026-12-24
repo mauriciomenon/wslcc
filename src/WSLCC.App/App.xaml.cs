@@ -247,8 +247,7 @@ public partial class App : Application
             var enabled = await WslcHost.Default.Settings.GetStartupContainersEnabledAsync().ConfigureAwait(false);
             if (!enabled) return [];
 
-            var snapshots = await WslcHost.Default.History.QueryLatestSnapshotsAsync().ConfigureAwait(false);
-            return WslcHistoryService.RunningInLastListing(snapshots);
+            return await WslcHost.Default.History.QueryRunningInLastListingAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
         {

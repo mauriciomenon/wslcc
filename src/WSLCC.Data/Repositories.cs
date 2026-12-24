@@ -211,16 +211,20 @@ public sealed class ContainerSnapshotRepository
             return 0;
         });
 
-    public async Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLatestAsync(int limit = 100)
+    public Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLatestAsync(int limit = 100)
+        => QueryAsync("ORDER BY id DESC LIMIT $l", ("$l", limit));
+
+    /// <summary>Every row of the newest listing, however many containers it had.</summary>
+    public Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLastListingAsync()
+        => QueryAsync("WHERE observed_at = (SELECT observed_at FROM container_snapshot ORDER BY id DESC LIMIT 1) ORDER BY id DESC");
+
+    private async Task<IReadOnlyList<ContainerSnapshotEntry>> QueryAsync(string filter, params (string Name, object Value)[] parameters)
         => await _db.ExecuteReadAsync(async conn =>
         {
             var list = new List<ContainerSnapshotEntry>();
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = """
-                SELECT name, image, state, status, ports, observed_at
-                FROM container_snapshot ORDER BY id DESC LIMIT $l;
-                """;
-            cmd.Parameters.AddWithValue("$l", limit);
+            cmd.CommandText = $"SELECT name, image, state, status, ports, observed_at FROM container_snapshot {filter};";
+            foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {

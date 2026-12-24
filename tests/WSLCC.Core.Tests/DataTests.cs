@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using WSLCC.Core.Services;
+using WSLCC.Data;
 
 // Every file of these tests is created in a folder of its own below the temp folder. No test reads or writes
 // the settings.yaml of wslc, its session folder or the database of the app.
@@ -36,6 +38,14 @@ internal static class DataTests
         ("data: a migration that fails removes its copies and nothing else", FailedMigrationRemovesItsCopies),
         ("data: backup and restore expand variables in the folder", BackupAndRestoreExpandVariables),
         ("data: migrate refuses a target below a junction", MigrateRefusesTargetBelowJunction),
+        ("data: restore refuses a session folder that is a junction", RestoreRefusesJunction),
+        ("data: backup and restore take the disks of named volumes, and a migration says where they stay", TakesVolumeDisks),
+        ("data: a second operation is refused while one runs", RefusesSecondOperation),
+        ("data: a copy that fails after the first one leaves everything as it was", FailureAfterTheFirstCopyChangesNothing),
+        ("data: restore refuses a disk that is in use, before any copy", RestoreRefusesDiskInUse),
+        ("data: a backup says that its settings.yaml cannot be restored, and settings alone are not a backup", BackupWarnsAboutSettings),
+        ("settings: a value that the file resets does not come back from the database", DefaultInFileWinsOverDatabase),
+        ("history: the last listing is read whole, however many containers it has", LastListingHasNoLimit),
     ];
 
     private static void QuotesWhatPlainYamlWouldMisread()
@@ -203,13 +213,17 @@ internal static class DataTests
         cancelled.Cancel();
 
         Throws<OperationCanceledException>(
-            () => Run(WslcDataManagementService.CopyFileAsync(source, target, cancelled.Token)));
+            () => Run(Replace(source, target, cancelled.Token)));
         Check.Equal("old disk", File.ReadAllText(target), "target after the interrupted copy");
         Check.True(!File.Exists(target + Partial), "no partial file stays after the interrupted copy");
 
-        Run(WslcDataManagementService.CopyFileAsync(source, target, CancellationToken.None));
+        Run(Replace(source, target, CancellationToken.None));
         Check.Equal("new disk", File.ReadAllText(target), "target after the complete copy");
         Check.True(!File.Exists(target + Partial), "no partial file stays after the complete copy");
+
+        static Task Replace(string source, string target, CancellationToken ct)
+            => WslcDataManagementService.ReplaceFilesAsync(
+                [new WslcDataManagementService.FileCopy("one", source, target, new FileInfo(source).Length)], _ => { }, ct);
     }
 
     private static void RestoreKeepsStoragePath()
@@ -230,7 +244,7 @@ internal static class DataTests
     private static void RestoreKeepsSettingsItCannotEdit()
     {
         using var ws = new Workspace();
-        ws.Session("one", text: "old disk");
+        var disk = ws.Session("one", text: "old disk");
         var before = File.ReadAllText(ws.Settings.FilePath);
         // The reader accepts this layout, but the line editor cannot give it the current storagePath.
         var backup = ws.Backup($"session: {{storagePath: '{ws.In("elsewhere")}'}}\n");
@@ -238,6 +252,7 @@ internal static class DataTests
         var result = Run(ws.Data.RestoreAsync(backup));
         Check.True(!result.Success, "the restore reports the failure");
         Check.Equal(before, File.ReadAllText(ws.Settings.FilePath), "settings.yaml after the failed restore");
+        Check.Equal("old disk", File.ReadAllText(disk), "disk after the failed restore");
         Check.Equal(SettingsName, string.Join(',', ws.FileNames()), "files beside settings.yaml");
     }
 
@@ -289,7 +304,7 @@ internal static class DataTests
             File.ReadAllText(Path.Combine(WslcStorageLocations.SessionsDirectory(ws.In("new-root")), "one", Disk)),
             "disk in the new root");
         Check.True(File.Exists(disk), "the old disk stays");
-        Check.True(WslcDataManagementService.AvailableBytes(@"\\server\share\folder") is null, "a network share is not measured");
+        Check.True(WslcDataManagementService.AvailableBytes(@"\\localhost\wslcc-no-such-share\folder") is null, "a network share that does not answer is not measured");
     }
 
     private static void FailedBackupLeavesNoFolder()
@@ -368,6 +383,164 @@ internal static class DataTests
         Check.Equal(link, string.Join('|', result.Details), "the junction is named");
         Check.Equal(0, Directory.EnumerateFileSystemEntries(real).Count(), "entries written through the junction");
         Check.Equal(ws.Root, ws.Settings.Read().StoragePath, "storagePath after the refused migration");
+    }
+
+    private static void RestoreRefusesJunction()
+    {
+        using var ws = new Workspace();
+        var elsewhere = Workspace.Put(ws.In("elsewhere", Disk), "disk of another program");
+        var link = Path.Combine(Directory.CreateDirectory(ws.Sessions).FullName, "one");
+        CreateJunction(link, ws.In("elsewhere"));
+
+        var result = Run(ws.Data.RestoreAsync(ws.Backup(settings: null)));
+        Check.True(!result.Success, "the restore is refused");
+        Check.Equal(link, string.Join('|', result.Details), "the junction is named");
+        Check.Equal("disk of another program", File.ReadAllText(elsewhere), "the file behind the junction");
+    }
+
+    private static void TakesVolumeDisks()
+    {
+        using var ws = new Workspace();
+        var disk = ws.Session("one", text: "disk at the backup");
+        var volume = ws.Session("one", Path.Combine("volumes", "data.vhdx"), "volume at the backup");
+        ws.Session("one", "swap.vhdx", "swap");
+
+        var backedUp = Run(ws.Data.BackupAsync(ws.In("backups")));
+        Check.True(backedUp.Success, backedUp.Message);
+        var backup = Directory.EnumerateDirectories(ws.In("backups")).Single();
+        Check.True(!File.Exists(Path.Combine(backup, "one", "swap.vhdx")), "swap.vhdx is not copied: wslc makes it again");
+
+        File.WriteAllText(disk, "changed");
+        File.WriteAllText(volume, "changed");
+        var restored = Run(ws.Data.RestoreAsync(backup));
+        Check.True(restored.Success, restored.Message);
+        Check.Equal("disk at the backup", File.ReadAllText(disk), "disk after the restore");
+        Check.Equal("volume at the backup", File.ReadAllText(volume), "volume after the restore");
+
+        var migrated = Run(ws.Data.MigrateAsync(ws.In("new-root")));
+        Check.True(migrated.Success, migrated.Message);
+        Check.True(migrated.Details[^1].Contains(ws.Sessions), $"the folder that is still needed is named: {migrated.Details[^1]}");
+    }
+
+    private static void RefusesSecondOperation()
+    {
+        using var ws = new Workspace();
+        ws.Session("one");
+        var orphan = ws.Session("leftover", "notes.txt");
+        DataOperationResult? second = null;
+
+        var first = Run(ws.Data.BackupAsync(ws.In("backups"), new OnReport(() => second ??= Run(ws.Data.CleanOrphansAsync()))));
+        Check.True(first.Success, first.Message);
+        Check.True(second is { Success: false }, "the second operation is refused");
+        Check.True(File.Exists(orphan), "the second operation did nothing");
+        Check.True(Run(ws.Data.CleanOrphansAsync()).Success, "the next operation runs");
+    }
+
+    private static void FailureAfterTheFirstCopyChangesNothing()
+    {
+        using var ws = new Workspace();
+        var first = ws.Session("a", text: "disk a");
+        var second = ws.Session("b", text: "disk b");
+        var backups = Directory.CreateDirectory(ws.In("backups")).FullName;
+
+        // The second disk is taken when the copy of the first one starts, after the check of the files in use.
+        var backedUp = WhileTaken(second, taker => ws.Data.BackupAsync(backups, taker));
+        Check.True(!backedUp.Success, "the backup failed");
+        Check.Equal(0, Directory.EnumerateFileSystemEntries(backups).Count(), "entries left in the backup folder");
+
+        var migrated = WhileTaken(second, taker => ws.Data.MigrateAsync(ws.In("new-root"), taker));
+        Check.True(!migrated.Success, "the migration failed");
+        Check.True(!Directory.Exists(ws.In("new-root")), "no folder of the migration stays");
+        Check.Equal(ws.Root, ws.Settings.Read().StoragePath, "storagePath after the failed migration");
+
+        var backup = ws.In("backup");
+        Workspace.Put(Path.Combine(backup, "a", Disk), "backup of a");
+        var source = Workspace.Put(Path.Combine(backup, "b", Disk), "backup of b");
+        var restored = WhileTaken(source, taker => ws.Data.RestoreAsync(backup, taker));
+        Check.True(!restored.Success, "the restore failed");
+        Check.Equal("disk a", File.ReadAllText(first), "the first disk after the failed restore");
+        Check.Equal("a,b", string.Join(',', ws.SessionNames()), "session folders");
+        Check.Equal(1, Directory.EnumerateFiles(Path.GetDirectoryName(first)!).Count(), "files beside the first disk");
+
+        static DataOperationResult WhileTaken(string path, Func<IProgress<string>, Task<DataOperationResult>> operation)
+        {
+            FileStream? taken = null;
+            try
+            {
+                return Run(operation(new OnReport(() => taken ??= new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))));
+            }
+            finally
+            {
+                taken?.Dispose();
+            }
+        }
+    }
+
+    private static void RestoreRefusesDiskInUse()
+    {
+        using var ws = new Workspace();
+        var disk = ws.Session("one", text: "disk in use");
+        var backup = ws.Backup(settings: null);
+
+        DataOperationResult result;
+        using (new FileStream(disk, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = Run(ws.Data.RestoreAsync(backup));
+        }
+
+        Check.True(!result.Success && result.Message.Contains(disk), $"the disk is named: {result.Message}");
+        Check.Equal("disk in use", File.ReadAllText(disk), "disk after the refused restore");
+    }
+
+    private static void BackupWarnsAboutSettings()
+    {
+        using var ws = new Workspace();
+        ws.Session("one");
+        // The reader accepts this layout; a restore could not give it the storagePath of that day.
+        File.WriteAllText(ws.Settings.FilePath, $"session: {{storagePath: '{ws.Root}'}}\n");
+        var backedUp = Run(ws.Data.BackupAsync(ws.In("backups")));
+        Check.True(backedUp.Success, backedUp.Message);
+        Check.True(backedUp.Details[^1].Contains("must be fixed"), $"last detail: {backedUp.Details[^1]}");
+
+        Workspace.Put(ws.In("settings-only", SettingsName), "session:\n  cpuCount: 2\n");
+        var restored = Run(ws.Data.RestoreAsync(ws.In("settings-only")));
+        Check.True(!restored.Success, "a folder without a session is not a backup");
+    }
+
+    private static void DefaultInFileWinsOverDatabase()
+    {
+        using var ws = new Workspace();
+        var db = ws.OpenDatabase();
+        var service = new WslcSettingsService(new SettingsRepository(db), ws.Settings);
+        Run(service.SetSessionOptionsAsync(Run(service.GetSessionOptionsAsync()) with { StoragePath = @"D:\old", CpuCount = "6" }));
+
+        // As a user who undoes the choice by hand.
+        File.WriteAllText(ws.Settings.FilePath, "session:\n  storagePath: default\n");
+        var options = Run(service.GetSessionOptionsAsync());
+        Check.Equal(string.Empty, options.StoragePath, "storagePath that the file resets");
+        Check.Equal("6", options.CpuCount, "a key that the file does not have");
+        Check.Equal(string.Empty, Run(service.GetSnapshotAsync()).SessionOptions.StoragePath, "the same value in the snapshot");
+    }
+
+    private static void LastListingHasNoLimit()
+    {
+        const int Containers = 130;
+        using var ws = new Workspace();
+        var snapshots = new ContainerSnapshotRepository(ws.OpenDatabase());
+        var older = DateTimeOffset.Now.AddMinutes(-5);
+        Run(snapshots.AddRangeAsync([new ContainerSnapshotEntry("gone", "image", "running", null, null, older)]));
+        Run(snapshots.AddRangeAsync(Enumerable.Range(0, Containers)
+            .Select(i => new ContainerSnapshotEntry($"c{i}", "image", "running", null, null, older.AddMinutes(1)))));
+
+        var running = Run(new WslcHistoryService(new PullHistoryRepository(ws.OpenDatabase()), snapshots).QueryRunningInLastListingAsync());
+        Check.Equal(Containers, running.Count, "running containers of the last listing");
+        Check.True(!running.Contains("gone"), "an older listing does not count");
+    }
+
+    // Progress<T> reports later, on another thread; this one runs the action inside the operation.
+    private sealed class OnReport(Action action) : IProgress<string>
+    {
+        public void Report(string value) => action();
     }
 
     private static T Run<T>(Task<T> task) => task.GetAwaiter().GetResult();
@@ -458,11 +631,20 @@ internal static class DataTests
         public IEnumerable<string?> SessionNames()
             => Directory.EnumerateDirectories(Sessions).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 
+        public WslcDatabase OpenDatabase()
+        {
+            var db = new WslcDatabase(In("wslcc.db"));
+            Run(db.InitializeAsync());
+            return db;
+        }
+
         public IEnumerable<string?> FileNames() => Directory.EnumerateFiles(Folder).Select(Path.GetFileName);
 
         // A recursive delete reports "access denied" for a junction, so the junctions go first, each on its own.
         public void Dispose()
         {
+            // A closed SQLite connection keeps its file open for the next one.
+            SqliteConnection.ClearAllPools();
             foreach (var link in Directory.GetDirectories(Folder, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
                 .Where(WslcPathDiagnostics.IsReparsePoint))
                 Directory.Delete(link);

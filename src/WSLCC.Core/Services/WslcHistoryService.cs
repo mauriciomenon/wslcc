@@ -10,6 +10,7 @@ public interface IWslcHistoryService
     Task<long> CountPullsAsync();
     Task RecordContainerSnapshotAsync(IReadOnlyList<ContainerItem> items);
     Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLatestSnapshotsAsync(int limit = 100);
+    Task<IReadOnlyList<string>> QueryRunningInLastListingAsync();
     Task<long> CountSnapshotsAsync();
 }
 
@@ -44,6 +45,9 @@ public sealed class WslcHistoryService : IWslcHistoryService
 
     public Task<IReadOnlyList<ContainerSnapshotEntry>> QueryLatestSnapshotsAsync(int limit = 100)
         => _snapshots.QueryLatestAsync(limit);
+
+    public async Task<IReadOnlyList<string>> QueryRunningInLastListingAsync()
+        => RunningInLastListing(await _snapshots.QueryLastListingAsync().ConfigureAwait(false));
 
     /// <summary>
     /// The containers that ran in the newest listing among <paramref name="newestFirst"/>. Every row

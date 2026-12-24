@@ -82,15 +82,17 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
             GetScalar(root, "credentialStore"));
     }
 
-    public void Write(WslcSessionFileSettings settings)
-    {
-        var lines = File.Exists(FilePath)
-            ? new List<string>(File.ReadAllLines(FilePath))
-            : new List<string>();
+    /// <summary>Null when Write can give the file this storagePath; otherwise why it would refuse. Nothing is written.</summary>
+    internal string? StoragePathRefusal(string? storagePath)
+        => Edit(ReadLines(), Read() with { StoragePath = storagePath });
 
+    private List<string> ReadLines() => File.Exists(FilePath) ? [.. File.ReadAllLines(FilePath)] : [];
+
+    // Changes the lines in place. Null when they now hold the settings; otherwise why this file cannot take them.
+    private static string? Edit(List<string> lines, WslcSessionFileSettings settings)
+    {
         // Read() shows a file that does not parse as empty: saving over it would comment out its keys.
-        if (ParseError(lines, out _) is { } invalid)
-            throw new InvalidDataException(CoreText.Get("SettingsFile.InvalidYaml", FilePath, invalid));
+        if (ParseError(lines, out _) is { } invalid) return CoreText.Get("SettingsFile.InvalidYaml", invalid);
 
         if (lines.Count == 0)
         {
@@ -119,9 +121,16 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
 
         // The lines are edited as text: what replaces the file must read back as exactly what was asked.
         var unreadable = ParseError(lines, out var written);
-        if (unreadable is not null || written != settings)
-            throw new InvalidDataException(CoreText.Get("SettingsFile.LayoutNotEditable",
-                FilePath, unreadable ?? CoreText.Get("SettingsFile.WouldNotReadBack")));
+        return unreadable is null && written == settings
+            ? null
+            : CoreText.Get("SettingsFile.LayoutNotEditable", unreadable ?? CoreText.Get("SettingsFile.WouldNotReadBack"));
+    }
+
+    public void Write(WslcSessionFileSettings settings)
+    {
+        var lines = ReadLines();
+        if (Edit(lines, settings) is { } refusal)
+            throw new InvalidDataException(CoreText.Get("SettingsFile.NotSaved", FilePath, refusal));
 
         var directory = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
@@ -130,7 +139,13 @@ public sealed class WslcSettingsFileService : IWslcSettingsFileService
         var partial = FilePath + WslcStorageLocations.PartialSuffix;
         try
         {
-            File.WriteAllLines(partial, lines, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            using (var writer = new StreamWriter(File.Create(partial), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                lines.ForEach(writer.WriteLine);
+                writer.Flush();
+                // On the disk before the rename: after a power cut the file is the old one or the whole new one.
+                ((FileStream)writer.BaseStream).Flush(flushToDisk: true);
+            }
             File.Move(partial, FilePath, overwrite: true);
         }
         catch
