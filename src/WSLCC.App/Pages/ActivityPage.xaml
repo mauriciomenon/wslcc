@@ -58,6 +58,16 @@
             Style="{StaticResource SubtitleTextBlockStyle}"
             Text="{loc:Tr Key=Activity.AuditSectionTitle.Text}" />
 
+        <TextBlock
+            Grid.Row="3"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            Style="{StaticResource BodyTextBlockStyle}"
+            Text="{loc:Tr Key=Activity.AuditEmpty}"
+            Visibility="{x:Bind ViewModel.HasAuditEntries, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
+
         <ListView
             Grid.Row="3"
             ItemsSource="{x:Bind ViewModel.AuditEntries, Mode=OneWay}"
@@ -91,6 +101,16 @@
             Grid.Row="4"
             Style="{StaticResource SubtitleTextBlockStyle}"
             Text="{loc:Tr Key=Activity.PullSectionTitle.Text}" />
+
+        <TextBlock
+            Grid.Row="5"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            Style="{StaticResource BodyTextBlockStyle}"
+            Text="{loc:Tr Key=Activity.PullEmpty}"
+            Visibility="{x:Bind ViewModel.HasPullEntries, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
 
         <ListView
             Grid.Row="5"

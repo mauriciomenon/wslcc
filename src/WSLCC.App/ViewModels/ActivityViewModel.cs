@@ -49,6 +49,12 @@ public partial class ActivityViewModel : ObservableObject
     public ObservableCollection<PullHistoryItemViewModel> PullEntries { get; } = new();
 
     [ObservableProperty]
+    public partial bool HasAuditEntries { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasPullEntries { get; set; }
+
+    [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
@@ -79,11 +85,13 @@ public partial class ActivityViewModel : ObservableObject
             AuditEntries.Clear();
             foreach (var entry in audits)
                 AuditEntries.Add(new AuditLogItemViewModel(entry));
+            HasAuditEntries = AuditEntries.Count > 0;
 
             var pulls = await _host.History.QueryPullsAsync(100);
             PullEntries.Clear();
             foreach (var entry in pulls)
                 PullEntries.Add(new PullHistoryItemViewModel(entry));
+            HasPullEntries = PullEntries.Count > 0;
         }
         catch (Exception ex)
         {
