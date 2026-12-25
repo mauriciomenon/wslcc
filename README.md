@@ -10,7 +10,7 @@
 
 ## Por que a release do fork recompila três DLLs do SQLite
 
-O WSLCC usa o pacote `Microsoft.Data.Sqlite` 10.0.11 para gravar dados locais, como a preferência de idioma. Esse pacote usa o SQLitePCLRaw 2.1.12 para chamar o SQLite. Ao inspecionar os arquivos distribuidos pelo NuGet, encontramos o caminho da pasta de compilação do mantenedor em três DLLs. [Código do SQLitePCLRaw 2.1.12](https://github.com/ericsink/SQLitePCL.raw/tree/v2.1.12)
+O WSLCC usa o pacote `Microsoft.Data.Sqlite` 10.0.11 para gravar dados locais, como a preferência de idioma. Esse pacote usa o SQLitePCLRaw 2.1.12 para chamar o SQLite. Ao inspecionar os arquivos distribuídos pelo NuGet, encontramos o caminho da pasta de compilação do mantenedor em três DLLs. [Código do SQLitePCLRaw 2.1.12](https://github.com/ericsink/SQLitePCL.raw/tree/v2.1.12)
 
 | Arquivo | Função no aplicativo |
 | --- | --- |
@@ -18,11 +18,11 @@ O WSLCC usa o pacote `Microsoft.Data.Sqlite` 10.0.11 para gravar dados locais, c
 | `SQLitePCLRaw.provider.e_sqlite3.dll` | Encaminha essas chamadas para a biblioteca nativa `e_sqlite3.dll`. |
 | `SQLitePCLRaw.batteries_v2.dll` | Seleciona e inicializa esse provedor quando o aplicativo usa o SQLite. |
 
-O caminho estava no registro de depuração **CodeView** de cada DLL. Ele indica ao depurador onde procurar o arquivo de símbolos `.pdb` usado na compilação. Esse registro foi gravado antes de o WSLCC baixar a dependencia. O arquivo de banco e os dados de quem usa o aplicativo ficam separados desses metadados.
+O caminho estava no registro de depuração **CodeView** de cada DLL. Ele indica ao depurador onde procurar o arquivo de símbolos `.pdb` usado na compilação. Esse registro foi gravado antes de o WSLCC baixar a dependência. O arquivo de banco e os dados de quem usa o aplicativo ficam separados desses metadados.
 
 A distribuição deste fork evita publicar caminhos pessoais de compilação. Para a release Windows x64, recompilamos essas três DLLs a partir do código da mesma versão. A biblioteca nativa `e_sqlite3.dll` continua sendo a do pacote original. As notas da release identificam o código usado e incluem os hashes SHA-256 para conferir os arquivos baixados. [Releases deste fork](https://github.com/mauriciomenon/wslcc/releases)
 
-**Origem e verificação.** Usamos a tag `v2.1.12` do SQLitePCLRaw e mapeamos os caminhos da compilação para o prefixo neutro `/_/`. Conferimos o nome, a versão de assembly `2.1.12.3116`, a chave pública usada para identificar cada assembly e as assinaturas da API pública e protegida. No teste do ZIP, o WSLCC abriu um banco temporário, salvou `pt-BR` ao trocar o idioma e reabriu em português. O SQLite retornou `ok` na verificação de integridade desse banco. Uma compilação comum a partir do repositorio continua usando as DLLs do NuGet. [Commit usado na recompilação](https://github.com/ericsink/SQLitePCL.raw/commit/ca835d21508bff43121c65081035840ac5006c4c)
+**Origem e verificação.** Usamos a tag `v2.1.12` do SQLitePCLRaw e mapeamos os caminhos da compilação para o prefixo neutro `/_/`. Conferimos o nome, a versão de assembly `2.1.12.3116`, a chave pública usada para identificar cada assembly e as assinaturas da API pública e protegida. No teste do ZIP, o WSLCC abriu um banco temporário, salvou `pt-BR` ao trocar o idioma e reabriu em português. O SQLite retornou `ok` na verificação de integridade desse banco. Uma compilação comum a partir do repositório continua usando as DLLs do NuGet. [Commit usado na recompilação](https://github.com/ericsink/SQLitePCL.raw/commit/ca835d21508bff43121c65081035840ac5006c4c)
 
 O WSLCC original usa a licença MIT, com copyright de DSUK (2026). As três DLLs recompiladas usam a licença Apache 2.0 do SQLitePCLRaw. As licenças acompanham o pacote na pasta `licenses`. [Licença do WSLCC](LICENSE) | [Licença do SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw/blob/v2.1.12/LICENSE.TXT)
 
@@ -44,7 +44,7 @@ O WSLCC é um gerenciador de containers WSL (wslc) para Windows. Gerencie imagen
 - **WSL.** Liste as distribuições e abra o terminal, os arquivos ou os processos de cada uma. Encerre, compacte o disco, exporte, importe, instale ou exclua uma distribuição. O painel mostra o uso atual de memória e CPU de containers e distribuições.
 - **Containers.** Liste os containers com os ícones obtidos automaticamente dos sites, consulte detalhes e uso de recursos, inicie, pare, reinicie ou remova containers. Abra as portas expostas no navegador, acesse um terminal e copie arquivos com a opção de seguir links simbólicos. Consulte os logs por quantidade de linhas finais, com marcas de tempo ou por intervalo. Crie containers com volumes, montagens, variáveis de ambiente, verificações de integridade, aliases de rede e limites de recursos.
 - **Compose.** Implante, edite, reconstrua, pare e remova projetos. Acompanhe cada etapa da implantação e seus logs. Reutilize as imagens locais ou baixe as versões mais recentes.
-- **Imagens.** Consulte detalhes, digests e camadas intermediarias. Veja o histórico de downloads, baixe todas as tags, remova imagens específicas ou exclua as imagens pendentes (sem nome).
+- **Imagens.** Consulte detalhes, digests e camadas intermediárias. Veja o histórico de downloads, baixe todas as tags, remova imagens específicas ou exclua as imagens pendentes (sem nome).
 - **Volumes.** Gerencie volumes montados e remova os que estão sem uso.
 - **Redes.** Liste, inspecione, crie e remova redes. Conecte ou desconecte containers e remova redes sem uso.
 - **Eventos.** Consulte o histórico de eventos do ciclo de vida de containers e redes ou acompanhe os eventos em tempo real.
@@ -83,7 +83,7 @@ powershell -ExecutionPolicy Bypass -File publish.ps1
 powershell -ExecutionPolicy Bypass -File publish.ps1 -Framework
 ```
 
-Cada comando gera um ZIP que contem o aplicativo em uma única pasta. Extraia o arquivo e execute o WSLCC. Acrescente `-InnoSetup` para gerar também o instalador da edição escolhida.
+Cada comando gera um ZIP que contém o aplicativo em uma única pasta. Extraia o arquivo e execute o WSLCC. Acrescente `-InnoSetup` para gerar também o instalador da edição escolhida.
 
 O envio de uma tag com o padrão `v*` aciona o fluxo do GitHub Actions que compila o projeto e cria uma release com os seguintes arquivos.
 

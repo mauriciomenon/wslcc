@@ -35,13 +35,18 @@ public partial class VolumesViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
 
+    // Number of the newest listing. A refresh and an operation may ask for one at the same time, and only the newest may write.
+    private int _loadRequest;
+
     public async Task LoadAsync()
     {
+        var request = ++_loadRequest;
         IsLoading = true;
         HasError = false;
         try
         {
             var list = await _volumes.ListAsync();
+            if (request != _loadRequest) return;
             Volumes.Clear();
             foreach (var item in list)
                 Volumes.Add(new VolumeItemViewModel(item));
@@ -49,12 +54,13 @@ public partial class VolumesViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            if (request != _loadRequest) return;
             ErrorMessage = ex.Message;
             HasError = true;
         }
         finally
         {
-            IsLoading = false;
+            if (request == _loadRequest) IsLoading = false;
         }
     }
 

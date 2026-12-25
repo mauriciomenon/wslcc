@@ -29,9 +29,10 @@ public sealed partial class DataManagementPanel : UserControl
         if (await FilePickers.FolderAsync() is { } path) ViewModel.MigratePath = path;
     }
 
+    private async void Backup_Click(object sender, RoutedEventArgs e) => await ViewModel.BackupCommand.ExecuteAsync(null);
+
     private async void Restore_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(ViewModel.RestorePath)) return;
         var confirmed = await ConfirmAsync(
             L.Get("DataManagement.RestoreDialogTitle"),
             L.Get("DataManagement.RestoreDialogMessage"),
@@ -41,7 +42,6 @@ public sealed partial class DataManagementPanel : UserControl
 
     private async void Migrate_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(ViewModel.MigratePath)) return;
         var confirmed = await ConfirmAsync(
             L.Get("DataManagement.MigrateDialogTitle"),
             L.Get("DataManagement.MigrateDialogMessage"),

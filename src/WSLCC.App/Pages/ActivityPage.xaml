@@ -129,7 +129,7 @@
                                 Text="{x:Bind Detail, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis"
                                 TextWrapping="Wrap"
-                                ToolTipService.ToolTip="{x:Bind Source.Detail}" />
+                                ToolTipService.ToolTip="{x:Bind Detail}" />
                             <TextBlock
                                 Grid.Column="4"
                                 Style="{x:Bind ResultStyle}"

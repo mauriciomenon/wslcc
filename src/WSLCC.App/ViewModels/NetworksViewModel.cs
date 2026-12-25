@@ -40,13 +40,18 @@ public partial class NetworksViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
 
+    // Number of the newest listing. A refresh and an operation may ask for one at the same time, and only the newest may write.
+    private int _loadRequest;
+
     public async Task LoadAsync()
     {
+        var request = ++_loadRequest;
         IsLoading = true;
         HasError = false;
         try
         {
             var list = await _networks.ListAsync();
+            if (request != _loadRequest) return;
             Networks.Clear();
             foreach (var item in list)
                 Networks.Add(new NetworkItemViewModel(item));
@@ -54,11 +59,11 @@ public partial class NetworksViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            if (request == _loadRequest) ShowError(ex);
         }
         finally
         {
-            IsLoading = false;
+            if (request == _loadRequest) IsLoading = false;
         }
     }
 

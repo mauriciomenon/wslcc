@@ -54,15 +54,28 @@ public partial class DataManagementViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCleanOrphans))]
+    [NotifyPropertyChangedFor(nameof(CanBackup))]
+    [NotifyPropertyChangedFor(nameof(CanRestore))]
+    [NotifyPropertyChangedFor(nameof(CanMigrate))]
     public partial bool IsBusy { get; set; }
 
+    // Without its folder, each of these operations would do nothing and say nothing.
+    public bool CanBackup => !IsBusy && !string.IsNullOrWhiteSpace(BackupPath);
+
+    public bool CanRestore => !IsBusy && !string.IsNullOrWhiteSpace(RestorePath);
+
+    public bool CanMigrate => !IsBusy && !string.IsNullOrWhiteSpace(MigratePath);
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanBackup))]
     public partial string BackupPath { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRestore))]
     public partial string RestorePath { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMigrate))]
     public partial string MigratePath { get; set; }
 
     public DataManagementViewModel(WslcHost host)

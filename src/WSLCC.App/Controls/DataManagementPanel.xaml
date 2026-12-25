@@ -89,7 +89,10 @@
                     PlaceholderText="{loc:Tr Key=DataManagement.BackupPathExample}"
                     Text="{x:Bind ViewModel.BackupPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <Button Click="BrowseBackup_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
-                <Button Command="{x:Bind ViewModel.BackupCommand}" Content="{loc:Tr Key=DataManagement.BackupButton}" />
+                <Button
+                    Click="Backup_Click"
+                    Content="{loc:Tr Key=DataManagement.BackupButton}"
+                    IsEnabled="{x:Bind ViewModel.CanBackup, Mode=OneWay}" />
             </StackPanel>
         </controls:SettingsCard>
 
@@ -103,7 +106,7 @@
                 <Button
                     Click="Restore_Click"
                     Content="{loc:Tr Key=DataManagement.RestoreButton}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                    IsEnabled="{x:Bind ViewModel.CanRestore, Mode=OneWay}" />
             </StackPanel>
         </controls:SettingsCard>
 
@@ -119,7 +122,7 @@
                 <Button
                     Click="Migrate_Click"
                     Content="{loc:Tr Key=DataManagement.MigrateButton}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                    IsEnabled="{x:Bind ViewModel.CanMigrate, Mode=OneWay}" />
             </StackPanel>
         </controls:SettingsCard>
 

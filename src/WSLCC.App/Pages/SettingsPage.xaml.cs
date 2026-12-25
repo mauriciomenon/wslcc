@@ -21,7 +21,12 @@ public sealed partial class SettingsPage : Page
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("Feedback.Page.Settings"), () => ViewModel.ErrorMessage);
-        Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            // The page is kept while another one is shown, and the disks may have changed since.
+            if (ViewModel.IsDataManagementSelected) RefreshData();
+            await ViewModel.LoadAsync();
+        };
     }
 
     private void NavigateToSection(int index)
@@ -92,7 +97,13 @@ public sealed partial class SettingsPage : Page
     private void OpenDataManagement_Click(object sender, RoutedEventArgs e)
     {
         NavigateToSection(SettingsViewModel.DataManagementSection);
-        _ = DataPanel.ViewModel.RefreshAsync();
+        RefreshData();
+    }
+
+    // The command does not run twice at the same time, nor during a backup.
+    private void RefreshData()
+    {
+        if (DataPanel.ViewModel.RefreshCommand.CanExecute(null)) DataPanel.ViewModel.RefreshCommand.Execute(null);
     }
 
     private async void BrowseStoragePath_Click(object sender, RoutedEventArgs e)
