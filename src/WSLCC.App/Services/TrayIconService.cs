@@ -8,6 +8,10 @@ namespace WSLCC.App.Services;
 
 internal sealed class TrayIconService : IDisposable
 {
+    // The room that Windows gives to each text of a notification.
+    private const int BalloonTitleLimit = 63;
+    private const int BalloonMessageLimit = 255;
+
     private TaskbarIcon? _icon;
     private ElementTheme _theme = ElementTheme.Default;
 
@@ -39,8 +43,10 @@ internal sealed class TrayIconService : IDisposable
 
     public void ShowBalloon(string title, string message)
     {
-        _icon?.ShowNotification(title, message);
+        _icon?.ShowNotification(Shorten(title, BalloonTitleLimit), Shorten(message, BalloonMessageLimit));
     }
+
+    private static string Shorten(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)] + "…";
 
     private TaskbarIcon CreateIcon()
     {

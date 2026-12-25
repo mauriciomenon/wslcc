@@ -141,7 +141,7 @@ public sealed partial class ComposePage : Page
             await ShowProgressAsync(L.Get("ComposePage.StartProgressTitle"), async progress =>
             {
                 var started = await ViewModel.StartProjectAsync(project.Name, progress);
-                return string.Join(Environment.NewLine, started.Select(s => L.GetFormat("ComposePage.StartedItem", s)));
+                return Summarize(project, started, "ComposePage.StartedItem");
             });
             return;
         }
@@ -154,7 +154,7 @@ public sealed partial class ComposePage : Page
         await ShowProgressAsync(L.Get("ComposePage.StopProgressTitle"), async progress =>
         {
             var stopped = await ViewModel.StopProjectAsync(project.Name, progress);
-            return string.Join(Environment.NewLine, stopped.Select(s => L.GetFormat("ComposePage.StoppedItem", s)));
+            return Summarize(project, stopped, "ComposePage.StoppedItem");
         });
     }
 
@@ -166,7 +166,7 @@ public sealed partial class ComposePage : Page
         await ShowProgressAsync(L.Get("ComposePage.RestartProgressTitle"), async progress =>
         {
             var restarted = await ViewModel.RestartProjectAsync(project.Name, progress);
-            return string.Join(Environment.NewLine, restarted.Select(s => L.GetFormat("ComposePage.RestartedItem", s)));
+            return Summarize(project, restarted, "ComposePage.RestartedItem");
         });
     }
 
@@ -183,7 +183,7 @@ public sealed partial class ComposePage : Page
         await ShowProgressAsync(L.Get("ComposePage.DeleteProgressTitle"), async progress =>
         {
             var deleted = await ViewModel.DeleteProjectAsync(project.Name, progress);
-            return string.Join(Environment.NewLine, deleted.Select(s => L.GetFormat("ComposePage.DeletedItem", s)));
+            return Summarize(project, deleted, "ComposePage.DeletedItem");
         });
     }
 
@@ -286,6 +286,11 @@ public sealed partial class ComposePage : Page
         => sender is FrameworkElement fe
             ? fe.Tag as ComposeProjectItemViewModel ?? fe.DataContext as ComposeProjectItemViewModel
             : null;
+
+    // The notice of a task in the background shows only this text, so it also names the containers that failed.
+    private static string Summarize(ComposeProjectItemViewModel project, IReadOnlyList<string> done, string doneKey)
+        => string.Join(Environment.NewLine, done.Select(name => L.GetFormat(doneKey, name)).Concat(
+            project.Source.Services.Select(service => service.ContainerName).Except(done).Select(name => L.GetFormat("ComposePage.FailedItem", name))));
 
     private Task ShowProgressAsync(string title, Func<IProgress<string>, Task<string>> run)
         => WSLCC.App.Controls.OperationProgressPanel.RunInDialogAsync(XamlRoot, title, run, ViewModel.CancelCurrentOperation);

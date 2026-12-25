@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
     private bool _trayMiniPanelEnabled = true;
     private bool _forceExit;
     private bool _isClosing;
+    private bool _isInFront;
 
     private const int MinimumWidth = 960;
     private const int MinimumHeight = 640;
@@ -47,7 +48,11 @@ public sealed partial class MainWindow : Window
         CreateTrayIcon();
         _ = RefreshTrayPreferencesAsync();
 
-        Activated += (_, _) => RestorePageContent();
+        Activated += (_, e) =>
+        {
+            _isInFront = e.WindowActivationState != WindowActivationState.Deactivated;
+            RestorePageContent();
+        };
         AppWindow.Closing += OnAppWindowClosing;
 
         if (Content is FrameworkElement root)
@@ -211,7 +216,36 @@ public sealed partial class MainWindow : Window
         try
         {
             if (await WslcHost.Default.Settings.GetMinimizeNotifyEnabledAsync())
-                _tray.ShowBalloon("WSLCC", L.Get("MainWindow.MinimizedBalloon"));
+                _tray.ShowBalloon(L.Get("App.Title"), L.Get("MainWindow.MinimizedBalloon"));
+        }
+        catch (Exception ex)
+        {
+            App.WriteLog($"The notice of the tray could not be shown: {ex}");
+        }
+    }
+
+    /// <summary>Says how a task left in the background ended. It stays above the pages until the user closes it.</summary>
+    internal void ShowNotice(string title, string message, bool failed, Func<Task> showDetails)
+    {
+        var details = new Button { Content = L.Get("Column.Details") };
+        details.Click += async (_, _) => await showDetails();
+        var bar = new InfoBar
+        {
+            Title = title,
+            Message = message,
+            Severity = failed ? InfoBarSeverity.Error : InfoBarSeverity.Informational,
+            ActionButton = details,
+            IsOpen = true,
+            // The sides of the pages.
+            Margin = new Thickness(32, 16, 32, 0),
+        };
+        bar.Closed += (_, _) => NoticePanel.Children.Remove(bar);
+        NoticePanel.Children.Insert(0, bar);
+        // In the tray or behind another window the bar is not seen.
+        if (_isInFront) return;
+        try
+        {
+            _tray.ShowBalloon(title, message);
         }
         catch (Exception ex)
         {
