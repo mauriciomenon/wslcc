@@ -482,6 +482,7 @@ internal static class ImageTests
         Check.Equal("nginx", new ImageItem("nginx", "<none>", Id, "1MB", null).Reference, "image without a tag");
         Check.Equal(true, new ImageItem("<none>", "<none>", Id, "1MB", null).IsDangling, "an image without a name is dangling");
         Check.Equal(false, new ImageItem("nginx", "1.29", Id, "1MB", null).IsDangling, "an image with a name is not dangling");
+        Check.Equal(false, new ImageItem("nginx:1.29", string.Empty, Id, "1MB", null).IsDangling, "a name with the tag in it is not dangling");
     }
 }
 
