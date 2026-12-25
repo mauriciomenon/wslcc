@@ -44,10 +44,10 @@ jobs:
         run: dotnet build src/WSLCC.App/WSLCC.App.csproj -c Release -p:Platform=x64 -p:Version=${{ steps.version.outputs.ver }} -v:m
 
       - name: Publish (self-contained / merged)
-        run: dotnet publish src/WSLCC.App/WSLCC.App.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:Version=${{ steps.version.outputs.ver }} -p:WSLCCFrameworkDependent=false -p:PublishTrimmed=false -p:PublishReadyToRun=false -o artifacts/publish -v:m
+        run: dotnet publish src/WSLCC.App/WSLCC.App.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:Version=${{ steps.version.outputs.ver }} -p:WSLCCFrameworkDependent=false -p:PublishTrimmed=false -p:PublishReadyToRun=false -p:DebugType=none -o artifacts/publish -v:m
 
       - name: Publish (framework-dependent / separate)
-        run: dotnet publish src/WSLCC.App/WSLCC.App.csproj -c Release -r win-x64 --self-contained false -p:Platform=x64 -p:Version=${{ steps.version.outputs.ver }} -p:WSLCCFrameworkDependent=true -p:PublishTrimmed=false -p:PublishReadyToRun=false -o artifacts/publish-framework -v:m
+        run: dotnet publish src/WSLCC.App/WSLCC.App.csproj -c Release -r win-x64 --self-contained false -p:Platform=x64 -p:Version=${{ steps.version.outputs.ver }} -p:WSLCCFrameworkDependent=true -p:PublishTrimmed=false -p:PublishReadyToRun=false -p:DebugType=none -o artifacts/publish-framework -v:m
 
       - name: Trim language resources
         shell: powershell
