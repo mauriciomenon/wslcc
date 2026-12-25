@@ -655,11 +655,12 @@ internal static class LiveTests
         {
             // With a limit of its own: what the test installed goes away also when the cap ended the test, and a
             // wsl.exe that hangs does not hold the run. Each step on its own: one that fails does not keep the next.
-            using var limit = new CancellationTokenSource(CleanupCap);
             foreach (var name in new[] { TestDistroCopy, TestDistro })
             {
                 Clean($"unregister {name}", () =>
                 {
+                    // One limit for each: a slow first one does not take the time of the second.
+                    using var limit = new CancellationTokenSource(CleanupCap);
                     if (List(limit.Token).Any(distro => distro.Name == name)) Step($"unregister {name}", distros.UnregisterAsync(name, limit.Token));
                 });
             }
