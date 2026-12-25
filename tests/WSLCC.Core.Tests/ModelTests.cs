@@ -13,7 +13,38 @@ internal static class ModelTests
         ("app data: a one-file build leaves no folder beside the program", OneFileBuildUsesTheUserFolder),
         ("phrases: the states and ages of wslc are read in the three languages", PhrasesAreTranslated),
         ("update: the updater of the app asks nothing and runs nothing while it is off", UpdaterIsOff),
+        ("versions: a version reads the same with and without a last part of zero", VersionReadsTheSame),
+        ("versions: a version that could not be read does not say that a feature is missing", UnknownVersionIsNotOld),
     ];
+
+    private static void VersionReadsTheSame()
+    {
+        (string Given, string Shown)[] cases =
+        [
+            ("3.0.5.0", "3.0.5"), ("3.0.5", "3.0.5"), ("3.0.5.1", "3.0.5.1"), ("3.0", "3.0"), ("3.1.0-pre", "3.1.0-pre"), ("", ""),
+        ];
+        foreach (var (given, shown) in cases) Check.Equal(shown, given.ToShortVersion(), given);
+    }
+
+    private static void UnknownVersionIsNotOld()
+    {
+        (string Answer, bool Offered)[] cases = [("", true), ("wslc 2.9.12.0", false), ("wslc 2.9.13.0", true)];
+        var program = Path.Combine(Path.GetTempPath(), $"wslcc-version-{Guid.NewGuid():N}.cmd");
+        try
+        {
+            foreach (var (answer, offered) in cases)
+            {
+                File.WriteAllText(program, $"@echo.{answer}\r\n@exit /b {(answer.Length > 0 ? 0 : 1)}\r\n");
+                var runner = new WslcRunner(program);
+                var events = new WslcEventService(runner, new WslcCapabilities(runner));
+                Check.Equal(offered, events.IsSupportedAsync().GetAwaiter().GetResult(), $"events with the answer '{answer}'");
+            }
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
 
     private static void UpdaterIsOff()
     {

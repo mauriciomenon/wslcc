@@ -18,6 +18,10 @@ public interface IWslcCapabilities
 {
     Task<Version?> GetVersionAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// False only for a version that was read and is older. One that could not be read (a busy machine) says nothing:
+    /// wslc itself then answers, with an error that the user sees instead of an option that is left out in silence.
+    /// </summary>
     Task<bool> SupportsAsync(WslcFeature feature, CancellationToken ct = default);
 
     void Invalidate();
@@ -90,7 +94,7 @@ public sealed partial class WslcCapabilities : IWslcCapabilities
     {
         if (!MinimumVersions.TryGetValue(feature, out var minimum)) return true;
         var version = await GetVersionAsync(ct).ConfigureAwait(false);
-        return version is not null && version >= minimum;
+        return version is null || version >= minimum;
     }
 
     private static Version? ParseVersion(string output)

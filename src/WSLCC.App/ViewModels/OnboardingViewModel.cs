@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -131,7 +132,7 @@ public partial class OnboardingViewModel : ObservableObject
 
         VersionText = string.IsNullOrEmpty(state.InstalledVersion)
             ? L.Get("Settings.WslcNotDetected")
-            : L.GetFormat("Onboarding.InstalledVersion", state.InstalledVersion);
+            : L.GetFormat("Onboarding.InstalledVersion", state.InstalledVersion.ToShortVersion());
 
         HealthText = state.Health.Summary;
 

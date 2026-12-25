@@ -220,14 +220,14 @@ public partial class HomeViewModel : ObservableObject
             }
             if (info.Client is { } client)
             {
-                WslcVersion = client.Version;
+                WslcVersion = client.Version.ToShortVersion();
                 KernelVersion = client.KernelVersion;
                 WindowsVersion = client.WindowsVersion;
                 SettingsFile = client.SettingsFile;
             }
             if (info.Server is { } server)
             {
-                SessionManagerVersion = server.SessionManagerVersion;
+                SessionManagerVersion = server.SessionManagerVersion.ToShortVersion();
                 ActiveSessions = server.Sessions.Count.ToString();
                 SessionList.Clear();
                 foreach (var s in server.Sessions)

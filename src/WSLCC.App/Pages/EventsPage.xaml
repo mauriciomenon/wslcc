@@ -119,7 +119,7 @@
             <TextBlock
                 Padding="{StaticResource TableRowPadding}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{loc:Tr Key=Events.Empty}"
+                Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HasEvents, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
             <ListView
                 Grid.Row="2"

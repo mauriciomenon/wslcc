@@ -53,13 +53,18 @@ public partial class EventsViewModel : ObservableObject
     // The query whose result the list waits for. A newer query or a stream takes its place.
     private CancellationTokenSource? _query;
 
+    // The last query ended well, or a stream started: only then an empty list means that there are no events.
+    private bool _wasRead;
+
     /// <summary>Newest event first, like the activity page.</summary>
     public BulkObservableCollection<EventItemViewModel> Events { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial bool IsStreaming { get; set; }
 
     [ObservableProperty]
@@ -75,6 +80,9 @@ public partial class EventsViewModel : ObservableObject
     public partial bool HasEvents { get; set; }
 
     public bool Unsupported => !IsSupported;
+
+    /// <summary>What the page says in the place of the list while there is none.</summary>
+    public string EmptyText => IsLoading ? L.Get("Home.Loading") : _wasRead ? L.Get("Events.Empty") : "-";
 
     public string StreamButtonText => IsStreaming ? L.Get("Events.StopStream") : L.Get("Events.StartStream");
 
@@ -118,17 +126,25 @@ public partial class EventsViewModel : ObservableObject
         UntilText = string.Empty;
         FilterTypeText = string.Empty;
         FilterContainerText = string.Empty;
+        // Until the version is read: the page does not say "not offered" while it still asks.
+        IsSupported = true;
     }
 
     public async Task InitializeAsync()
     {
+        IsLoading = true;
         try
         {
             IsSupported = await _events.IsSupportedAsync();
         }
-        catch
+        catch (Exception ex)
         {
-            IsSupported = false;
+            ShowError(ex);
+            return;
+        }
+        finally
+        {
+            IsLoading = false;
         }
         if (IsSupported) await LoadAsync();
     }
@@ -139,6 +155,7 @@ public partial class EventsViewModel : ObservableObject
         DropQuery();
         using var query = new CancellationTokenSource();
         _query = query;
+        _wasRead = false;
         IsLoading = true;
         HasError = false;
         try
@@ -147,6 +164,7 @@ public partial class EventsViewModel : ObservableObject
             if (_query != query) return;
             Events.ReplaceAll(NewestFirst(entries));
             HasEvents = Events.Count > 0;
+            _wasRead = true;
         }
         catch (Exception ex)
         {
@@ -177,6 +195,7 @@ public partial class EventsViewModel : ObservableObject
         using var cts = new CancellationTokenSource();
         var incoming = BatchedProgress<WslcEventEntry>.ForCurrentContext(AddStreamed);
         _streamCts = cts;
+        _wasRead = true;
         IsStreaming = true;
         HasError = false;
         // The stream replays the selected period before it follows new events, so the list starts empty.
