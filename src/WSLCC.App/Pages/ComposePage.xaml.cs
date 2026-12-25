@@ -18,6 +18,9 @@ public sealed partial class ComposePage : Page
     // The file of what is in the editor. The text beside the title also shows notices, so it is never read back.
     private string? _editorPath;
 
+    // The line break of the text put in the editor: the text goes back to the file with the same one.
+    private string _editorLineBreak = "\n";
+
     private bool _loaded;
 
     public ComposePage()
@@ -189,7 +192,7 @@ public sealed partial class ComposePage : Page
         _editorPath = string.IsNullOrEmpty(filePath) ? null : filePath;
         EditorPathText.Text = _editorPath
             ?? L.Get(_editingProject is null ? "ComposePage.NoFileSelected" : "ComposePage.NoRecordedPath");
-        EditorBox.Document.SetText(TextSetOptions.None, content ?? string.Empty);
+        SetEditorText(content ?? string.Empty);
         MirrorBox.Visibility = showMirror ? Visibility.Visible : Visibility.Collapsed;
         ProjectNameBox.Visibility = showMirror ? Visibility.Visible : Visibility.Collapsed;
         ForcePullBox.Visibility = showMirror ? Visibility.Visible : Visibility.Collapsed;
@@ -210,6 +213,20 @@ public sealed partial class ComposePage : Page
         ListPanel.Visibility = Visibility.Visible;
     }
 
+    private void SetEditorText(string text)
+    {
+        _editorLineBreak = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        EditorBox.Document.SetText(TextSetOptions.None, text);
+    }
+
+    // The editor keeps "\r" for a line break ("\v" for one made with Shift+Enter) and adds a "\r" after the last line.
+    private string GetEditorText()
+    {
+        EditorBox.Document.GetText(TextGetOptions.None, out var text);
+        if (text.EndsWith('\r')) text = text[..^1];
+        return text.Replace('\v', '\r').Replace("\r", _editorLineBreak, StringComparison.Ordinal);
+    }
+
     private void EditorCancel_Click(object sender, RoutedEventArgs e)
         => HideEditor();
 
@@ -219,7 +236,7 @@ public sealed partial class ComposePage : Page
         {
             if (await FilePickers.OpenComposeAsync() is not { } path) return;
             var content = await File.ReadAllTextAsync(path);
-            EditorBox.Document.SetText(TextSetOptions.None, content);
+            SetEditorText(content);
             _editorPath = path;
             EditorPathText.Text = path;
         }
@@ -231,7 +248,7 @@ public sealed partial class ComposePage : Page
 
     private async void EditorPrimary_Click(object sender, RoutedEventArgs e)
     {
-        EditorBox.Document.GetText(TextGetOptions.None, out var content);
+        var content = GetEditorText();
 
         if (_editingProject is null)
         {
