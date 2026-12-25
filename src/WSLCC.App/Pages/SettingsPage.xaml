@@ -354,7 +354,7 @@
 
                         <TextBlock
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
-                            Text="{loc:Tr Key=HomePage.QuotaTitle.Text}" />
+                            Text="{loc:Tr Key=Settings.QuotaGroup}" />
 
                         <controls:SettingsCard Description="{loc:Tr Key=Settings.CpuHint}" Header="{loc:Tr Key=Settings.CpuCountLabel.Text}">
                             <TextBox
@@ -481,7 +481,7 @@
                             Style="{StaticResource BodyStrongTextBlockStyle}"
                             Text="{loc:Tr Key=Settings.StartupGroup}" />
 
-                        <controls:SettingsCard Description="{loc:Tr Key=Settings.StartupHint}" Header="{loc:Tr Key=Settings.StartupToggle.Header}">
+                        <controls:SettingsCard Header="{loc:Tr Key=Settings.StartupToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.StartupEnabled, Mode=TwoWay}"
@@ -517,7 +517,7 @@
                             Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
                             Text="{loc:Tr Key=Settings.TrayCloseGroup}" />
 
-                        <controls:SettingsCard Description="{loc:Tr Key=Settings.MinimizeTrayNotifyHint}" Header="{loc:Tr Key=Settings.MinimizeTrayNotifyToggle.Header}">
+                        <controls:SettingsCard Header="{loc:Tr Key=Settings.MinimizeTrayNotifyToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
                                 IsOn="{x:Bind ViewModel.MinimizeTrayNotify, Mode=TwoWay}"

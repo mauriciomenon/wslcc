@@ -212,7 +212,11 @@ Glyph="&#xEB9F;" />
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="4">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel
+                            Background="Transparent"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            ToolTipService.ToolTip="{loc:Tr Key=Settings.AuditCountLabel.Text}">
                             <FontIcon
                                 FontSize="12"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
@@ -504,7 +508,8 @@ Glyph="&#xEB9F;" />
                                     Padding="8,3"
                                     Click="TerminateSessions_Click"
                                     Content="{loc:Tr Key=HomePage.TerminateButton.Content}"
-                                    IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                    IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                                    ToolTipService.ToolTip="{loc:Tr Key=HomePage.TerminateTooltip}" />
                                 <Button
                                     Padding="8,3"
                                     Click="RestartSessions_Click"

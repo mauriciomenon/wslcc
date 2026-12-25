@@ -234,8 +234,9 @@
                                         MinHeight="0"
                                         Padding="6,3"
                                         Click="OpenWeb_Click"
-                                        Content="{loc:Tr Key=ContainersPage.OpenWebButton.Content}"
+                                        Content="{loc:Tr Key=MiniPanel.OpenWeb}"
                                         Tag="{x:Bind}"
+                                        ToolTipService.ToolTip="{loc:Tr Key=ContainersPage.OpenWebButton.Content}"
                                         Visibility="{x:Bind HasWebUrl, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                                     <Button
                                         MinWidth="0"

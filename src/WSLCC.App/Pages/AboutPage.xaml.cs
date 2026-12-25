@@ -14,8 +14,7 @@ public sealed partial class AboutPage : Page
     {
         InitializeComponent();
         // The commit tells one test build from the next, which has the same version.
-        VersionText.Text = L.GetFormat(
-            "About.Version", AppVersion.Commit.Length > 0 ? $"{AppVersion.Number} ({AppVersion.Commit})" : AppVersion.Number);
+        VersionText.Text = AppVersion.Commit.Length > 0 ? $"{AppVersion.Number} ({AppVersion.Commit})" : AppVersion.Number;
         LanguagesText.Text = L.GetFormat("About.Languages", string.Join(", ",
             L.Get("Settings.LanguagePortuguese"), L.Get("Settings.LanguageEnglish"), L.Get("Settings.LanguageSimplifiedChinese")));
         Loaded += OnLoaded;
@@ -63,7 +62,7 @@ public sealed partial class AboutPage : Page
             return;
         }
 
-        LatestVersionText.Text = info.LatestVersion ?? "-";
+        LatestVersionText.Text = info.LatestVersion ?? L.Get("About.NotChecked");
         if (info.HasUpdate)
         {
             UpdateStatusText.Text = L.GetFormat("About.NewVersionFound", info.LatestVersion);

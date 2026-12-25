@@ -10,13 +10,7 @@
 
     <ScrollViewer>
         <StackPanel Padding="32,24,32,32" Spacing="16">
-            <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=About.TitleText.Text}" />
-                <TextBlock
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="{loc:Tr Key=About.SubtitleText.Text}" />
-            </StackPanel>
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=About.TitleText.Text}" />
 
             <Border
                 Padding="20"
@@ -93,7 +87,7 @@
                             Grid.Column="1"
                             VerticalAlignment="Center"
                             Style="{StaticResource BodyTextBlockStyle}"
-                            Text="-" />
+                            Text="{loc:Tr Key=About.NotChecked}" />
                     </Grid>
                     <TextBlock
                         x:Name="UpdateStatusText"

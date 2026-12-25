@@ -247,7 +247,8 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsDatabaseSelected => ActiveSectionIndex == 6;
 
     // 首页分类卡片的实时摘要文本
-    public string HostingSummary => HostingModeIndex == 1 ? L.Get("Settings.HostingModeManage") : L.Get("Settings.HostingModeFull");
+    public string HostingSummary => L.GetFormat(
+        "Settings.HostingModeSummary", HostingModeIndex == 1 ? L.Get("Settings.HostingModeManage") : L.Get("Settings.HostingModeFull"));
 
     public string AppearanceSummary
     {

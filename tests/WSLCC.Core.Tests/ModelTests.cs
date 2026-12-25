@@ -73,8 +73,8 @@ internal static class ModelTests
             ("Up 23 hours", "Ativo há 23 horas", "已运行 23 小时"),
             ("Up 5 minutes (healthy)", "Ativo há 5 minutos (saudável)", "已运行 5 分钟 (健康)"),
             ("Up 2 days (health: starting)", "Ativo há 2 dias (verificação de saúde iniciando)", "已运行 2 天 (健康检查启动中)"),
-            ("Exited (137) 3 months ago", "Encerrado (137) há 3 meses", "已退出 (137) 3 个月前"),
-            ("Exited (0)", "Encerrado (0)", "已退出 (0)"),
+            ("Exited (137) 3 months ago", "Parado (137) há 3 meses", "已退出 (137) 3 个月前"),
+            ("Exited (0)", "Parado (0)", "已退出 (0)"),
             ("Created", "Criado", "已创建"),
             ("running", "em execução", "运行中"),
             // What wslc never wrote in these forms stays as it came.

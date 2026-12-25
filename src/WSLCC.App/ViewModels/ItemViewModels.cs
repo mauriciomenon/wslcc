@@ -30,11 +30,11 @@ public sealed partial class NetworkItemViewModel : ObservableObject
 
     public string Name => Source.Name;
 
-    public string Driver => string.IsNullOrEmpty(Source.Driver) ? "-" : Source.Driver;
+    public string Driver => $"{L.Get("NetworksPage.DriverLabel")}: {(string.IsNullOrEmpty(Source.Driver) ? "-" : Source.Driver)}";
 
     public string Scope => string.IsNullOrEmpty(Source.Scope) ? "-" : Source.Scope;
 
-    public string Id => Source.Id;
+    public string Id => $"ID: {Source.Id}";
 
     public string Ipv4 => string.IsNullOrEmpty(Source.IPv4) ? "-" : Source.IPv4;
 

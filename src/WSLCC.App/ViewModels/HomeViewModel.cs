@@ -235,7 +235,9 @@ public partial class HomeViewModel : ObservableObject
             }
 
             var componentsOk = info.MissingComponents.Count == 0;
-            MissingComponents = componentsOk ? L.Get("Home.ComponentsReady") : string.Join(", ", info.MissingComponents);
+            MissingComponents = componentsOk
+                ? L.Get("Home.ComponentsReady")
+                : L.GetFormat("Home.ComponentsMissing", string.Join(", ", info.MissingComponents));
             ApiStatus = info.ApiAvailable ? L.Get("Home.ApiStatusNative") : L.Get("Home.ApiStatusCli");
 
             DatabasePath = _host.Database.DatabasePath;

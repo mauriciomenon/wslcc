@@ -225,7 +225,9 @@ public sealed partial class ContainersPage : Page
             return;
         }
         await Dialogs.ShowInfoAsync(
-            XamlRoot, L.GetFormat("ContainersPage.ContainerDetailTitle", container.Source.Name),
+            XamlRoot,
+            L.GetFormat(
+                container.IsRunning ? "ContainersPage.ProcessesAndDetailsTitle" : "ContainersPage.ContainerDetailTitle", container.Source.Name),
             container.IsRunning ? DetailsWithProcesses(container.Source.Name, json) : Dialogs.TextViewer(json));
     }
 
