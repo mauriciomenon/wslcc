@@ -92,7 +92,7 @@ Pushing a tag matching `v*` triggers the GitHub Actions workflow that builds and
 | Self-contained | `WSLCC-win-x64.zip` | `WSLCC-Setup.exe` |
 | Framework-dependent | `WSLCC-win-x64-framework.zip` | `WSLCC-Setup-framework.exe` |
 
-The built-in updater detects new versions, downloads the package for the installed edition and replaces the current version.
+In this fork, updates from inside the app are turned off: the updater looks at the releases of the original project, and that installer replaces an installed copy of the fork. Get new versions from the [releases of this fork](https://github.com/mauriciomenon/wslcc/releases).
 
 ## Contributors
 

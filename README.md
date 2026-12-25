@@ -92,7 +92,7 @@ O envio de uma tag com o padrao `v*` aciona o fluxo do GitHub Actions que compil
 | Autocontida | `WSLCC-win-x64.zip` | `WSLCC-Setup.exe` |
 | Dependente de framework | `WSLCC-win-x64-framework.zip` | `WSLCC-Setup-framework.exe` |
 
-O atualizador integrado detecta novas versoes, baixa o pacote correspondente a edicao instalada e substitui a versao atual.
+Neste fork a atualizacao por dentro do aplicativo esta desligada: ela procura as releases do projeto original, e o instalador de la substitui a copia instalada do fork. Baixe as versoes novas na pagina de [releases deste fork](https://github.com/mauriciomenon/wslcc/releases).
 
 ## Colaboradores
 

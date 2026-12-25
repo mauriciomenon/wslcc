@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File publish.ps1 -Framework
 - 合并版：`WSLCC-win-x64.zip`、`WSLCC-Setup.exe`
 - 分离版：`WSLCC-win-x64-framework.zip`、`WSLCC-Setup-framework.exe`
 
-应用内置自更新流程，检测到新版本后按当前安装模式下载对应安装包并自动完成替换升级。
+此分支已停用应用内更新：更新流程读取的是原项目的发布，其安装包会替换已安装的分支版本。新版本请从[此分支的发布页](https://github.com/mauriciomenon/wslcc/releases)下载。
 
 ## 贡献者
 
