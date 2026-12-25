@@ -15,6 +15,9 @@ public sealed partial class ComposePage : Page
 
     private ComposeProjectItemViewModel? _editingProject;
 
+    // The file of what is in the editor. The text beside the title also shows notices, so it is never read back.
+    private string? _editorPath;
+
     private bool _loaded;
 
     public ComposePage()
@@ -100,7 +103,7 @@ public sealed partial class ComposePage : Page
             project.FilePath ?? L.Get("ComposePage.NoRecordedPath"));
         _editingProject = project;
         ShowEditor(L.GetFormat("ComposePage.EditProjectTitle", project.Name),
-            project.FilePath ?? L.Get("ComposePage.NoRecordedPath"), content, showMirror: false, string.Empty);
+            project.FilePath, content, showMirror: false, string.Empty);
     }
 
     private async void RebuildProject_Click(object sender, RoutedEventArgs e)
@@ -183,7 +186,9 @@ public sealed partial class ComposePage : Page
     private void ShowEditor(string title, string? filePath, string? content, bool showMirror, string defaultMirror)
     {
         EditorTitleText.Text = title;
-        EditorPathText.Text = filePath ?? L.Get("ComposePage.NoFileSelected");
+        _editorPath = string.IsNullOrEmpty(filePath) ? null : filePath;
+        EditorPathText.Text = _editorPath
+            ?? L.Get(_editingProject is null ? "ComposePage.NoFileSelected" : "ComposePage.NoRecordedPath");
         EditorBox.Document.SetText(TextSetOptions.None, content ?? string.Empty);
         MirrorBox.Visibility = showMirror ? Visibility.Visible : Visibility.Collapsed;
         ProjectNameBox.Visibility = showMirror ? Visibility.Visible : Visibility.Collapsed;
@@ -215,6 +220,7 @@ public sealed partial class ComposePage : Page
             if (await FilePickers.OpenComposeAsync() is not { } path) return;
             var content = await File.ReadAllTextAsync(path);
             EditorBox.Document.SetText(TextSetOptions.None, content);
+            _editorPath = path;
             EditorPathText.Text = path;
         }
         catch (Exception ex)
@@ -227,19 +233,16 @@ public sealed partial class ComposePage : Page
     {
         EditorBox.Document.GetText(TextGetOptions.None, out var content);
 
-        var noFilePlaceholder = L.Get("ComposePage.NoFileSelected");
         if (_editingProject is null)
         {
             var mirror = string.IsNullOrWhiteSpace(MirrorBox.Text) ? null : MirrorBox.Text.Trim();
             var projectName = string.IsNullOrWhiteSpace(ProjectNameBox.Text) ? null : ProjectNameBox.Text.Trim();
             var forcePull = ForcePullBox.IsChecked == true;
-            var path = EditorPathText.Text;
-            var hasPath = !string.IsNullOrEmpty(path)
-                && !string.Equals(path, noFilePlaceholder, StringComparison.Ordinal);
+            var path = _editorPath;
             HideEditor();
             await ShowProgressAsync(L.Get("ComposePage.DeployProgressTitle"), async progress =>
             {
-                var results = await ViewModel.DeployFromContentAsync(content, hasPath ? path : null, projectName, progress, mirror, forcePull);
+                var results = await ViewModel.DeployFromContentAsync(content, path, projectName, progress, mirror, forcePull);
                 return string.Join(Environment.NewLine,
                     results.Select(r => L.GetFormat(
                         r.Success ? "ComposePage.DeployResultOk" : "ComposePage.DeployResultFail",
@@ -249,11 +252,7 @@ public sealed partial class ComposePage : Page
         else
         {
             var project = _editingProject;
-            var targetPath = string.IsNullOrEmpty(project.FilePath)
-                ? (string.Equals(EditorPathText.Text, noFilePlaceholder, StringComparison.Ordinal)
-                    ? null
-                    : EditorPathText.Text)
-                : project.FilePath;
+            var targetPath = string.IsNullOrEmpty(project.FilePath) ? _editorPath : project.FilePath;
             var saved = await ViewModel.SaveProjectFileAsync(targetPath, content);
             HideEditor();
             await Dialogs.ShowInfoAsync(
