@@ -15,7 +15,8 @@ public sealed partial class ComposePage : Page
 
     private ComposeProjectItemViewModel? _editingProject;
 
-    // The file of what is in the editor. The text beside the title also shows notices, so it is never read back.
+    // The file that Save writes, or that a deployment starts from. The text beside the title shows it, and notices
+    // too, so that text is never read back.
     private string? _editorPath;
 
     // The line break of the text put in the editor: the text goes back to the file with the same one.
@@ -237,8 +238,10 @@ public sealed partial class ComposePage : Page
             if (await FilePickers.OpenComposeAsync() is not { } path) return;
             var content = await File.ReadAllTextAsync(path);
             SetEditorText(content);
-            _editorPath = path;
-            EditorPathText.Text = path;
+            // A project that has its file keeps it: the loaded file gives only the text.
+            var target = string.IsNullOrEmpty(_editingProject?.FilePath) ? path : _editingProject.FilePath;
+            _editorPath = target;
+            EditorPathText.Text = target;
         }
         catch (Exception ex)
         {
@@ -268,8 +271,7 @@ public sealed partial class ComposePage : Page
         }
         else
         {
-            var project = _editingProject;
-            var targetPath = string.IsNullOrEmpty(project.FilePath) ? _editorPath : project.FilePath;
+            var targetPath = _editorPath;
             var saved = await ViewModel.SaveProjectFileAsync(targetPath, content);
             HideEditor();
             await Dialogs.ShowInfoAsync(
