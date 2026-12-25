@@ -20,25 +20,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock
-                Style="{StaticResource TitleTextBlockStyle}"
-                Text="{loc:Tr Key=Logs.TitleText.Text}"
-                VerticalAlignment="Center" />
-            <StackPanel
-                Grid.Column="1"
-                Orientation="Horizontal"
-                Spacing="8"
-                VerticalAlignment="Center">
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=Logs.RefreshButton.Content}" />
-            </StackPanel>
-        </Grid>
+        <controls:HeaderRow>
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=Logs.TitleText.Text}" />
+            <Button
+                Command="{x:Bind ViewModel.RefreshCommand}"
+                Content="{loc:Tr Key=Logs.RefreshButton.Content}" />
+        </controls:HeaderRow>
 
         <StackPanel
             Grid.Row="1"

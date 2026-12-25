@@ -31,11 +31,14 @@ public sealed class WslcUpdateService : IWslcUpdateService
     /// </summary>
     public static bool Enabled { get; set; }
 
+    /// <summary>What the pages say beside a control that does nothing while <see cref="Enabled"/> is false.</summary>
+    public static string DisabledNotice => CoreText.Get("Update.Disabled");
+
     public static UpdateInfo? LastResult { get; private set; }
 
     // No request and no download: the pages show the version and this notice.
     private static UpdateInfo Disabled()
-        => LastResult = new UpdateInfo(AppVersion.Number, null, null, null, null, false, CoreText.Get("Update.Disabled"));
+        => LastResult = new UpdateInfo(AppVersion.Number, null, null, null, null, false, DisabledNotice);
 
     public async Task<UpdateInfo> CheckAsync(CancellationToken ct = default)
     {

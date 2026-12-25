@@ -20,46 +20,48 @@
 
         <!--  The messages are in the row of the title: one that is collapsed leaves no gap above the list.  -->
         <StackPanel Spacing="12">
-            <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=MainWindow.WslNavItem.Content}" />
-                <TextBlock
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="{loc:Tr Key=WslPage.Subtitle}"
-                    TextWrapping="Wrap" />
-            </StackPanel>
-            <controls:WrapRow LineSpacing="8" Spacing="8">
-                <DropDownButton
-                    Content="{loc:Tr Key=WslPage.New}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem Click="Install_Click" Text="{loc:Tr Key=WslPage.NewFromList}" />
-                            <MenuFlyoutItem Click="Import_Click" Text="{loc:Tr Key=WslPage.NewFromFile}" />
-                        </MenuFlyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <Button
-                    Click="RestartAll_Click"
-                    Content="{loc:Tr Key=WslPage.RestartAll}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
-                    ToolTipService.ToolTip="{loc:Tr Key=WslPage.RestartAllTooltip}" />
-                <Button
-                    Click="ShutdownAll_Click"
-                    Content="{loc:Tr Key=WslPage.ShutdownAll}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
-                    ToolTipService.ToolTip="{loc:Tr Key=WslPage.ShutdownAllTooltip}" />
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
-                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
-                <ProgressRing
-                    Width="18"
-                    Height="18"
-                    VerticalAlignment="Center"
-                    IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
-            </controls:WrapRow>
+            <controls:HeaderRow>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=MainWindow.WslNavItem.Content}" />
+                    <TextBlock
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{loc:Tr Key=WslPage.Subtitle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ProgressRing
+                        Width="18"
+                        Height="18"
+                        VerticalAlignment="Center"
+                        IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                    <DropDownButton
+                        Content="{loc:Tr Key=WslPage.New}"
+                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Click="Install_Click" Text="{loc:Tr Key=WslPage.NewFromList}" />
+                                <MenuFlyoutItem Click="Import_Click" Text="{loc:Tr Key=WslPage.NewFromFile}" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                    <Button
+                        Click="RestartAll_Click"
+                        Content="{loc:Tr Key=WslPage.RestartAll}"
+                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                        ToolTipService.ToolTip="{loc:Tr Key=WslPage.RestartAllTooltip}" />
+                    <Button
+                        Click="ShutdownAll_Click"
+                        Content="{loc:Tr Key=WslPage.ShutdownAll}"
+                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                        ToolTipService.ToolTip="{loc:Tr Key=WslPage.ShutdownAllTooltip}" />
+                    <Button
+                        Command="{x:Bind ViewModel.RefreshCommand}"
+                        Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
+                        IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                </StackPanel>
+            </controls:HeaderRow>
             <InfoBar
                 x:Name="ErrorBar"
                 IsClosable="True"

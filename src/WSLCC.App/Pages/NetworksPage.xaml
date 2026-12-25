@@ -19,31 +19,24 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
+        <controls:HeaderRow>
+            <StackPanel Spacing="2">
                 <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=NetworksPage.Title.Text}" />
                 <TextBlock
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{loc:Tr Key=NetworksPage.Subtitle.Text}" />
             </StackPanel>
-            <StackPanel
-                Grid.Column="1"
-                Orientation="Horizontal"
-                Spacing="8"
-                VerticalAlignment="Center">
-                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=NetworksPage.RefreshButton.Content}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button
                     Click="Prune_Click"
                     Content="{loc:Tr Key=NetworksPage.PruneButton.Content}"
-                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    IsEnabled="{x:Bind ViewModel.HasRemovableNetworks, Mode=OneWay}" />
                 <Button Click="Create_Click" Content="{loc:Tr Key=NetworksPage.CreateButton.Content}" />
+                <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=NetworksPage.RefreshButton.Content}" />
             </StackPanel>
-        </Grid>
+        </controls:HeaderRow>
 
         <InfoBar
             x:Name="ErrorBar"

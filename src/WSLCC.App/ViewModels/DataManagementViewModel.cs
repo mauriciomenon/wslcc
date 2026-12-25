@@ -35,6 +35,12 @@ public partial class DataManagementViewModel : ObservableObject
     public partial string OrphanText { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCleanOrphans))]
+    public partial bool HasOrphans { get; set; }
+
+    public bool CanCleanOrphans => HasOrphans && !IsBusy;
+
+    [ObservableProperty]
     public partial string Message { get; set; }
 
     [ObservableProperty]
@@ -47,6 +53,7 @@ public partial class DataManagementViewModel : ObservableObject
     public partial bool HasError { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCleanOrphans))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -120,6 +127,7 @@ public partial class DataManagementViewModel : ObservableObject
                 ? L.Get("DataManagement.NoSessionData")
                 : L.GetFormat("DataManagement.Summary", inventory.Sessions.Count, inventory.TotalText);
 
+            HasOrphans = inventory.Orphans.Count > 0;
             OrphanText = inventory.Orphans.Count == 0
                 ? L.Get("DataManagement.NoOrphans")
                 : L.GetFormat("DataManagement.OrphansFound", inventory.Orphans.Count, string.Join(L.Get("DataManagement.ListSeparator"), inventory.Orphans));

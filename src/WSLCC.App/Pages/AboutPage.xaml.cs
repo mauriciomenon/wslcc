@@ -20,14 +20,16 @@ public sealed partial class AboutPage : Page
         Loaded += OnLoaded;
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         AppLogoImage.Source = LoadAssetImage("Assets", "AppIcon.png");
         AvatarDsuk.Source = LoadAssetImage("Assets", "Avatars", "iwvw.png");
         AvatarLemon.Source = LoadAssetImage("Assets", "Avatars", "lemonno2333.png");
 
-        if (WslcUpdateService.LastResult is { } cached)
-            ApplyUpdateBanner(cached);
+        CheckUpdateButton.IsEnabled = WslcUpdateService.Enabled;
+        // With the updates off a check asks nobody: it only gives the notice that says so.
+        var last = WslcUpdateService.Enabled ? WslcUpdateService.LastResult : await WslcHost.Default.Update.CheckAsync();
+        if (last is not null) ApplyUpdateBanner(last);
     }
 
     private static BitmapImage? LoadAssetImage(params string[] relativeParts)

@@ -23,11 +23,7 @@
 
             <!--  In one row with the title: what is collapsed here leaves no gap above the cards.  -->
             <StackPanel Spacing="16">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <controls:HeaderRow>
                     <StackPanel Spacing="2">
                         <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.DashboardTitle.Text}" />
                         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -50,13 +46,11 @@
                         </StackPanel>
                     </StackPanel>
                     <Button
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
                         Command="{x:Bind ViewModel.RefreshCommand}"
                         Content="{loc:Tr Key=HomePage.RefreshButton.Content}"
                         IsEnabled="{x:Bind ViewModel.IsSessionBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
                         ToolTipService.ToolTip="{loc:Tr Key=HomePage.RefreshTooltip}" />
-                </Grid>
+                </controls:HeaderRow>
 
                 <InfoBar
                     x:Name="ErrorBar"

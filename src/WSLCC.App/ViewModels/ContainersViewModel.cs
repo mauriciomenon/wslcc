@@ -32,6 +32,10 @@ public partial class ContainersViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasContainers { get; set; }
 
+    /// <summary>Something for the prune to delete. One that is paused counts too: in doubt the button works.</summary>
+    [ObservableProperty]
+    public partial bool HasStoppedContainers { get; set; }
+
     [ObservableProperty]
     public partial string NetworkWarningText { get; set; }
 
@@ -174,7 +178,7 @@ public partial class ContainersViewModel : ObservableObject
                 stats.TryGetValue(item.Source.Name, out var stat);
                 item.UpdateStats(stat);
             }
-            HasContainers = Containers.Count > 0;
+            UpdateCounts();
             _hasLoadedOnce = true;
             _ = ContainerItemViewModel.LoadIconsAsync([.. Containers]);
         }
@@ -335,6 +339,7 @@ public partial class ContainersViewModel : ObservableObject
                     ? updated
                     : updated with { Ports = item.Source.Ports };
                 item.UpdateSource(merged);
+                UpdateCounts();
             }
             else
             {
@@ -353,12 +358,18 @@ public partial class ContainersViewModel : ObservableObject
         {
             await _containers.RemoveAsync(item.Source.Name, force: true);
             Containers.Remove(item);
-            HasContainers = Containers.Count > 0;
+            UpdateCounts();
         }
         catch (Exception ex)
         {
             ShowError(ex);
         }
+    }
+
+    private void UpdateCounts()
+    {
+        HasContainers = Containers.Count > 0;
+        HasStoppedContainers = Containers.Any(item => !item.IsRunning);
     }
 
     private void ShowError(Exception ex)

@@ -43,6 +43,10 @@ public partial class ImagesViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasImages { get; set; }
 
+    /// <summary>Something for the prune to delete.</summary>
+    [ObservableProperty]
+    public partial bool HasDanglingImages { get; set; }
+
     [ObservableProperty]
     public partial bool ShowIntermediate { get; set; }
 
@@ -110,7 +114,7 @@ public partial class ImagesViewModel : ObservableObject
             Images.Clear();
             foreach (var item in list)
                 Images.Add(new ImageItemViewModel(item));
-            HasImages = Images.Count > 0;
+            UpdateCounts();
         }
         catch (Exception ex)
         {
@@ -195,12 +199,18 @@ public partial class ImagesViewModel : ObservableObject
         {
             await _images.DeleteAsync(image.Source.Reference);
             Images.Remove(image);
-            HasImages = Images.Count > 0;
+            UpdateCounts();
         }
         catch (Exception ex)
         {
             ShowError(ex);
         }
+    }
+
+    private void UpdateCounts()
+    {
+        HasImages = Images.Count > 0;
+        HasDanglingImages = Images.Any(image => image.Source.IsDangling);
     }
 
     private void ShowError(Exception ex)

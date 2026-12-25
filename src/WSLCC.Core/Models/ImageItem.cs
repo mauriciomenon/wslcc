@@ -16,6 +16,9 @@ public sealed record ImageItem(
     /// <summary>What a wslc command takes to name this image: an image without a repository has only its ID.</summary>
     public string Reference => string.IsNullOrEmpty(Repository) || Repository == NoValue ? Id : FullName;
 
+    /// <summary>Without a name or a tag: left over by a pull or a build, and what "image prune" deletes.</summary>
+    public bool IsDangling => string.IsNullOrEmpty(Repository) || Repository == NoValue || string.IsNullOrEmpty(Tag) || Tag == NoValue;
+
     public string DisplayCreated => string.IsNullOrEmpty(CreatedSince) ? CreatedAt ?? "" : CreatedSince;
 
     public string DisplayDigest => string.IsNullOrEmpty(Digest) || Digest == NoValue ? "" : Digest;

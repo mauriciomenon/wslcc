@@ -131,6 +131,10 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string WslcActionMessage { get; set; }
 
+    /// <summary>There is something to install. The button runs wsl --update as administrator, whatever its text says.</summary>
+    [ObservableProperty]
+    public partial bool HasWslcAction { get; set; }
+
     [ObservableProperty]
     public partial bool IsProvisioningBusy { get; set; }
 
@@ -250,6 +254,10 @@ public partial class SettingsViewModel : ObservableObject
     public string HostingSummary => L.GetFormat(
         "Settings.HostingModeSummary", HostingModeIndex == 1 ? L.Get("Settings.HostingModeManage") : L.Get("Settings.HostingModeFull"));
 
+    public bool CanAutoCheckUpdate => WslcUpdateService.Enabled;
+
+    public string AutoCheckUpdateHint => CanAutoCheckUpdate ? L.Get("Settings.AutoCheckUpdateHint") : WslcUpdateService.DisabledNotice;
+
     public string AppearanceSummary
     {
         get
@@ -316,7 +324,7 @@ public partial class SettingsViewModel : ObservableObject
         ErrorMessage = string.Empty;
         WslcCurrentVersion = "-";
         WslcLatestVersion = "-";
-        WslcActionText = L.Get("Settings.WslcActionInstallOrUpgrade");
+        WslcActionText = string.Empty;
         WslcActionMessage = L.Get("Settings.WslcCheckPrompt");
         CloseBehavior = "ask";
         ProvisioningStage = L.Get("Settings.StageNotChecked");
@@ -647,6 +655,7 @@ public partial class SettingsViewModel : ObservableObject
         if (IsWslcBusy) return;
         IsWslcBusy = true;
         WslcActionMessage = L.Get("Settings.Checking");
+        HasWslcAction = false;
         try
         {
             var info = await _host.Install.GetStatusAsync();
@@ -655,17 +664,18 @@ public partial class SettingsViewModel : ObservableObject
             WslcLatestVersion = info.LatestWslVersion is { } latest ? VersionText(latest) : L.Get("Settings.QueryFailed");
             if (info.HasUpdate)
             {
+                HasWslcAction = true;
                 WslcActionText = L.Get("Settings.WslcActionUpgrade");
                 WslcActionMessage = L.Get("Settings.UpdateAvailable");
             }
             else if (!info.WslcInstalled)
             {
+                HasWslcAction = true;
                 WslcActionText = L.Get("Settings.WslcActionInstall");
                 WslcActionMessage = L.Get("Settings.WslcNotInstalled");
             }
             else
             {
-                WslcActionText = L.Get("Settings.WslcActionRecheck");
                 WslcActionMessage = info.Error is not null
                     ? L.GetFormat("Settings.CheckFailed", info.Error)
                     : L.Get("Settings.UpToDate");

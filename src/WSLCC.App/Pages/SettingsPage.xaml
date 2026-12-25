@@ -505,9 +505,10 @@
                                 OnContent="" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Description="{loc:Tr Key=Settings.AutoCheckUpdateHint}" Header="{loc:Tr Key=Settings.AutoCheckUpdateToggle.Header}">
+                        <controls:SettingsCard Description="{x:Bind ViewModel.AutoCheckUpdateHint}" Header="{loc:Tr Key=Settings.AutoCheckUpdateToggle.Header}">
                             <ToggleSwitch
                                 MinWidth="0"
+                                IsEnabled="{x:Bind ViewModel.CanAutoCheckUpdate}"
                                 IsOn="{x:Bind ViewModel.AutoCheckUpdate, Mode=TwoWay}"
                                 OffContent=""
                                 OnContent="" />
@@ -637,7 +638,8 @@
                             <Button
                                 Command="{x:Bind ViewModel.InstallWslcCommand}"
                                 Content="{x:Bind ViewModel.WslcActionText, Mode=OneWay}"
-                                IsEnabled="{x:Bind ViewModel.IsWslcBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+                                IsEnabled="{x:Bind ViewModel.IsWslcBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                                Visibility="{x:Bind ViewModel.HasWslcAction, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                         </controls:SettingsCard>
                     </StackPanel>
 

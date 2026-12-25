@@ -88,7 +88,8 @@ public sealed partial class WslPage : Page
     private async Task CompactAsync(DistroItemViewModel distro)
     {
         if (!await Dialogs.ConfirmAsync(
-            XamlRoot, L.GetFormat("WslPage.CompactConfirmTitle", distro.Name), L.Get("WslPage.CompactMessage"), L.Get("WslPage.Compact"))) return;
+            XamlRoot, L.GetFormat("WslPage.CompactConfirmTitle", distro.Name), L.Get("WslPage.CompactMessage"), L.Get("WslPage.Compact"),
+            confirmIsDefault: true)) return;
         // The service of WSL does the work and finishes it even when wsl.exe is stopped, so there is nothing to cancel.
         await OperationProgressPanel.RunInDialogAsync(
             XamlRoot, L.GetFormat("WslPage.CompactTitle", distro.Name), progress => ViewModel.CompactAsync(distro, progress), cancel: null);

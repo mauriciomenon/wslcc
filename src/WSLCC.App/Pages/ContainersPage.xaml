@@ -19,35 +19,25 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-<Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock
-                Style="{StaticResource TitleTextBlockStyle}"
-                Text="{loc:Tr Key=ContainersPage.Title.Text}"
-                VerticalAlignment="Center" />
-            <StackPanel
-                Grid.Column="1"
-                Orientation="Horizontal"
-                Spacing="8"
-                VerticalAlignment="Center">
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=ContainersPage.RefreshButton.Content}" />
+        <controls:HeaderRow>
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=ContainersPage.Title.Text}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button
                     Click="PruneStopped_Click"
                     Content="{loc:Tr Key=Prune.ContainersButton.Content}"
-                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    IsEnabled="{x:Bind ViewModel.HasStoppedContainers, Mode=OneWay}" />
                 <Button
                     Click="CopyFiles_Click"
                     Content="{loc:Tr Key=ContainersPage.CopyButton.Content}" />
                 <Button
                     Click="NewContainer_Click"
                     Content="{loc:Tr Key=ContainersPage.NewButton.Content}" />
+                <Button
+                    Command="{x:Bind ViewModel.RefreshCommand}"
+                    Content="{loc:Tr Key=ContainersPage.RefreshButton.Content}" />
             </StackPanel>
-        </Grid>
+        </controls:HeaderRow>
 
         <StackPanel Grid.Row="1" Spacing="8">
             <InfoBar

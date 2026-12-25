@@ -11,7 +11,9 @@ internal static class Dialogs
     private const double TextMaxHeight = 420;
 
     /// <summary>Asks before something that is hard to undo, so closing is the default answer.</summary>
-    public static async Task<bool> ConfirmAsync(XamlRoot xamlRoot, string title, object content, string confirmText)
+    /// <param name="confirmIsDefault">Only for what loses nothing: Enter confirms.</param>
+    public static async Task<bool> ConfirmAsync(
+        XamlRoot xamlRoot, string title, object content, string confirmText, bool confirmIsDefault = false)
     {
         var dialog = new ContentDialog
         {
@@ -19,7 +21,7 @@ internal static class Dialogs
             Content = content,
             PrimaryButtonText = confirmText,
             CloseButtonText = L.Get("About.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = confirmIsDefault ? ContentDialogButton.Primary : ContentDialogButton.Close,
             XamlRoot = xamlRoot,
         };
         return await dialog.ShowQueuedAsync() == ContentDialogResult.Primary;

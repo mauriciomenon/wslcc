@@ -7,6 +7,8 @@ namespace WSLCC.App.ViewModels;
 
 public partial class NetworksViewModel : ObservableObject
 {
+    private static readonly string[] BuiltInNetworks = ["bridge", "host", "none"];
+
     private readonly INetworkService _networks;
     private readonly IWslcPruneService _prune;
 
@@ -17,6 +19,10 @@ public partial class NetworksViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasNetworks { get; set; }
+
+    /// <summary>A network besides the ones that wslc creates itself, which a prune never deletes.</summary>
+    [ObservableProperty]
+    public partial bool HasRemovableNetworks { get; set; }
 
     [ObservableProperty]
     public partial string ErrorMessage { get; set; }
@@ -44,7 +50,7 @@ public partial class NetworksViewModel : ObservableObject
             Networks.Clear();
             foreach (var item in list)
                 Networks.Add(new NetworkItemViewModel(item));
-            HasNetworks = Networks.Count > 0;
+            UpdateCounts();
         }
         catch (Exception ex)
         {
@@ -84,7 +90,7 @@ public partial class NetworksViewModel : ObservableObject
         {
             await _networks.RemoveAsync(network.Source.Name);
             Networks.Remove(network);
-            HasNetworks = Networks.Count > 0;
+            UpdateCounts();
         }
         catch (Exception ex)
         {
@@ -144,6 +150,12 @@ public partial class NetworksViewModel : ObservableObject
             ShowError(ex);
             return null;
         }
+    }
+
+    private void UpdateCounts()
+    {
+        HasNetworks = Networks.Count > 0;
+        HasRemovableNetworks = Networks.Any(network => !BuiltInNetworks.Contains(network.Source.Name));
     }
 
     private void ShowError(Exception ex)
