@@ -37,7 +37,10 @@
                 Spacing="8"
                 VerticalAlignment="Center">
                 <Button Command="{x:Bind ViewModel.RefreshCommand}" Content="{loc:Tr Key=NetworksPage.RefreshButton.Content}" />
-                <Button Click="Prune_Click" Content="{loc:Tr Key=NetworksPage.PruneButton.Content}" />
+                <Button
+                    Click="Prune_Click"
+                    Content="{loc:Tr Key=NetworksPage.PruneButton.Content}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 <Button Click="Create_Click" Content="{loc:Tr Key=NetworksPage.CreateButton.Content}" />
             </StackPanel>
         </Grid>

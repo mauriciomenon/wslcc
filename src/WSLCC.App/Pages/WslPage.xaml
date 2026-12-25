@@ -47,7 +47,6 @@
                 <Button
                     Click="ShutdownAll_Click"
                     Content="{loc:Tr Key=WslPage.ShutdownAll}"
-                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
                     ToolTipService.ToolTip="{loc:Tr Key=WslPage.ShutdownAllTooltip}" />
                 <Button

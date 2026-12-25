@@ -145,6 +145,7 @@
                         <Button
                             Click="CleanOrphans_Click"
                             Content="{loc:Tr Key=DataManagement.CleanButton}"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                             IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
                     </StackPanel>
                 </Grid>

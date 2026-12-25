@@ -289,6 +289,7 @@ Glyph="&#xEB9F;" />
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
                                         AutomationProperties.Name="{x:Bind Label}"
+                                        Background="{ThemeResource UsageBarTrackBrush}"
                                         Maximum="100"
                                         Value="{x:Bind Percent}" />
                                     <TextBlock

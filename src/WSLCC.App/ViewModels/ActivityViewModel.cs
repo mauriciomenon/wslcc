@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 using WSLCC.Data;
@@ -17,6 +18,10 @@ internal static class ResultText
         "failure" => L.Get("Result.failure"),
         _ => result,
     };
+
+    /// <summary>A failure stands out in red. Null: the colour of the text around it.</summary>
+    public static Style? StyleOf(string result)
+        => result == "failure" ? (Style)Application.Current.Resources["CriticalTextStyle"] : null;
 }
 
 public sealed partial class AuditLogItemViewModel : ObservableObject
@@ -38,6 +43,8 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public string Result => ResultText.Of(Source.Result);
 
+    public Style? ResultStyle => ResultText.StyleOf(Source.Result);
+
     public string DurationText => Source.DurationMs is { } duration ? $"{duration} ms" : string.Empty;
 }
 
@@ -55,6 +62,8 @@ public sealed partial class PullHistoryItemViewModel : ObservableObject
     public string ImageRef => Source.ImageRef;
 
     public string Status => ResultText.Of(Source.Status);
+
+    public Style? StatusStyle => ResultText.StyleOf(Source.Status);
 
     public string Error => Source.Error ?? string.Empty;
 }

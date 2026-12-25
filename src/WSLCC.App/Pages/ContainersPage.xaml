@@ -38,7 +38,8 @@
                     Content="{loc:Tr Key=ContainersPage.RefreshButton.Content}" />
                 <Button
                     Click="PruneStopped_Click"
-                    Content="{loc:Tr Key=Prune.ContainersButton.Content}" />
+                    Content="{loc:Tr Key=Prune.ContainersButton.Content}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 <Button
                     Click="CopyFiles_Click"
                     Content="{loc:Tr Key=ContainersPage.CopyButton.Content}" />

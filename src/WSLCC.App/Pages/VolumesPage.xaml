@@ -38,7 +38,8 @@
                 VerticalAlignment="Center">
                 <Button
                     Click="Prune_Click"
-                    Content="{loc:Tr Key=Prune.VolumesButton.Content}" />
+                    Content="{loc:Tr Key=Prune.VolumesButton.Content}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 <Button
                     Command="{x:Bind ViewModel.RefreshCommand}"
                     Content="{loc:Tr Key=VolumesPage.RefreshButton.Content}" />

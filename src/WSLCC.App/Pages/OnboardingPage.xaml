@@ -100,7 +100,23 @@
                                             Grid.Column="2"
                                             VerticalAlignment="Center"
                                             Style="{StaticResource SecondaryForegroundTextStyle}"
-                                            Text="{x:Bind StateText}" />
+                                            Text="{x:Bind StateText}"
+                                            Visibility="{x:Bind IsDone, Converter={StaticResource InverseBoolToVis}}" />
+                                        <StackPanel
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="6"
+                                            Visibility="{x:Bind IsDone, Converter={StaticResource BoolToVis}}">
+                                            <FontIcon
+                                                FontSize="12"
+                                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                                Glyph="&#xE73E;" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                                Text="{x:Bind StateText}" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

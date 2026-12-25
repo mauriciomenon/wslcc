@@ -10,6 +10,8 @@
             <SolidColorBrush x:Key="PanelDividerBrush" Color="#18FFFFFF" />
             <SolidColorBrush x:Key="PanelTileHoverBrush" Color="#1AFFFFFF" />
             <SolidColorBrush x:Key="PanelTilePressedBrush" Color="#26FFFFFF" />
+            <!--  The free part of a usage bar: the one of WinUI is brighter than the used part in this theme.  -->
+            <SolidColorBrush x:Key="UsageBarTrackBrush" Color="#28FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="PanelTileBackgroundBrush" Color="#08000000" />
@@ -17,6 +19,7 @@
             <SolidColorBrush x:Key="PanelDividerBrush" Color="#18000000" />
             <SolidColorBrush x:Key="PanelTileHoverBrush" Color="#1A000000" />
             <SolidColorBrush x:Key="PanelTilePressedBrush" Color="#26000000" />
+            <SolidColorBrush x:Key="UsageBarTrackBrush" Color="#72000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="PanelTileBackgroundBrush" Color="Transparent" />
@@ -25,6 +28,7 @@
             <SolidColorBrush x:Key="PanelDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="PanelTileHoverBrush" Opacity="0.2" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="PanelTilePressedBrush" Opacity="0.3" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="UsageBarTrackBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

@@ -51,7 +51,8 @@
                     Content="{loc:Tr Key=Activity.RefreshButton.Content}" />
                 <Button
                     Click="ClearAudit_Click"
-                    Content="{loc:Tr Key=Activity.ClearAuditButton.Content}" />
+                    Content="{loc:Tr Key=Activity.ClearAuditButton.Content}"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
             </StackPanel>
         </Grid>
 
@@ -131,7 +132,7 @@
                                 ToolTipService.ToolTip="{x:Bind Source.Detail}" />
                             <TextBlock
                                 Grid.Column="4"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Style="{x:Bind ResultStyle}"
                                 Text="{x:Bind Result, Mode=OneWay}" />
                             <TextBlock Grid.Column="5" Text="{x:Bind DurationText, Mode=OneWay}" />
                         </Grid>
@@ -195,7 +196,7 @@
                             <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Text="{x:Bind ImageRef, Mode=OneWay}" />
                             <TextBlock
                                 Grid.Column="2"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Style="{x:Bind StatusStyle}"
                                 Text="{x:Bind Status, Mode=OneWay}" />
                             <TextBlock Grid.Column="3" IsTextSelectionEnabled="True" Text="{x:Bind Error, Mode=OneWay}" />
                         </Grid>

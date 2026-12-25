@@ -15,6 +15,8 @@ public sealed record OnboardingStep(int Index, string Title, string Description,
         "active" => L.Get("Onboarding.StepActive"),
         _ => L.Get("Onboarding.StepPending"),
     };
+
+    public bool IsDone => State == "done";
 }
 
 public partial class OnboardingViewModel : ObservableObject
