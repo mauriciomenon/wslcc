@@ -12,8 +12,35 @@
     mc:Ignorable="d"
     x:DataType="vm:HomeViewModel">
 
+    <Grid>
+    <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup>
+            <!--  With three cards side by side in less than this, the version of Windows would break in the middle of a number.  -->
+            <VisualState>
+                <VisualState.StateTriggers>
+                    <AdaptiveTrigger MinWindowWidth="1040" />
+                </VisualState.StateTriggers>
+            </VisualState>
+            <VisualState>
+                <VisualState.StateTriggers>
+                    <AdaptiveTrigger MinWindowWidth="0" />
+                </VisualState.StateTriggers>
+                <VisualState.Setters>
+                    <Setter Target="ThirdCardColumn.Width" Value="0" />
+                    <Setter Target="EnvironmentCard.(Grid.ColumnSpan)" Value="2" />
+                    <Setter Target="EnvironmentSecondColumn.Width" Value="*" />
+                    <Setter Target="EnvironmentSecondPart.(Grid.Row)" Value="0" />
+                    <Setter Target="EnvironmentSecondPart.(Grid.Column)" Value="1" />
+                    <Setter Target="LimitsCard.(Grid.Row)" Value="1" />
+                    <Setter Target="LimitsCard.(Grid.Column)" Value="0" />
+                    <Setter Target="SessionCard.(Grid.Row)" Value="1" />
+                    <Setter Target="SessionCard.(Grid.Column)" Value="1" />
+                </VisualState.Setters>
+            </VisualState>
+        </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
     <ScrollViewer>
-        <Grid Padding="32,24,32,32" RowSpacing="16">
+        <Grid Padding="32,24,32,32" RowSpacing="{StaticResource CardSpacing}">
 <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -176,7 +203,7 @@ Glyph="&#xEB9F;" />
                     BorderThickness="1"
                     CornerRadius="8">
                     <StackPanel Spacing="4">
-                        <controls:WrapRow Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon
                                 FontSize="12"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
@@ -185,16 +212,15 @@ Glyph="&#xEB9F;" />
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Text="{loc:Tr Key=HomePage.ContainersCaption.Text}" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind ViewModel.ContainerDetailText, Mode=OneWay}" />
-                        </controls:WrapRow>
+                        </StackPanel>
                         <TextBlock
                             FontSize="30"
                             FontWeight="SemiBold"
                             Text="{x:Bind ViewModel.ContainersCount, Mode=OneWay}" />
+                        <TextBlock
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind ViewModel.ContainerDetailText, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
 
@@ -348,14 +374,19 @@ Glyph="&#xEB9F;" />
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Row="3" ColumnSpacing="16">
+            <Grid Grid.Row="3" ColumnSpacing="{StaticResource CardSpacing}" RowSpacing="{StaticResource CardSpacing}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="ThirdCardColumn" Width="*" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <Border
+                    x:Name="EnvironmentCard"
                     Padding="16"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -373,50 +404,61 @@ Glyph="&#xEB9F;" />
                                 Glyph="&#xE930;" />
                             <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.EnvironmentTitle.Text}" />
                         </Grid>
-                        <Grid ColumnSpacing="10" RowSpacing="8">
+                        <Grid ColumnSpacing="16" RowSpacing="8">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="80" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="EnvironmentSecondColumn" Width="0" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-
-                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WslcVersionCaption.Text}" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WslcVersion, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.KernelVersionCaption.Text}" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.KernelVersion, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WindowsVersionCaption.Text}" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.WindowsVersion, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.SessionManagerCaption.Text}" />
-                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.SessionManagerVersion, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="4" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.MissingComponentsCaption.Text}" />
-                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.MissingComponents, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="5" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.ApiStatusCaption.Text}" />
-                            <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.ApiStatus, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="6" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.DatabaseCaption.Text}" />
-                            <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.DatabasePath, Mode=OneWay}" />
-
-                            <TextBlock Grid.Row="7" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.SettingsFileCaption.Text}" />
-                            <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.SettingsFile, Mode=OneWay}" />
+                            <Grid ColumnSpacing="10" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WslcVersionCaption.Text}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.WslcVersion, Mode=OneWay}" />
+                                <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.KernelVersionCaption.Text}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.KernelVersion, Mode=OneWay}" />
+                                <TextBlock Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.WindowsVersionCaption.Text}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.WindowsVersion, Mode=OneWay}" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.SessionManagerCaption.Text}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.SessionManagerVersion, Mode=OneWay}" />
+                            </Grid>
+                            <Grid x:Name="EnvironmentSecondPart" Grid.Row="1" ColumnSpacing="10" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.MissingComponentsCaption.Text}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.MissingComponents, Mode=OneWay}" />
+                                <TextBlock Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.ApiStatusCaption.Text}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="{x:Bind ViewModel.ApiStatus, Mode=OneWay}" />
+                                <TextBlock Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.DatabaseCaption.Text}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="{x:Bind ViewModel.DatabasePath, Mode=OneWay}" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{loc:Tr Key=HomePage.SettingsFileCaption.Text}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="{x:Bind ViewModel.SettingsFile, Mode=OneWay}" />
+                            </Grid>
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <Border
+                    x:Name="LimitsCard"
                     Grid.Column="1"
                     Padding="16"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -459,6 +501,7 @@ Glyph="&#xEB9F;" />
                 </Border>
 
                 <Border
+                    x:Name="SessionCard"
                     Grid.Column="2"
                     Padding="16"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -554,5 +597,6 @@ Glyph="&#xEB9F;" />
             </Grid>
         </Grid>
     </ScrollViewer>
+    </Grid>
 </Page>
 

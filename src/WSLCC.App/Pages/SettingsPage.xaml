@@ -13,11 +13,8 @@
     x:DataType="vm:SettingsViewModel">
 
     <Page.Resources>
-        <Style
-            x:Key="SettingsSectionHeaderTextBlockStyle"
-            BasedOn="{StaticResource BodyStrongTextBlockStyle}"
-            TargetType="TextBlock">
-            <Setter Property="Margin" Value="1,20,0,6" />
+        <Style TargetType="controls:SettingsCard">
+            <Setter Property="CornerRadius" Value="8" />
         </Style>
     </Page.Resources>
 
@@ -62,7 +59,7 @@
             <StackPanel
                 Padding="32,24,32,32"
                 HorizontalAlignment="Stretch"
-                Spacing="{StaticResource SettingsCardSpacing}">
+                Spacing="{StaticResource CardSpacing}">
                 <StackPanel.ChildrenTransitions>
                     <TransitionCollection>
                         <EntranceThemeTransition FromVerticalOffset="20" IsStaggeringEnabled="True" />
@@ -70,13 +67,11 @@
                 </StackPanel.ChildrenTransitions>
 
                 <TextBlock
-                    Margin="0,0,0,8"
                     Style="{StaticResource TitleTextBlockStyle}"
                     Text="{loc:Tr Key=Settings.TitleText.Text}" />
 
                 <TextBlock
-                    Margin="1,8,0,6"
-                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Style="{StaticResource CardGroupTitleStyle}"
                     Text="{loc:Tr Key=Settings.EngineGroup}" />
 
                 <controls:SettingsCard
@@ -123,7 +118,7 @@
                 </controls:SettingsCard>
 
                 <TextBlock
-                    Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                    Style="{StaticResource CardGroupTitleStyle}"
                     Text="{loc:Tr Key=Settings.PreferencesGroup}" />
 
                 <controls:SettingsCard
@@ -147,7 +142,7 @@
                 </controls:SettingsCard>
 
                 <TextBlock
-                    Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                    Style="{StaticResource CardGroupTitleStyle}"
                     Text="{loc:Tr Key=Settings.DataGroup}" />
 
                 <controls:SettingsCard
@@ -216,13 +211,13 @@
                 <StackPanel
                     Padding="32,4,32,32"
                     HorizontalAlignment="Stretch"
-                    Spacing="{StaticResource SettingsCardSpacing}">
+                    Spacing="{StaticResource CardSpacing}">
 
                     <!--  0: WSL 托管  -->
                     <StackPanel
                         x:Name="HostingPanel"
                         Visibility="{x:Bind ViewModel.IsHostingSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -265,7 +260,7 @@
                             Visibility="{x:Bind ViewModel.HasProvisioningMessage, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.LifecycleGroup}" />
 
                         <controls:SettingsCard
@@ -295,7 +290,7 @@
                         <controls:SettingsCard
                             Description="{loc:Tr Key=Settings.DataManagementHint}"
                             Header="{loc:Tr Key=DataManagement.Title}">
-                            <Button Command="{x:Bind ViewModel.OpenDataManagementCommand}" Content="{loc:Tr Key=Settings.OpenButton}" />
+                            <Button Click="OpenDataManagement_Click" Content="{loc:Tr Key=Settings.OpenButton}" />
                         </controls:SettingsCard>
 
                         <controls:SettingsCard
@@ -305,7 +300,7 @@
                         </controls:SettingsCard>
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.DangerGroup}" />
 
                         <controls:SettingsCard
@@ -323,7 +318,7 @@
                     <StackPanel
                         x:Name="SessionPanel"
                         Visibility="{x:Bind ViewModel.IsSessionSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -331,8 +326,7 @@
                         </StackPanel.ChildrenTransitions>
 
                         <TextBlock
-                            Margin="1,4,0,6"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.BasicGroup}" />
 
                         <controls:SettingsCard Description="{loc:Tr Key=Settings.SessionNameHint}" Header="{loc:Tr Key=Settings.SessionNameLabel.Text}">
@@ -353,7 +347,7 @@
                         </controls:SettingsCard>
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.QuotaGroup}" />
 
                         <controls:SettingsCard Description="{loc:Tr Key=Settings.CpuHint}" Header="{loc:Tr Key=Settings.CpuCountLabel.Text}">
@@ -385,7 +379,7 @@
                         </controls:SettingsCard>
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.NetworkGroup}" />
 
                         <controls:SettingsCard Description="{loc:Tr Key=Settings.PortHint}" Header="{loc:Tr Key=Settings.BindingAddressLabel.Text}">
@@ -412,7 +406,7 @@
                         </controls:SettingsCard>
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.ConfigFileGroup}" />
 
                         <controls:SettingsCard Description="{x:Bind ViewModel.SettingsFilePath}" Header="{loc:Tr Key=Settings.WriteSettingsFile}">
@@ -437,7 +431,7 @@
                     <StackPanel
                         x:Name="MirrorPanel"
                         Visibility="{x:Bind ViewModel.IsMirrorSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -469,7 +463,7 @@
                     <StackPanel
                         x:Name="StartupPanel"
                         Visibility="{x:Bind ViewModel.IsStartupSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -477,8 +471,7 @@
                         </StackPanel.ChildrenTransitions>
 
                         <TextBlock
-                            Margin="1,4,0,6"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.StartupGroup}" />
 
                         <controls:SettingsCard Header="{loc:Tr Key=Settings.StartupToggle.Header}">
@@ -515,7 +508,7 @@
                         </controls:SettingsCard>
 
                         <TextBlock
-                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"
+                            Style="{StaticResource CardGroupTitleStyle}"
                             Text="{loc:Tr Key=Settings.TrayCloseGroup}" />
 
                         <controls:SettingsCard Header="{loc:Tr Key=Settings.MinimizeTrayNotifyToggle.Header}">
@@ -548,7 +541,7 @@
                     <StackPanel
                         x:Name="AppearancePanel"
                         Visibility="{x:Bind ViewModel.IsAppearanceSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -596,7 +589,7 @@
                     <StackPanel
                         x:Name="WslcPanel"
                         Visibility="{x:Bind ViewModel.IsWslcSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -647,7 +640,7 @@
                     <StackPanel
                         x:Name="DatabasePanel"
                         Visibility="{x:Bind ViewModel.IsDatabaseSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                        Spacing="{StaticResource SettingsCardSpacing}">
+                        Spacing="{StaticResource CardSpacing}">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
@@ -714,6 +707,9 @@
                         </controls:SettingsCard>
                     </StackPanel>
 
+                    <appcontrols:DataManagementPanel
+                        x:Name="DataPanel"
+                        Visibility="{x:Bind ViewModel.IsDataManagementSelected, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

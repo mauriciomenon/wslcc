@@ -91,20 +91,20 @@
                         <Setter Property="VerticalContentAlignment" Value="Stretch" />
                         <Setter Property="MinWidth" Value="0" />
                         <Setter Property="MinHeight" Value="0" />
-                        <!--  Nothing at the left: the first card starts below the title. The space between the cards is all at the right.  -->
-                        <Setter Property="Padding" Value="0,4,8,4" />
+                        <!--  The panel below leaves the space between the cards.  -->
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
                     </Style>
                 </GridView.ItemContainerStyle>
                 <!--  The default panel gives every card the size of the first one, and cut the buttons of taller cards.  -->
                 <GridView.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <controls:WrapRow />
+                        <controls:WrapRow LineSpacing="16" MinItemWidth="408" Spacing="16" />
                     </ItemsPanelTemplate>
                 </GridView.ItemsPanel>
                 <GridView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ContainerItemViewModel">
                         <Grid
-                            Width="408"
                             MinHeight="128"
                             Padding="14,12"
                             Style="{StaticResource CardStyle}">
@@ -135,12 +135,19 @@
                                         VerticalAlignment="Center"
                                         Fill="{ThemeResource TextFillColorSecondaryBrush}"
                                         Visibility="{x:Bind IsRunning, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                                        TextTrimming="CharacterEllipsis"
-                                        Text="{x:Bind Name, Mode=OneWay}" />
+                                    <controls:WrapRow Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap"
+                                            Text="{x:Bind Name, Mode=OneWay}" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind StateText, Mode=OneWay}" />
+                                    </controls:WrapRow>
                                     <StackPanel
                                         Grid.Column="2"
                                         Orientation="Horizontal"

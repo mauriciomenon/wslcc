@@ -443,15 +443,6 @@ public sealed partial class MainWindow : Window
         NavFrame.Navigate(typeof(LogsPage), containerName);
     }
 
-    public void NavigateToDataManagement()
-    {
-        RestorePageContent();
-        // 该页不在导航栏，清空选中项，保证之后点任意导航项都能触发跳转。
-        ClearNavSelection();
-        NavFrame.Navigate(typeof(DataManagementPage));
-        ShowAndActivate();
-    }
-
     public void NavigateToHome()
     {
         SelectNavItem("home");

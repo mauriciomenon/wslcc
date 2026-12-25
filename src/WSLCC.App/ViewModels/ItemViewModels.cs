@@ -96,6 +96,8 @@ public sealed partial class ContainerItemViewModel : ObservableObject
 
     public string StateGlyph => IsRunning ? "\uE7BA" : "\uE769";
 
+    public string StateText => WslcPhrase.Translate(Source.State);
+
     public string ResourceText
     {
         get
@@ -176,6 +178,7 @@ public sealed partial class ContainerItemViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(StateGlyph));
+        OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(WebUrl));
         OnPropertyChanged(nameof(HasWebUrl));
     }

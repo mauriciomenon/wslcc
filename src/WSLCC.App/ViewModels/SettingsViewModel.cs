@@ -11,6 +11,9 @@ public sealed record SettingsSectionModel(string Title, string Description, stri
 
 public partial class SettingsViewModel : ObservableObject
 {
+    /// <summary>The place in <see cref="Sections"/> of the section that opens from the one of the hosting.</summary>
+    public const int DataManagementSection = 7;
+
     private readonly WslcHost _host;
     private bool _suppressAutoSave = true;
     private bool _provisioningLoaded;
@@ -228,6 +231,7 @@ public partial class SettingsViewModel : ObservableObject
         new(L.Get("Settings.Appearance"), L.Get("Settings.AppearanceSectionHint"), "\uE790"),
         new(L.Get("Settings.WslcSectionTitle.Text"), L.Get("Settings.WslcManagementHint"), "\uE895"),
         new(L.Get("Settings.DatabaseSectionTitle.Text"), L.Get("Settings.DatabaseHint"), "\uE74E"),
+        new(L.Get("DataManagement.Title"), L.Get("Settings.DataManagementHint"), "\uEDA2"),
     };
 
     /// <summary>-1 表示显示分类列表（设置首页）。>=0 表示进入了对应子页。</summary>
@@ -249,6 +253,7 @@ public partial class SettingsViewModel : ObservableObject
     public bool IsAppearanceSelected => ActiveSectionIndex == 4;
     public bool IsWslcSelected => ActiveSectionIndex == 5;
     public bool IsDatabaseSelected => ActiveSectionIndex == 6;
+    public bool IsDataManagementSelected => ActiveSectionIndex == DataManagementSection;
 
     // 首页分类卡片的实时摘要文本
     public string HostingSummary => L.GetFormat(
@@ -291,7 +296,6 @@ public partial class SettingsViewModel : ObservableObject
     public IAsyncRelayCommand InstallWslCommand { get; }
     public IAsyncRelayCommand UpgradeWslCommand { get; }
     public IAsyncRelayCommand RefreshDatabaseStatsCommand { get; }
-    public IRelayCommand OpenDataManagementCommand { get; }
     public IRelayCommand RerunOnboardingCommand { get; }
     public IRelayCommand ResetMirrorCommand { get; }
     public IRelayCommand ResetSessionDefaultsCommand { get; }
@@ -340,7 +344,6 @@ public partial class SettingsViewModel : ObservableObject
         InstallWslCommand = new AsyncRelayCommand(InstallWslAsync);
         UpgradeWslCommand = new AsyncRelayCommand(UpgradeWslAsync);
         RefreshDatabaseStatsCommand = new AsyncRelayCommand(RefreshDatabaseStatsAsync);
-        OpenDataManagementCommand = new RelayCommand(OpenDataManagement);
         RerunOnboardingCommand = new AsyncRelayCommand(RerunOnboardingAsync);
         ResetMirrorCommand = new RelayCommand(ResetMirror);
         ResetSessionDefaultsCommand = new RelayCommand(ResetSessionDefaults);
@@ -370,6 +373,7 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsAppearanceSelected));
         OnPropertyChanged(nameof(IsWslcSelected));
         OnPropertyChanged(nameof(IsDatabaseSelected));
+        OnPropertyChanged(nameof(IsDataManagementSelected));
     }
 
     public void OpenSection(int index)
@@ -588,8 +592,8 @@ public partial class SettingsViewModel : ObservableObject
                 : $"wslc {state.InstalledVersion}";
             if (state.HasUpdate)
                 ProvisioningVersion += L.GetFormat("Settings.UpgradeAvailableSuffix", state.LatestVersion);
-            if (!string.IsNullOrEmpty(state.Health.Summary))
-                ProvisioningMessage = state.Health.Summary;
+            // The card above already says that all is well.
+            ProvisioningMessage = state.Stage == WslcLifecycleStage.Running ? string.Empty : state.Health.Summary;
         }
         catch (Exception ex)
         {
@@ -636,9 +640,6 @@ public partial class SettingsViewModel : ObservableObject
         }
         await RefreshProvisioningAsync(includeLatestVersion: false);
     }
-
-    private static void OpenDataManagement()
-        => global::WSLCC_App.App.Main?.NavigateToDataManagement();
 
     private static async Task RerunOnboardingAsync()
     {

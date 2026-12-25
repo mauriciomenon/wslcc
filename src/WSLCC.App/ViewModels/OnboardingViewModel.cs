@@ -55,6 +55,10 @@ public partial class OnboardingViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ReadyToUse { get; set; }
 
+    /// <summary>The state is known and something is still to do, or went wrong. An operation runs only in this state.</summary>
+    [ObservableProperty]
+    public partial bool HasPendingState { get; set; }
+
     [ObservableProperty]
     public partial string VersionText { get; set; }
 
@@ -123,6 +127,7 @@ public partial class OnboardingViewModel : ObservableObject
         RebootRequired = state.RebootRequired;
         // Installed alone is not enough: it is the stage of a session manager that does not answer.
         ReadyToUse = state.Stage is WslcLifecycleStage.Running;
+        HasPendingState = !ReadyToUse;
 
         VersionText = string.IsNullOrEmpty(state.InstalledVersion)
             ? L.Get("Settings.WslcNotDetected")

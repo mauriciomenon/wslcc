@@ -95,18 +95,12 @@
                     TextWrapping="Wrap"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                 <ListView
-                    Padding="0,0,0,24"
+                    Padding="0,0,0,8"
                     IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                    ItemContainerStyle="{StaticResource CardListItemStyle}"
                     ItemsSource="{x:Bind ViewModel.Distros, Mode=OneWay}"
                     SelectionMode="None"
                     Visibility="{x:Bind ViewModel.HasDistros, Mode=OneWay, Converter={StaticResource BoolToVis}}">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="0,2" />
-                            <Setter Property="MinHeight" Value="0" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:DistroItemViewModel">
                             <Border

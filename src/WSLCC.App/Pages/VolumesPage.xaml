@@ -61,17 +61,11 @@
                     Text="{loc:Tr Key=VolumesPage.EmptyText.Text}"
                     Visibility="{x:Bind ViewModel.HasVolumes, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
                 <ListView
-                    Padding="0,0,0,24"
+                    Padding="0,0,0,8"
+                    ItemContainerStyle="{StaticResource CardListItemStyle}"
                     ItemsSource="{x:Bind ViewModel.Volumes, Mode=OneWay}"
                     SelectionMode="None"
                     Visibility="{x:Bind ViewModel.HasVolumes, Converter={StaticResource BoolToVis}, Mode=OneWay}">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="0,2" />
-                            <Setter Property="MinHeight" Value="0" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:VolumeItemViewModel">
                             <Border

@@ -17,6 +17,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -62,15 +63,6 @@
                 Content="{loc:Tr Key=ImagesPage.AllTags}"
                 IsChecked="{x:Bind ViewModel.PullAllTags, Mode=TwoWay}"
                 IsEnabled="{x:Bind ViewModel.PullAllTagsSupported, Mode=OneWay}" />
-            <CheckBox
-                VerticalAlignment="Center"
-                Content="{loc:Tr Key=ImagesPage.ShowIntermediate}"
-                IsChecked="{x:Bind ViewModel.ShowIntermediate, Mode=TwoWay}" />
-            <CheckBox
-                VerticalAlignment="Center"
-                Content="{loc:Tr Key=ImagesPage.ShowDigests}"
-                IsChecked="{x:Bind ViewModel.ShowDigests, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.DigestSupported, Mode=OneWay}" />
             <TextBlock
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionTextBlockStyle}"
@@ -87,7 +79,20 @@
             Severity="Error"
             Title="{loc:Tr Key=ImagesPage.ErrorInfoBar.Title}" />
 
-        <Grid Grid.Row="3">
+        <controls:WrapRow
+            Grid.Row="3"
+            LineSpacing="8"
+            Spacing="16">
+            <CheckBox
+                Content="{loc:Tr Key=ImagesPage.ShowIntermediate}"
+                IsChecked="{x:Bind ViewModel.ShowIntermediate, Mode=TwoWay}" />
+            <CheckBox
+                Content="{loc:Tr Key=ImagesPage.ShowDigests}"
+                IsChecked="{x:Bind ViewModel.ShowDigests, Mode=TwoWay}"
+                IsEnabled="{x:Bind ViewModel.DigestSupported, Mode=OneWay}" />
+        </controls:WrapRow>
+
+        <Grid Grid.Row="4">
             <controls:SkeletonGrid IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
             <Grid
                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
@@ -101,17 +106,11 @@
                 Text="{loc:Tr Key=ImagesPage.EmptyText.Text}"
                 Visibility="{x:Bind ViewModel.HasImages, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
             <ListView
-                Padding="0,0,0,24"
+                Padding="0,0,0,8"
+                ItemContainerStyle="{StaticResource CardListItemStyle}"
                 ItemsSource="{x:Bind ViewModel.Images, Mode=OneWay}"
                 SelectionMode="None"
                 Visibility="{x:Bind ViewModel.HasImages, Converter={StaticResource BoolToVis}, Mode=OneWay}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0,2" />
-                        <Setter Property="MinHeight" Value="0" />
-                    </Style>
-                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ImageItemViewModel">
                         <Border
@@ -138,11 +137,9 @@
                                     </StackPanel>
                                     <TextBlock
                                         Style="{StaticResource CaptionTextBlockStyle}"
-                                        FontFamily="Consolas"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         IsTextSelectionEnabled="True"
-                                        TextTrimming="CharacterEllipsis"
-                                        Text="{x:Bind Id}" />
+                                        TextTrimming="CharacterEllipsis"><Run FontFamily="Consolas" Text="{x:Bind Id}" /><Run Text=" · " /><Run Text="{x:Bind CreatedAt}" /></TextBlock>
                                     <TextBlock
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         FontFamily="Consolas"
@@ -151,10 +148,6 @@
                                         TextTrimming="CharacterEllipsis"
                                         Text="{x:Bind Digest}"
                                         Visibility="{x:Bind HasDigest, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Text="{x:Bind CreatedAt}" />
                                 </StackPanel>
                                 <StackPanel
                                     Grid.Column="1"

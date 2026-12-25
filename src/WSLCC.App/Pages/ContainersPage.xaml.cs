@@ -254,10 +254,26 @@ public sealed partial class ContainersPage : Page
 
     private async Task<ContainerCreateOptions?> ShowCreateDialogAsync()
     {
-        var nameBox = new TextBox { PlaceholderText = L.Get("ContainersPage.CreateNamePlaceholder") };
-        var imageBox = new TextBox { PlaceholderText = L.Get("ContainersPage.CreateImagePlaceholder") };
-        var portsBox = new TextBox { PlaceholderText = L.Get("ContainersPage.CreatePortsPlaceholder") };
-        var envBox = new TextBox { PlaceholderText = L.Get("ContainersPage.CreateEnvPlaceholder") };
+        var nameBox = new TextBox
+        {
+            PlaceholderText = L.Get("ContainersPage.CreateNamePlaceholder"),
+            Header = L.Get("ContainersPage.CreateNameHeader"),
+        };
+        var imageBox = new TextBox
+        {
+            PlaceholderText = L.Get("ContainersPage.CreateImagePlaceholder"),
+            Header = L.Get("ContainersPage.CreateImageHeader"),
+        };
+        var portsBox = new TextBox
+        {
+            PlaceholderText = L.Get("ContainersPage.CreatePortsPlaceholder"),
+            Header = L.Get("ContainersPage.CreatePortsHeader"),
+        };
+        var envBox = new TextBox
+        {
+            PlaceholderText = L.Get("ContainersPage.CreateEnvPlaceholder"),
+            Header = L.Get("ContainersPage.CreateEnvHeader"),
+        };
         var commandBox = new TextBox
         {
             PlaceholderText = L.Get("ContainersPage.CreateCommandPlaceholder"),
@@ -323,6 +339,8 @@ public sealed partial class ContainersPage : Page
         var advancedExpander = new Expander
         {
             Header = L.Get("ContainersPage.CreateAdvancedHeader"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = new ScrollViewer { MaxHeight = 360, Content = advancedPanel },
         };
 

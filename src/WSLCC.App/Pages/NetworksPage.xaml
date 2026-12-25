@@ -61,24 +61,19 @@
                     Visibility="{x:Bind ViewModel.HasNetworks, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
 
                 <ListView
-                    Padding="0,0,0,24"
+                    Padding="0,0,0,8"
+                    ItemContainerStyle="{StaticResource CardListItemStyle}"
                     ItemsSource="{x:Bind ViewModel.Networks, Mode=OneWay}"
                     SelectionMode="None"
                     Visibility="{x:Bind ViewModel.HasNetworks, Converter={StaticResource BoolToVis}, Mode=OneWay}">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="0,4" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:NetworkItemViewModel">
                             <Border
-                                Padding="14,10"
+                                Padding="16,12"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6">
+                                CornerRadius="8">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />

@@ -17,10 +17,10 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="2">
             <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=Onboarding.Title}" />
             <TextBlock
-                Style="{StaticResource BodyTextBlockStyle}"
+                Style="{StaticResource CaptionTextBlockStyle}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Text="{loc:Tr Key=Onboarding.Subtitle}"
                 TextWrapping="Wrap" />
@@ -122,9 +122,10 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <StackPanel Spacing="4">
-                            <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
-                            <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.VersionText, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.VersionText, Mode=OneWay}" />
+                        <!--  When all is done, the steps above already say this.  -->
+                        <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.HasPendingState, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" TextWrapping="Wrap" />
                             <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.DetailText, Mode=OneWay}" TextWrapping="Wrap" />
                             <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{x:Bind ViewModel.HealthText, Mode=OneWay}" TextWrapping="Wrap" />
                         </StackPanel>

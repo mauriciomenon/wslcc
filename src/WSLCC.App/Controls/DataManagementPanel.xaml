@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="WSLCC.App.Controls.DataManagementPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:WSLCC_App"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:WSLCC.App.ViewModels"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style TargetType="controls:SettingsCard">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <!--  A folder with its two buttons takes 500 px: a narrower card has no room for its text beside them, so they go below it.  -->
+        <x:Double x:Key="SettingsCardWrapThreshold">880</x:Double>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="{StaticResource CardSpacing}">
+        <InfoBar
+            IsClosable="True"
+            IsOpen="{x:Bind ViewModel.HasMessage, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.Message, Mode=OneWay}"
+            Severity="Informational"
+            Title="{loc:Tr Key=DataManagement.ResultTitle}"
+            Visibility="{x:Bind ViewModel.HasMessage, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+        <InfoBar
+            IsClosable="True"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error"
+            Title="{loc:Tr Key=Settings.ErrorInfoBar.Title}"
+            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+        <ProgressBar
+            IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+
+        <Grid
+            Padding="16"
+            ColumnSpacing="16"
+            Style="{StaticResource CardStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr Key=DataManagement.SessionData}" />
+                <TextBlock
+                    Style="{StaticResource SecondaryForegroundTextStyle}"
+                    Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    IsTextSelectionEnabled="True"
+                    Style="{StaticResource SecondaryForegroundTextStyle}"
+                    Text="{x:Bind ViewModel.StorageRoot, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+                <ItemsControl
+                    Margin="0,4,0,0"
+                    IsTabStop="False"
+                    ItemsSource="{x:Bind ViewModel.Sessions, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SessionStorageViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="{x:Bind Name}" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource SecondaryForegroundTextStyle}"
+                                    Text="{x:Bind SizeText}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <Button
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Command="{x:Bind ViewModel.RefreshCommand}"
+                Content="{loc:Tr Key=HomePage.RefreshButton.Content}" />
+        </Grid>
+
+        <TextBlock Style="{StaticResource CardGroupTitleStyle}" Text="{loc:Tr Key=DataManagement.BackupRestore}" />
+
+        <controls:SettingsCard Description="{loc:Tr Key=DataManagement.BackupHint}" Header="{loc:Tr Key=DataManagement.BackupPath}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox
+                    Width="280"
+                    PlaceholderText="{loc:Tr Key=DataManagement.BackupPathExample}"
+                    Text="{x:Bind ViewModel.BackupPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Click="BrowseBackup_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
+                <Button Command="{x:Bind ViewModel.BackupCommand}" Content="{loc:Tr Key=DataManagement.BackupButton}" />
+            </StackPanel>
+        </controls:SettingsCard>
+
+        <controls:SettingsCard Description="{loc:Tr Key=DataManagement.RestoreHint}" Header="{loc:Tr Key=DataManagement.RestorePath}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox
+                    Width="280"
+                    PlaceholderText="{loc:Tr Key=DataManagement.RestorePathHint}"
+                    Text="{x:Bind ViewModel.RestorePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Click="BrowseRestore_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
+                <Button
+                    Click="Restore_Click"
+                    Content="{loc:Tr Key=DataManagement.RestoreButton}"
+                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+            </StackPanel>
+        </controls:SettingsCard>
+
+        <TextBlock Style="{StaticResource CardGroupTitleStyle}" Text="{loc:Tr Key=DataManagement.Migrate}" />
+
+        <controls:SettingsCard Description="{loc:Tr Key=DataManagement.MigrateHint}" Header="{loc:Tr Key=DataManagement.MigratePath}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox
+                    Width="280"
+                    PlaceholderText="{loc:Tr Key=DataManagement.MigratePathHint}"
+                    Text="{x:Bind ViewModel.MigratePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Click="BrowseMigrate_Click" Content="{loc:Tr Key=Settings.BrowseButton}" />
+                <Button
+                    Click="Migrate_Click"
+                    Content="{loc:Tr Key=DataManagement.MigrateButton}"
+                    IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}" />
+            </StackPanel>
+        </controls:SettingsCard>
+
+        <TextBlock Style="{StaticResource CardGroupTitleStyle}" Text="{loc:Tr Key=Settings.DangerGroup}" />
+
+        <controls:SettingsCard Description="{x:Bind ViewModel.OrphanText, Mode=OneWay}" Header="{loc:Tr Key=DataManagement.CleanOrphans}">
+            <controls:SettingsCard.Resources>
+                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+            </controls:SettingsCard.Resources>
+            <Button
+                Click="CleanOrphans_Click"
+                Content="{loc:Tr Key=DataManagement.CleanButton}"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                IsEnabled="{x:Bind ViewModel.CanCleanOrphans, Mode=OneWay}" />
+        </controls:SettingsCard>
+    </StackPanel>
+</UserControl>

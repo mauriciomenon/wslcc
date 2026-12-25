@@ -89,6 +89,12 @@ public sealed partial class SettingsPage : Page
 
     private void OpenDatabase_Click(object sender, RoutedEventArgs e) => NavigateToSection(6);
 
+    private void OpenDataManagement_Click(object sender, RoutedEventArgs e)
+    {
+        NavigateToSection(SettingsViewModel.DataManagementSection);
+        _ = DataPanel.ViewModel.RefreshAsync();
+    }
+
     private async void BrowseStoragePath_Click(object sender, RoutedEventArgs e)
     {
         if (await FilePickers.FolderAsync() is { } path) ViewModel.StoragePath = path;

@@ -5,18 +5,28 @@ using WSLCC.App.ViewModels;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
-namespace WSLCC.App.Pages;
+namespace WSLCC.App.Controls;
 
-public sealed partial class DataManagementPage : Page
+/// <summary>The settings section with the data of the sessions. The page reads the data when it shows the section.</summary>
+public sealed partial class DataManagementPanel : UserControl
 {
-    public DataManagementViewModel ViewModel { get; }
+    public DataManagementViewModel ViewModel { get; } = new(WslcHost.Default);
 
-    public DataManagementPage()
+    public DataManagementPanel() => InitializeComponent();
+
+    private async void BrowseBackup_Click(object sender, RoutedEventArgs e)
     {
-        InitializeComponent();
-        ViewModel = new DataManagementViewModel(WslcHost.Default);
-        DataContext = ViewModel;
-        Loaded += async (_, _) => await ViewModel.RefreshAsync();
+        if (await FilePickers.FolderAsync() is { } path) ViewModel.BackupPath = path;
+    }
+
+    private async void BrowseRestore_Click(object sender, RoutedEventArgs e)
+    {
+        if (await FilePickers.FolderAsync() is { } path) ViewModel.RestorePath = path;
+    }
+
+    private async void BrowseMigrate_Click(object sender, RoutedEventArgs e)
+    {
+        if (await FilePickers.FolderAsync() is { } path) ViewModel.MigratePath = path;
     }
 
     private async void Restore_Click(object sender, RoutedEventArgs e)

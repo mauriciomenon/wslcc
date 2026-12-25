@@ -14,10 +14,14 @@ public sealed partial class WrapRow : Panel
 
     public double LineSpacing { get; set; }
 
+    /// <summary>With a value: every item gets the same width, at least this one, and the items of a full line fill it.</summary>
+    public double MinItemWidth { get; set; }
+
     protected override Size MeasureOverride(Size availableSize)
     {
+        var width = ItemWidth(availableSize.Width);
         foreach (var child in Children)
-            child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
+            child.Measure(new Size(width, double.PositiveInfinity));
 
         var lines = SplitLines(availableSize.Width);
         if (lines.Count == 0) return new Size(0, 0);
@@ -27,17 +31,26 @@ public sealed partial class WrapRow : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         double y = 0;
+        var stretched = MinItemWidth > 0 ? ItemWidth(finalSize.Width) : 0;
         foreach (var line in SplitLines(finalSize.Width))
         {
             double x = 0;
             foreach (var item in line.Items)
             {
-                item.Arrange(new Rect(x, y, item.DesiredSize.Width, line.Height));
-                x += item.DesiredSize.Width + Spacing;
+                var width = Math.Max(item.DesiredSize.Width, stretched);
+                item.Arrange(new Rect(x, y, width, line.Height));
+                x += width + Spacing;
             }
             y += line.Height + LineSpacing;
         }
         return finalSize;
+    }
+
+    private double ItemWidth(double available)
+    {
+        if (MinItemWidth <= 0 || !double.IsFinite(available)) return available;
+        var perLine = Math.Max(1, Math.Floor((available + Spacing) / (MinItemWidth + Spacing)));
+        return (available - Spacing * (perLine - 1)) / perLine;
     }
 
     private List<(List<UIElement> Items, double Width, double Height)> SplitLines(double available)
@@ -47,6 +60,7 @@ public sealed partial class WrapRow : Panel
         {
             if (child.Visibility == Visibility.Collapsed) continue;
             var size = child.DesiredSize;
+            if (MinItemWidth > 0 && double.IsFinite(available)) size.Width = ItemWidth(available);
             if (lines.Count > 0 && lines[^1].Width + Spacing + size.Width <= available + RoundingTolerance)
             {
                 var last = lines[^1];
