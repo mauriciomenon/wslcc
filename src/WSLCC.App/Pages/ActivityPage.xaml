@@ -13,14 +13,13 @@
     x:DataType="vm:ActivityViewModel">
 
     <Page.Resources>
-        <!--  The headers and the rows share these widths, so the columns stay aligned. The padding is the one of a ListViewItem.  -->
+        <!--  The headers and the rows share these widths, so the columns stay aligned.  -->
         <GridLength x:Key="TimeColumnWidth">150</GridLength>
         <GridLength x:Key="CategoryColumnWidth">80</GridLength>
-        <GridLength x:Key="ActionColumnWidth">110</GridLength>
+        <GridLength x:Key="ActionColumnWidth">104</GridLength>
         <GridLength x:Key="TextColumnWidth">*</GridLength>
         <GridLength x:Key="ResultColumnWidth">70</GridLength>
         <GridLength x:Key="DurationColumnWidth">80</GridLength>
-        <Thickness x:Key="HeaderPadding">16,0,12,0</Thickness>
     </Page.Resources>
 
     <Grid Padding="32,24,32,24" RowSpacing="16">
@@ -28,7 +27,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
@@ -61,24 +60,25 @@
             Style="{StaticResource SubtitleTextBlockStyle}"
             Text="{loc:Tr Key=Activity.AuditSectionTitle.Text}" />
 
-        <TextBlock
+        <!--  It grows with its rows up to a part of the page, and then scrolls: the second table stays in sight below it.  -->
+        <Grid
+            x:Name="AuditCard"
             Grid.Row="3"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            IsHitTestVisible="False"
-            Style="{StaticResource BodyTextBlockStyle}"
-            Text="{loc:Tr Key=Activity.AuditEmpty}"
-            Visibility="{x:Bind ViewModel.IsAuditEmpty, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
-
-        <Grid Grid.Row="3" RowSpacing="4">
+            Padding="0,8"
+            Style="{StaticResource CardStyle}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
+            <TextBlock
+                Padding="{StaticResource TableRowPadding}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{loc:Tr Key=Activity.AuditEmpty}"
+                Visibility="{x:Bind ViewModel.IsAuditEmpty, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
             <Grid
                 ColumnSpacing="16"
-                Padding="{StaticResource HeaderPadding}"
+                Padding="{StaticResource TableRowPadding}"
                 Visibility="{x:Bind ViewModel.HasAuditEntries, Converter={StaticResource BoolToVis}, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
@@ -93,15 +93,24 @@
                 <TextBlock Grid.Column="2" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Action}" />
                 <TextBlock Grid.Column="3" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Details}" />
                 <TextBlock Grid.Column="4" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Result}" />
-                <TextBlock Grid.Column="5" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Duration}" />
+                <TextBlock
+                    Grid.Column="5"
+                    HorizontalAlignment="Right"
+                    Style="{StaticResource SecondaryForegroundTextStyle}"
+                    Text="{loc:Tr Key=Column.Duration}" />
             </Grid>
-            <ListView
+            <Border
                 Grid.Row="1"
+                Style="{StaticResource DividerStyle}"
+                Visibility="{x:Bind ViewModel.HasAuditEntries, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
+            <ListView
+                Grid.Row="2"
+                ItemContainerStyle="{StaticResource TableRowStyle}"
                 ItemsSource="{x:Bind ViewModel.AuditEntries, Mode=OneWay}"
                 SelectionMode="None">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:AuditLogItemViewModel">
-                        <Grid ColumnSpacing="16" Padding="0,6">
+                        <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
                                 <ColumnDefinition Width="{StaticResource CategoryColumnWidth}" />
@@ -125,7 +134,7 @@
                                 Grid.Column="4"
                                 Style="{x:Bind ResultStyle}"
                                 Text="{x:Bind Result, Mode=OneWay}" />
-                            <TextBlock Grid.Column="5" Text="{x:Bind DurationText, Mode=OneWay}" />
+                            <TextBlock Grid.Column="5" HorizontalAlignment="Right" Text="{x:Bind DurationText, Mode=OneWay}" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
@@ -137,24 +146,24 @@
             Style="{StaticResource SubtitleTextBlockStyle}"
             Text="{loc:Tr Key=Activity.PullSectionTitle.Text}" />
 
-        <TextBlock
+        <Grid
             Grid.Row="5"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            IsHitTestVisible="False"
-            Style="{StaticResource BodyTextBlockStyle}"
-            Text="{loc:Tr Key=Activity.PullEmpty}"
-            Visibility="{x:Bind ViewModel.ArePullsEmpty, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
-
-        <Grid Grid.Row="5" RowSpacing="4">
+            Padding="0,8"
+            VerticalAlignment="Top"
+            Style="{StaticResource CardStyle}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
+            <TextBlock
+                Padding="{StaticResource TableRowPadding}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{loc:Tr Key=Activity.PullEmpty}"
+                Visibility="{x:Bind ViewModel.ArePullsEmpty, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
             <Grid
                 ColumnSpacing="16"
-                Padding="{StaticResource HeaderPadding}"
+                Padding="{StaticResource TableRowPadding}"
                 Visibility="{x:Bind ViewModel.HasPullEntries, Converter={StaticResource BoolToVis}, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
@@ -167,16 +176,18 @@
                 <TextBlock Grid.Column="2" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Result}" />
                 <TextBlock Grid.Column="3" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Error}" />
             </Grid>
-            <!--  The space below the page is in this list. Out of the page padding, it would go to the two lists and move the title between them.  -->
-            <ListView
+            <Border
                 Grid.Row="1"
-                Margin="0,0,0,-24"
-                Padding="0,0,0,24"
+                Style="{StaticResource DividerStyle}"
+                Visibility="{x:Bind ViewModel.HasPullEntries, Converter={StaticResource BoolToVis}, Mode=OneWay}" />
+            <ListView
+                Grid.Row="2"
+                ItemContainerStyle="{StaticResource TableRowStyle}"
                 ItemsSource="{x:Bind ViewModel.PullEntries, Mode=OneWay}"
                 SelectionMode="None">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:PullHistoryItemViewModel">
-                        <Grid ColumnSpacing="16" Padding="0,6">
+                        <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="{StaticResource TimeColumnWidth}" />
                                 <ColumnDefinition Width="{StaticResource TextColumnWidth}" />
@@ -184,12 +195,19 @@
                                 <ColumnDefinition Width="{StaticResource TextColumnWidth}" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText, Mode=OneWay}" />
-                            <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Text="{x:Bind ImageRef, Mode=OneWay}" />
+                            <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Text="{x:Bind ImageRef, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 Grid.Column="2"
                                 Style="{x:Bind StatusStyle}"
                                 Text="{x:Bind Status, Mode=OneWay}" />
-                            <TextBlock Grid.Column="3" IsTextSelectionEnabled="True" Text="{x:Bind Error, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                IsTextSelectionEnabled="True"
+                                MaxLines="2"
+                                Text="{x:Bind Error, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap"
+                                ToolTipService.ToolTip="{x:Bind Source.Error}" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>

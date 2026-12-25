@@ -25,19 +25,23 @@ public sealed record UsageRow(string Name, bool IsContainer, double CpuPercent, 
 /// <param name="Error">What could not be measured, and why. The rest is still there.</param>
 public sealed record UsageOverview(IReadOnlyList<UsageRow> Rows, VmMemory? Distros, VmMemory? Containers, string? Error);
 
-/// <summary>Reads the sizes that wslc stats writes: "186.8MiB".</summary>
+/// <summary>Reads the sizes that wslc writes: "186.8MiB" in stats, and "3.65GB", where a GB has 1000 MB, in the images.</summary>
 internal static class ByteSize
 {
-    private static readonly string[] Units = ["B", "KIB", "MIB", "GIB", "TIB"];
+    private static readonly string[] BinaryUnits = ["B", "KIB", "MIB", "GIB", "TIB"];
+    private static readonly string[] DecimalUnits = ["B", "KB", "MB", "GB", "TB"];
 
     public static long Parse(string text)
     {
         text = text.Trim();
         var digits = text.TakeWhile(c => char.IsAsciiDigit(c) || c == '.').Count();
-        var power = Array.IndexOf(Units, text[digits..].Trim().ToUpperInvariant());
+        var unit = text[digits..].Trim().ToUpperInvariant();
+        var step = 1024;
+        var power = Array.IndexOf(BinaryUnits, unit);
+        if (power < 0) (step, power) = (1000, Array.IndexOf(DecimalUnits, unit));
         // A size that does not fit is not a size: the conversion would make it the largest number there is.
         return power >= 0 && double.TryParse(text[..digits], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
-            && value * Math.Pow(1024, power) is var bytes and < long.MaxValue
+            && value * Math.Pow(step, power) is var bytes and < long.MaxValue
             ? (long)bytes
             : 0;
     }

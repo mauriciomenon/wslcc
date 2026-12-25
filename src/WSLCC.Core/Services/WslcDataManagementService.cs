@@ -10,11 +10,8 @@ public sealed record WslcDataInventory(
     long TotalBytes,
     IReadOnlyList<string> Orphans)
 {
-    public string TotalText => FormatBytes(TotalBytes);
-
-    /// <param name="format">A number format of .NET: "0.#" has at most one decimal.</param>
     /// <param name="culture">Null: the one of the current thread.</param>
-    public static string FormatBytes(long bytes, string format = "0.##", IFormatProvider? culture = null)
+    public static string FormatBytes(long bytes, IFormatProvider? culture = null)
     {
         if (bytes <= 0) return "0 B";
         string[] units = ["B", "KB", "MB", "GB", "TB"];
@@ -25,7 +22,7 @@ public sealed record WslcDataInventory(
             value /= 1024;
             index++;
         }
-        return $"{value.ToString(format, culture)} {units[index]}";
+        return $"{value.ToString("0.0", culture)} {units[index]}";
     }
 }
 

@@ -119,6 +119,7 @@ internal static class UsageTests
         Check.Equal(195873996L, ByteSize.Parse("186.8MiB "), "MiB");
         Check.Equal(2L * 1024 * 1024 * 1024, ByteSize.Parse("2GiB"), "GiB");
         Check.Equal(512L, ByteSize.Parse("512B"), "bytes");
+        Check.Equal(3650000000L, ByteSize.Parse("3.65GB"), "GB of an image");
         Check.Equal(0L, ByteSize.Parse("-"), "no size");
     }
 

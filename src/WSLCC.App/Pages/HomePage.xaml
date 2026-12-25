@@ -332,6 +332,7 @@ Glyph="&#xEB9F;" />
                                 <ColumnDefinition Width="90" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Usage.Running}" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Type}" />
                             <TextBlock Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaCpuCaption.Text}" />
                             <TextBlock
                                 Grid.Column="3"

@@ -58,7 +58,7 @@ public sealed partial class ImageItemViewModel : ObservableObject
 
     public string Id => Source.Id;
 
-    public string Size => Source.Size;
+    public string Size => Source.SizeBytes > 0 ? UsageText.Memory(Source.SizeBytes) : Source.Size;
 
     public string CreatedAt => string.IsNullOrEmpty(Source.DisplayCreated) ? "-" : WslcPhrase.Translate(Source.DisplayCreated);
 
@@ -103,7 +103,10 @@ public sealed partial class ContainerItemViewModel : ObservableObject
         get
         {
             if (_stats is null) return L.Get("ContainersPage.NoResourceData");
-            return L.GetFormat("ContainersPage.ResourceFormat", _stats.CpuPerc, _stats.MemUsage, _stats.MemPerc);
+            return L.GetFormat(
+                "ContainersPage.ResourceFormat", UsageText.Cpu(_stats.CpuPercent),
+                $"{UsageText.Memory(_stats.MemoryBytes)} / {UsageText.Memory(_stats.MemoryLimitBytes)}",
+                UsageText.Cpu(_stats.MemoryPercent));
         }
     }
 

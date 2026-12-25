@@ -22,9 +22,9 @@ public sealed class EventItemViewModel
 
     public string TimeText { get; }
 
-    public string Type => _source.Type;
+    public string Type => WordText.Of(_source.Type);
 
-    public string Action => _source.Action;
+    public string Action => WordText.Of(_source.Action);
 
     public string Subject { get; }
 
@@ -236,7 +236,7 @@ public partial class EventsViewModel : ObservableObject
     {
         var filters = new List<WslcEventFilter>();
         var type = FilterTypeText?.Trim();
-        if (!string.IsNullOrEmpty(type)) filters.Add(new WslcEventFilter("type", [type]));
+        if (!string.IsNullOrEmpty(type)) filters.Add(new WslcEventFilter("type", [WordText.ToEventType(type)]));
         var container = FilterContainerText?.Trim();
         if (!string.IsNullOrEmpty(container)) filters.Add(new WslcEventFilter("container", [container]));
 

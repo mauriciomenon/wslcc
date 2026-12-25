@@ -11,7 +11,7 @@ public sealed class SessionStorageViewModel
     public SessionStorageViewModel(WslcSessionStorage storage)
     {
         Name = storage.SessionName;
-        SizeText = WslcDataInventory.FormatBytes(storage.SizeBytes);
+        SizeText = UsageText.Memory(storage.SizeBytes);
     }
 
     public string Name { get; }
@@ -125,7 +125,7 @@ public partial class DataManagementViewModel : ObservableObject
 
             SummaryText = inventory.Sessions.Count == 0
                 ? L.Get("DataManagement.NoSessionData")
-                : L.GetFormat("DataManagement.Summary", inventory.Sessions.Count, inventory.TotalText);
+                : L.GetFormat("DataManagement.Summary", inventory.Sessions.Count, UsageText.Memory(inventory.TotalBytes));
 
             HasOrphans = inventory.Orphans.Count > 0;
             OrphanText = inventory.Orphans.Count == 0

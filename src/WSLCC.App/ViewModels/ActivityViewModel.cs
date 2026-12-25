@@ -26,6 +26,8 @@ internal static class ResultText
 
 public sealed partial class AuditLogItemViewModel : ObservableObject
 {
+    private const int MillisecondsPerSecond = 1000;
+
     public AuditLogEntry Source { get; }
 
     public AuditLogItemViewModel(AuditLogEntry source) => Source = source;
@@ -35,17 +37,23 @@ public sealed partial class AuditLogItemViewModel : ObservableObject
 
     public string TimeText => WslcTimestamp.ToDisplay(Source.Timestamp);
 
-    public string Category => Source.Category;
+    public string Category => WordText.Of(Source.Category);
 
-    public string Action => Source.Action;
+    public string Action => WordText.Of(Source.Action);
 
-    public string Detail => Source.Detail ?? string.Empty;
+    // A prune has no name to tell: its detail is the word "unused".
+    public string Detail => Source.Action == "prune" ? WordText.Of(Source.Detail ?? string.Empty) : Source.Detail ?? string.Empty;
 
     public string Result => ResultText.Of(Source.Result);
 
     public Style? ResultStyle => ResultText.StyleOf(Source.Result);
 
-    public string DurationText => Source.DurationMs is { } duration ? $"{duration} ms" : string.Empty;
+    public string DurationText => Source.DurationMs switch
+    {
+        null => string.Empty,
+        >= MillisecondsPerSecond => L.GetFormat("Activity.Seconds", Source.DurationMs / (double)MillisecondsPerSecond),
+        _ => L.GetFormat("Activity.Milliseconds", Source.DurationMs),
+    };
 }
 
 public sealed partial class PullHistoryItemViewModel : ObservableObject

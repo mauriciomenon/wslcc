@@ -1,4 +1,3 @@
-using System.Globalization;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 
@@ -96,16 +95,13 @@ public sealed class WslcUsageService : IWslcUsageService
             {
                 var stats = await _containers.GetStatsAsync(ct).ConfigureAwait(false);
                 return new Part(
-                    [.. stats.Values.Select(stat => new UsageRow(stat.Name, true, ParsePercent(stat.CpuPerc), ByteSize.Parse(stat.MemUsage.Split('/')[0])))],
+                    [.. stats.Values.Select(stat => new UsageRow(stat.Name, true, stat.CpuPercent, stat.MemoryBytes))],
                     null);
             }, ct),
             GuardAsync(async () => new Part([], LinuxProcessSampler.ParseMemory(await WithinAsync(limited => _runner.RunAsync(
                 ["system", "session", "run", "cat", "/proc/meminfo"], ct: limited), ct).ConfigureAwait(false))), ct)).ConfigureAwait(false);
         return new Part(parts[0].Rows, parts[1].Vm, JoinErrors(parts[0].Error, parts[1].Error));
     }
-
-    private static double ParsePercent(string text)
-        => double.TryParse(text.TrimEnd('%'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : 0;
 
     public async Task<LinuxUsage> GetContainerUsageAsync(string nameOrId, CancellationToken ct = default)
     {
