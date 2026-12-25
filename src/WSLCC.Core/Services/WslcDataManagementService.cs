@@ -154,11 +154,12 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             if (LinkBelow(targetSessions, files) is { } inner)
                 return Refused(CoreText.Get("Data.TargetReparse"), inner);
 
-            await CopyWithSettingsAsync(files, _settingsFile.FilePath, target, target, file => progress?.Report(IsSettings(file)
+            var left = await CopyWithSettingsAsync(files, _settingsFile.FilePath, target, target, file => progress?.Report(IsSettings(file)
                 ? CoreText.Get("Data.UpdatingStoragePath")
                 : CoreText.Get("Data.CopyingSession", file.Name, WslcDataInventory.FormatBytes(file.Length))), ct).ConfigureAwait(false);
 
             details.AddRange(files.Select(file => CoreText.Get("Data.Copied", file.Name, WslcDataInventory.FormatBytes(file.Length))));
+            details.AddRange(OldCopiesLeft(left));
             details.Add(CoreText.Get("Data.StoragePathUpdated", target));
             // wslc writes the full path of a volume disk into the session (WSLCVhdVolume.cpp): a copy would never be used.
             details.Add(hasVolumes
@@ -220,18 +221,20 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             var restored = files.Select(file => file.Name).Distinct().ToList();
             var hasVolumes = files.Count > restored.Count;
             Action<FileCopy> report = file => progress?.Report(CoreText.Get("Data.Restoring", file.Name));
+            IReadOnlyList<string> left;
             if (File.Exists(settings.FilePath))
             {
-                await CopyWithSettingsAsync(files, settings.FilePath, storagePath, targetSessions, report, ct).ConfigureAwait(false);
+                left = await CopyWithSettingsAsync(files, settings.FilePath, storagePath, targetSessions, report, ct).ConfigureAwait(false);
                 restored.Add(WslcSettingsFileService.FileName);
             }
             else
             {
                 EnsureFreeSpace(targetSessions, files);
-                await ReplaceFilesAsync(files, report, ct).ConfigureAwait(false);
+                left = await ReplaceFilesAsync(files, report, ct).ConfigureAwait(false);
             }
 
             details.AddRange(restored.Select(name => CoreText.Get("Data.Restored", name)));
+            details.AddRange(OldCopiesLeft(left));
             var oldRoot = RootOf(settings);
             if (hasVolumes && !string.Equals(oldRoot, root, StringComparison.OrdinalIgnoreCase))
                 details.Add(CoreText.Get("Data.VolumesKeepPath", WslcStorageLocations.SessionsDirectory(oldRoot)));
@@ -330,7 +333,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         => files.Select(file => WslcPathDiagnostics.FindReparsePoint(file.Target, targetSessions)).FirstOrDefault(link => link is not null);
 
     // The new settings.yaml is written beside the real one before any disk is copied, and takes its place with the disks.
-    private async Task CopyWithSettingsAsync(
+    private async Task<IReadOnlyList<string>> CopyWithSettingsAsync(
         List<FileCopy> files, string settingsSource, string? storagePath, string targetDirectory, Action<FileCopy> onStart, CancellationToken ct)
     {
         EnsureFreeSpace(targetDirectory, files);
@@ -340,7 +343,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             Directory.CreateDirectory(Path.GetDirectoryName(staged.FilePath)!);
             if (File.Exists(settingsSource)) File.Copy(settingsSource, staged.FilePath, overwrite: true);
             staged.Write(staged.Read() with { StoragePath = storagePath });
-            await ReplaceFilesAsync(
+            return await ReplaceFilesAsync(
                 [.. files, CopyOf(WslcSettingsFileService.FileName, staged.FilePath, _settingsFile.FilePath)], onStart, ct).ConfigureAwait(false);
         }
         finally
@@ -363,7 +366,9 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     /// Each old file waits under another name until the last copy is in its place: an operation that stops halfway
     /// puts the old files back and removes what it created.
     /// </summary>
-    internal static async Task ReplaceFilesAsync(IReadOnlyList<FileCopy> files, Action<FileCopy> onStart, CancellationToken ct)
+    /// <returns>The old files that were not removed after the exchange: they still take their space on the disk.</returns>
+    internal static async Task<IReadOnlyList<string>> ReplaceFilesAsync(
+        IReadOnlyList<FileCopy> files, Action<FileCopy> onStart, CancellationToken ct)
     {
         foreach (var file in files) EnsureNotInUse(file);
 
@@ -404,8 +409,14 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             throw;
         }
 
-        foreach (var file in moved) WslcStorageLocations.DeleteIncomplete(file.Replaced);
+        // Of every file, not only of the ones that waited now: after a power cut, an old file still has its other name
+        // from an exchange that never ended.
+        foreach (var file in files) WslcStorageLocations.DeleteIncomplete(file.Replaced);
+        return [.. files.Select(file => file.Replaced).Where(File.Exists)];
     }
+
+    private static IEnumerable<string> OldCopiesLeft(IReadOnlyList<string> left)
+        => left.Select(path => CoreText.Get("Data.OldCopyLeft", path));
 
     private static bool TryPutBack(FileCopy file)
     {

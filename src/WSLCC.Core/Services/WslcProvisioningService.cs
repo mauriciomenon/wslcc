@@ -291,6 +291,16 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     // The program did not run to its end (refused prompt, timeout, no start): the next attempt would only open another prompt.
     private static bool EndsChain(ElevatedResult result) => result.Failure != ElevatedFailure.None;
 
+    // Null when the installer failed. With 3010 it did its work and Windows asks for a restart: the next attempt of the
+    // chain would install the same thing again.
+    private static ProvisioningResult? Finished(ElevatedResult result, string done)
+        => result.ExitCode switch
+        {
+            0 => new ProvisioningResult(true, done, false),
+            RebootRequiredExitCode => new ProvisioningResult(true, $"{done} {CoreText.Get("Provision.UninstalledRestart")}", true),
+            _ => null,
+        };
+
     public async Task<ProvisioningResult> InstallAsync(
         bool enableComponents, IProgress<string>? progress = null, CancellationToken ct = default)
     {
@@ -306,15 +316,13 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         var result = await RunInstallerAsync(_elevated.RunAsync(
             SystemPrograms.Wsl, ["--install", "--no-distribution", "--no-launch"], ct)).ConfigureAwait(false);
 
-        if (result.Success)
-            return new ProvisioningResult(true, CoreText.Get("Provision.Installed"), false);
+        if (Finished(result, CoreText.Get("Provision.Installed")) is { } installed) return installed;
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         progress?.Report(CoreText.Get("Provision.InstallRetryWeb"));
         var webRetry = await RunInstallerAsync(_elevated.RunAsync(
             SystemPrograms.Wsl, ["--install", "--no-distribution", "--no-launch", "--web-download"], ct)).ConfigureAwait(false);
-        if (webRetry.Success)
-            return new ProvisioningResult(true, CoreText.Get("Provision.InstalledWeb"), false);
+        if (Finished(webRetry, CoreText.Get("Provision.InstalledWeb")) is { } installedFromWeb) return installedFromWeb;
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
         progress?.Report(CoreText.Get("Provision.InstallMsiFallback"));
@@ -390,15 +398,13 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
     {
         progress?.Report(CoreText.Get("Provision.Updating"));
         var result = await RunInstallerAsync(_elevated.RunAsync(SystemPrograms.Wsl, ["--update"], ct)).ConfigureAwait(false);
-        if (result.Success)
-            return new ProvisioningResult(true, CoreText.Get("Provision.Updated"), false);
+        if (Finished(result, CoreText.Get("Provision.Updated")) is { } updated) return updated;
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         progress?.Report(CoreText.Get("Provision.UpdateRetryWeb"));
         var webRetry = await RunInstallerAsync(
             _elevated.RunAsync(SystemPrograms.Wsl, ["--update", "--web-download"], ct)).ConfigureAwait(false);
-        if (webRetry.Success)
-            return new ProvisioningResult(true, CoreText.Get("Provision.UpdatedWeb"), false);
+        if (Finished(webRetry, CoreText.Get("Provision.UpdatedWeb")) is { } updatedFromWeb) return updatedFromWeb;
         if (EndsChain(webRetry)) return new ProvisioningResult(false, webRetry.Output, false);
 
         progress?.Report(CoreText.Get("Provision.UpdateMsiFallback"));
@@ -428,8 +434,9 @@ public sealed partial class WslcProvisioningService : IWslcProvisioningService
         if (EndsChain(result)) return new ProvisioningResult(false, result.Output, false);
 
         var detail = string.Empty;
-        var reboot = false;
-        if (!result.Success)
+        // wsl --uninstall that asks for a restart has removed the package: msiexec is not asked a second time.
+        var reboot = result.ExitCode == RebootRequiredExitCode;
+        if (!result.Success && !reboot)
         {
             // MSI 安装的 WSL 没有 wsl --uninstall 路径，按注册表卸载项走 msiexec。
             progress?.Report(CoreText.Get("Provision.UninstallMsiFallback"));

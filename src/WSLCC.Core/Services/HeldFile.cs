@@ -18,6 +18,9 @@ internal static class HeldFile
     // Tests shorten it: some of them hold a file for as long as the operation takes.
     internal static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(2);
 
+    // Tests put here what another program does in the meantime, so that none of them waits for a clock.
+    internal static Action Wait { get; set; } = () => Thread.Sleep(Pause);
+
     /// <summary>Puts a complete file in the place of the target, which may exist.</summary>
     public static void Replace(string source, string target)
         => Retry(() =>
@@ -37,7 +40,7 @@ internal static class HeldFile
             }
             catch (Exception ex) when (clock.Elapsed < Patience && MayBeHeld(ex))
             {
-                Thread.Sleep(Pause);
+                Wait();
             }
         }
     }

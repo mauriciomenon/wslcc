@@ -66,6 +66,9 @@ public sealed class WslDistroService : IWslDistroService
     // Tests answer for the registry of this machine: name and path of the disk of each distribution.
     internal Func<IReadOnlyDictionary<string, string>> ReadDisks { get; init; } = ReadDisksFromRegistry;
 
+    // A distribution that does not answer must not hold the page that asks.
+    internal TimeSpan UsageLimit { get; init; } = LinuxProcessSampler.Limit;
+
     public WslDistroService(WslcRunner wsl, IWslcAuditService audit)
     {
         _wsl = wsl;
@@ -159,8 +162,8 @@ public sealed class WslDistroService : IWslDistroService
         => ExecuteAsync("unregister", name, () => _wsl.RunAsync(["--unregister", name], ct: ct));
 
     public async Task<LinuxUsage> GetUsageAsync(string name, CancellationToken ct = default)
-        => LinuxProcessSampler.Parse(await _wsl.RunAsync(
-            ["--distribution", name, "--exec", .. LinuxProcessSampler.Command], ct: ct).ConfigureAwait(false));
+        => LinuxProcessSampler.Parse(await WithinAsync(UsageLimit, "Usage.TimedOut", limited => _wsl.RunAsync(
+            ["--distribution", name, "--exec", .. LinuxProcessSampler.Command], ct: limited), ct).ConfigureAwait(false));
 
     private Task ExecuteAsync(string action, string name, Func<Task> operation)
         => AuditedAsync(_audit, "wsl", action, name, operation);

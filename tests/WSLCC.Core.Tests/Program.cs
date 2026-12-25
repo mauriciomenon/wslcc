@@ -9,6 +9,10 @@ using WSLCC.Data;
 // but they start the WSL container session when it is stopped). CI has no wslc and never passes --live.
 const string LiveSwitch = "--live";
 
+// With --live-distro the run adds one test that installs a small distribution of WSL under a name of its own, uses every
+// operation of the WSL page on it and removes it. It downloads from Microsoft and takes some minutes.
+const string LiveDistroSwitch = "--live-distro";
+
 if (args.Contains(ProcessTests.HoldSwitch)) return ProcessTests.HoldHandles();
 
 // Several tests hold a file for as long as the operation takes: it must give up soon.
@@ -63,6 +67,9 @@ if (args.Contains(LiveSwitch))
     tests.Add(("live: the logs of a missing container throw", LiveTests.LogsOfMissingContainerThrow));
     tests.Add(("live: what runs now is measured, and nothing is started", LiveTests.MeasuresWhatRuns));
 }
+
+if (args.Contains(LiveDistroSwitch))
+    tests.Add(("live: a distribution is installed, measured, stopped, exported, imported, compacted and removed", LiveTests.DistroLifecycle));
 
 var failed = 0;
 foreach (var (name, run) in tests)
@@ -592,6 +599,86 @@ internal static class LiveTests
         Check.True(overview.Rows.All(row => row.MemoryBytes > 0), "everything that runs uses memory");
         var after = distros.ListAsync().GetAwaiter().GetResult();
         Check.Equal(string.Join(',', before.Select(d => d.State)), string.Join(',', after.Select(d => d.State)), "states after the measure");
+    }
+
+    // Names that no distribution of a person has. The test removes these two and no other.
+    private const string TestDistro = "wslcc-test-distro";
+    private const string TestDistroCopy = "wslcc-test-distro-copy";
+
+    // In the list of Microsoft itself, under a name without a version: a download of 59 MB in December 2026.
+    private const string SmallDistro = "openSUSE-Tumbleweed";
+
+    // A download that hangs must not hold the run. This is a cap, not what the operations should take.
+    private static readonly TimeSpan LifecycleCap = TimeSpan.FromMinutes(15);
+
+    public static void DistroLifecycle()
+    {
+        var distros = new WslDistroService(new WslcRunner(SystemPrograms.Wsl), new UsageTests.RecordingAudit());
+        using var cap = new CancellationTokenSource(LifecycleCap);
+        var before = List();
+        foreach (var name in new[] { TestDistro, TestDistroCopy })
+            Check.True(!before.Any(distro => distro.Name == name), $"a distribution named {name} is there: remove it by hand first");
+
+        var folder = Directory.CreateTempSubdirectory("wslcc-live-distro-").FullName;
+        try
+        {
+            var online = distros.ListOnlineAsync(cap.Token).GetAwaiter().GetResult();
+            var small = online.FirstOrDefault(distro => distro.Name.Equals(SmallDistro, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"no {SmallDistro} among: {string.Join(", ", online.Select(distro => distro.Name))}");
+            Step($"install {small.Name}", distros.InstallAsync(small.Name, TestDistro, ct: cap.Token));
+            var installed = Find(TestDistro);
+            Check.True(installed is { Version: 2, DiskBytes: > 0 }, $"the installed distribution: {installed}");
+
+            // The measure starts a stopped distribution, as the page says.
+            var usage = distros.GetUsageAsync(TestDistro, cap.Token).GetAwaiter().GetResult();
+            Console.WriteLine($"      {usage.Processes.Count} processes, {WslcDataInventory.FormatBytes(usage.MemoryBytes)}, virtual machine {usage.Vm}");
+            Check.True(usage.Processes.Count > 0 && usage.Vm.TotalBytes > 0, "processes and memory of the virtual machine");
+            Check.Equal("Running", Find(TestDistro).State, "state after the measure");
+
+            Step("terminate", distros.TerminateAsync(TestDistro, cap.Token));
+            Check.Equal("Stopped", Find(TestDistro).State, "state after terminate");
+
+            var copy = Path.Combine(folder, "export.tar");
+            Step("export", distros.ExportAsync(TestDistro, copy, ct: cap.Token));
+            Check.True(new FileInfo(copy).Length > 0, "the exported file has content");
+            Step("import", distros.ImportAsync(TestDistroCopy, Path.Combine(folder, "copy"), copy, ct: cap.Token));
+            Check.True(Find(TestDistroCopy) is { Version: 2, DiskBytes: > 0 }, "the imported distribution has a disk");
+            Step("compact", distros.CompactAsync(TestDistro, ct: cap.Token));
+
+            // Only with the one that is the default at this moment: nothing changes for the person.
+            if (List().FirstOrDefault(distro => distro.IsDefault) is { } current)
+                Step($"set-default {current.Name}", distros.SetDefaultAsync(current.Name, cap.Token));
+        }
+        finally
+        {
+            // Without the cap: what the test installed goes away also when the cap ended the test.
+            foreach (var name in new[] { TestDistroCopy, TestDistro })
+            {
+                if (List().Any(distro => distro.Name == name)) Step($"unregister {name}", distros.UnregisterAsync(name));
+            }
+
+            Directory.Delete(folder, recursive: true);
+        }
+
+        var after = List();
+        Check.Equal(Describe(before), Describe(after), "the distributions of before, with the same default");
+        Console.WriteLine($"      states before: {States(before)}; after: {States(after)}");
+
+        IReadOnlyList<WslDistro> List() => distros.ListAsync().GetAwaiter().GetResult();
+
+        WslDistro Find(string name) => List().Single(distro => distro.Name == name);
+
+        static string Describe(IEnumerable<WslDistro> list)
+            => string.Join(',', list.Select(distro => distro.IsDefault ? $"{distro.Name}*" : distro.Name).Order(StringComparer.Ordinal));
+
+        static string States(IEnumerable<WslDistro> list) => string.Join(',', list.Select(distro => $"{distro.Name}={distro.State}"));
+
+        static void Step(string name, Task operation)
+        {
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            operation.GetAwaiter().GetResult();
+            Console.WriteLine($"      {name}: {started.Elapsed.TotalSeconds:F1} s");
+        }
     }
 
     private static WslcEventService CreateService()

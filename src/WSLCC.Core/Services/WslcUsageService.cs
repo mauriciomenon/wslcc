@@ -33,6 +33,12 @@ public sealed class WslcUsageService : IWslcUsageService
         _distros = distros;
     }
 
+    // For each question to wsl.exe or wslc.exe: one that does not answer must not hold the page that asks.
+    internal TimeSpan Limit { get; init; } = LinuxProcessSampler.Limit;
+
+    private Task<T> WithinAsync<T>(Func<CancellationToken, Task<T>> ask, CancellationToken ct)
+        => ServiceSupport.WithinAsync(Limit, "Usage.TimedOut", ask, ct);
+
     private sealed record Part(IReadOnlyList<UsageRow> Rows, VmMemory? Vm, string? Error = null);
 
     public async Task<UsageOverview> GetOverviewAsync(CancellationToken ct = default)
@@ -68,7 +74,7 @@ public sealed class WslcUsageService : IWslcUsageService
     private async Task<Part> MeasureDistrosAsync(CancellationToken ct)
     {
         // WSL 1 has no virtual machine: its processes are processes of Windows.
-        var running = (await _distros.ListAsync(ct).ConfigureAwait(false)).Where(distro => distro.IsRunning && distro.Version > 1).ToList();
+        var running = (await WithinAsync(_distros.ListAsync, ct).ConfigureAwait(false)).Where(distro => distro.IsRunning && distro.Version > 1).ToList();
         // Each one on its own: a distribution that does not answer must not hide the others.
         var parts = await Task.WhenAll(running.Select(distro => GuardAsync(async () =>
         {
@@ -83,7 +89,7 @@ public sealed class WslcUsageService : IWslcUsageService
 
     private async Task<Part> MeasureContainersAsync(CancellationToken ct)
     {
-        if ((await _system.ListSessionsAsync(ct).ConfigureAwait(false)).Count == 0) return new Part([], null);
+        if ((await WithinAsync(_system.ListSessionsAsync, ct).ConfigureAwait(false)).Count == 0) return new Part([], null);
         // Each question on its own: the containers count without the memory of their virtual machine, and it without them.
         var parts = await Task.WhenAll(
             GuardAsync(async () =>
@@ -93,8 +99,8 @@ public sealed class WslcUsageService : IWslcUsageService
                     [.. stats.Values.Select(stat => new UsageRow(stat.Name, true, ParsePercent(stat.CpuPerc), ByteSize.Parse(stat.MemUsage.Split('/')[0])))],
                     null);
             }, ct),
-            GuardAsync(async () => new Part([], LinuxProcessSampler.ParseMemory(await _runner.RunAsync(
-                ["system", "session", "run", "cat", "/proc/meminfo"], ct: ct).ConfigureAwait(false))), ct)).ConfigureAwait(false);
+            GuardAsync(async () => new Part([], LinuxProcessSampler.ParseMemory(await WithinAsync(limited => _runner.RunAsync(
+                ["system", "session", "run", "cat", "/proc/meminfo"], ct: limited), ct).ConfigureAwait(false))), ct)).ConfigureAwait(false);
         return new Part(parts[0].Rows, parts[1].Vm, JoinErrors(parts[0].Error, parts[1].Error));
     }
 
@@ -105,8 +111,8 @@ public sealed class WslcUsageService : IWslcUsageService
     {
         try
         {
-            return LinuxProcessSampler.Parse(await _runner.RunAsync(
-                ["exec", nameOrId, .. LinuxProcessSampler.Command], ct: ct).ConfigureAwait(false));
+            return LinuxProcessSampler.Parse(await WithinAsync(limited => _runner.RunAsync(
+                ["exec", nameOrId, .. LinuxProcessSampler.Command], ct: limited), ct).ConfigureAwait(false));
         }
         catch (WslcCliException ex) when (IsShellMissing(ex.Message))
         {

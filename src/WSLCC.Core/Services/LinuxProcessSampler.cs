@@ -31,6 +31,10 @@ internal static class LinuxProcessSampler
 
     public static readonly IReadOnlyList<string> Command = ["sh", "-c", Script];
 
+    // The script sleeps for one second between its samples. The rest is for a system that is busy, not for one that
+    // does not answer.
+    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
     private sealed record Entry(string Name, string StartedAt, long Ticks, long MemoryBytes);
 
     /// <exception cref="InvalidDataException">The text is not the output of <see cref="Command"/>.</exception>
@@ -61,7 +65,7 @@ internal static class LinuxProcessSampler
     {
         var values = meminfo.Split('\n')
             .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length >= 2 && long.TryParse(parts[1], out _))
+            .Where(parts => parts.Length >= 2 && long.TryParse(parts[1], out var kilobytes) && kilobytes is >= 0 and <= long.MaxValue / 1024)
             .ToLookup(parts => parts[0], parts => long.Parse(parts[1], CultureInfo.InvariantCulture) * 1024);
         if (!values.Contains("MemTotal:") || !values.Contains("MemAvailable:")) throw Unreadable();
         var total = values["MemTotal:"].First();
@@ -87,6 +91,8 @@ internal static class LinuxProcessSampler
                 || !long.TryParse(fields[SystemTicks], out var system)
                 || !long.TryParse(fields[ResidentPages], out var pages))
                 continue;
+            // The text comes from inside a container, which may print anything: numbers that no kernel gives are no process.
+            if (user < 0 || system < 0 || pages < 0 || user > long.MaxValue - system || pages > long.MaxValue / PageSize) continue;
             processes[pid] = new Entry(line[(open + 1)..close], fields[StartedAt], user + system, pages * PageSize);
         }
         return (uptime, processes);

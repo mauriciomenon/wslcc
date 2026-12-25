@@ -457,8 +457,6 @@ public sealed class WslcComposeService : IWslcComposeService
         try
         {
             await _containers.StartAsync(containerName, ct).ConfigureAwait(false);
-            progress?.Report(CoreText.Get("Compose.Started", index, total, containerName));
-            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -467,6 +465,10 @@ public sealed class WslcComposeService : IWslcComposeService
                 : CoreText.Get("Compose.StartFailed", index, total, containerName, ex.Message));
             return false;
         }
+
+        // Outside the try: an error of whoever receives the line is not a container that did not start.
+        progress?.Report(CoreText.Get("Compose.Started", index, total, containerName));
+        return true;
     }
 
     public async Task<IReadOnlyList<string>> RestartProjectAsync(

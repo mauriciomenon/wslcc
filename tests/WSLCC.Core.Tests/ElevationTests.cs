@@ -35,6 +35,8 @@ internal static class ElevationTests
         ("provisioning: a refused prompt opens no second prompt", RefusedPromptEndsTheChain),
         ("provisioning: a program that did not start opens no second prompt", FailedStartEndsTheChain),
         ("provisioning: an uninstall that needs a restart says so", UninstallAsksForRestart),
+        ("provisioning: an installer that asks for a restart has done its work", RestartAfterInstallIsDone),
+        ("provisioning: wsl --uninstall that asks for a restart is not sent to msiexec", RestartAfterUninstallIsDone),
         ("provisioning: only Microsoft Corporation itself is accepted as the signer", SignerNameIsWhole),
         ("provisioning: the installer runs only for a file signed by Microsoft", InstallsOnlySignedFile),
         ("provisioning: the stage of each combination of probes", StageOfEachCombination),
@@ -174,6 +176,41 @@ internal static class ElevationTests
 
         var failed = Service(new Answers(_ => 1603)).UninstallAsync(removeData: false).GetAwaiter().GetResult();
         Check.True(!failed.Success && failed.Message.Contains("1603"), $"message: {failed.Message}");
+    }
+
+    private static void RestartAfterUninstallIsDone()
+    {
+        // 3010 from wsl.exe itself: the package is gone, and msiexec would only say that there is nothing to remove.
+        var programs = new List<string>();
+        var elevated = new Answers(program =>
+        {
+            programs.Add(Path.GetFileName(program).ToLowerInvariant());
+            return 3010;
+        });
+
+        var result = Service(elevated).UninstallAsync(removeData: false).GetAwaiter().GetResult();
+        Check.True(result is { Success: true, RebootRequired: true }, $"uninstall: {result.Message}");
+        Check.Equal("wsl.exe", string.Join(',', programs), "programs that ran");
+    }
+
+    private static void RestartAfterInstallIsDone()
+    {
+        // 3010: wsl.exe did what was asked, and Windows wants a restart before it works.
+        var runs = 0;
+        var elevated = new Answers(_ =>
+        {
+            runs++;
+            return 3010;
+        });
+
+        var installed = Service(elevated).InstallAsync(enableComponents: false).GetAwaiter().GetResult();
+        Check.True(installed is { Success: true, RebootRequired: true }, $"install: {installed.Message}");
+        Check.True(installed.Message.Contains("Restart"), $"message of the install: {installed.Message}");
+        Check.Equal(1, runs, "installers that ran for the install");
+
+        var updated = Service(elevated).UpgradeAsync().GetAwaiter().GetResult();
+        Check.True(updated is { Success: true, RebootRequired: true }, $"update: {updated.Message}");
+        Check.Equal(2, runs, "installers that ran after the update");
     }
 
     private static void SignerNameIsWhole()

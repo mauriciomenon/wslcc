@@ -16,8 +16,6 @@ internal static class DataTests
 
     private static readonly WslcSessionFileSettings None = WslcSessionFileSettings.Empty;
 
-    private static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(10);
-
     public static IEnumerable<(string Name, Action Run)> Tests =>
     [
         ("settings: a value that plain YAML would misread is quoted and reads back", QuotesWhatPlainYamlWouldMisread),
@@ -52,16 +50,32 @@ internal static class DataTests
         ("files: an incomplete file that a scanner holds for a moment is removed all the same", RemovesAFileHeldForAMoment),
         ("data: a replacement that stops halfway puts the old files back", FailedReplacementPutsTheOldFilesBack),
         ("data: an old file that cannot go back is named, and is not an orphan", NamesAnOldFileThatCannotGoBack),
+        ("data: an old file that is not removed after the exchange is named to the caller", NamesAnOldFileThatStays),
+        ("data: an old file of an exchange that never ended stays while the next one fails, and goes when it ends", OldFileOfAnUnfinishedExchangeGoesWithTheNext),
     ];
+
+    // What another program does while an operation waits for a file: it happens in the wait itself, and no clock decides
+    // whether it came in time.
+    private static void Meanwhile(Action other, Action operation)
+    {
+        var wait = HeldFile.Wait;
+        HeldFile.Wait = other;
+        try
+        {
+            operation();
+        }
+        finally
+        {
+            HeldFile.Wait = wait;
+        }
+    }
 
     private static void RemovesAFileHeldForAMoment()
     {
         using var ws = new Workspace();
         var file = Workspace.Put(ws.In("copy.partial"), "half");
-        var scanner = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Delay(HeldFile.Patience / 3).ContinueWith(_ => scanner.Dispose(), TaskScheduler.Default);
-        WslcStorageLocations.DeleteIncomplete(file);
-        release.GetAwaiter().GetResult();
+        using var scanner = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Meanwhile(scanner.Dispose, () => WslcStorageLocations.DeleteIncomplete(file));
         Check.True(!File.Exists(file), "the file is gone");
     }
 
@@ -114,21 +128,19 @@ internal static class DataTests
     {
         using var ws = new Workspace();
         WslcDataManagementService.FileCopy[] files = [NewCopy(ws, "a.vhdx"), NewCopy(ws, "b.vhdx")];
-        var limit = Stopwatch.StartNew();
-        // The old file stays under its other name while the second replacement is tried again: it is taken then.
-        var taking = Task.Run(() =>
+        FileStream? taken = null;
+        Exception error = null!;
+        try
         {
-            while (limit.Elapsed < TakeLimit)
-            {
-                try { return new FileStream(files[0].Replaced, FileMode.Open, FileAccess.Read, FileShare.None); }
-                catch (IOException) { }
-            }
+            // The old file stays under its other name while the second replacement is tried again: it is taken then.
+            Meanwhile(() => taken ??= OpenIfThere(files[0].Replaced, FileShare.None), () => error = ReplaceWithLastTaken(files));
+            Check.True(taken is not null, "the old file had another name for a while");
+        }
+        finally
+        {
+            taken?.Dispose();
+        }
 
-            return null;
-        });
-
-        var error = ReplaceWithLastTaken(files);
-        using (var taken = taking.GetAwaiter().GetResult()) Check.True(taken is not null, "the old file had another name for a while");
         Check.True(error.Message.Contains(files[0].Replaced), $"the message says where the old file is: {error.Message}");
         Check.Equal("old a.vhdx", File.ReadAllText(files[0].Replaced), "the old file");
 
@@ -138,15 +150,69 @@ internal static class DataTests
         Check.True(WslcDataManagementService.ContainsDisk(ws.In("old")), "a folder with only that file is not an orphan");
     }
 
+    private static void NamesAnOldFileThatStays()
+    {
+        using var ws = new Workspace();
+        WslcDataManagementService.FileCopy[] files = [NewCopy(ws, "a.vhdx"), NewCopy(ws, "b.vhdx")];
+        FileStream? scanner = null;
+        FileStream? taken = null;
+        IReadOnlyList<string> left = [];
+        try
+        {
+            // A scanner holds the second file: the exchange waits, and the old first file is there under its other name.
+            // Another program opens it and keeps it, and the scanner lets go.
+            Meanwhile(
+                () =>
+                {
+                    taken ??= OpenIfThere(files[0].Replaced, FileShare.Read);
+                    scanner?.Dispose();
+                },
+                () => left = Run(WslcDataManagementService.ReplaceFilesAsync(
+                    files,
+                    file =>
+                    {
+                        if (file == files[^1]) scanner = new FileStream(file.Target, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    },
+                    CancellationToken.None)));
+
+            Check.True(taken is not null, "the old file had another name for a while");
+            Check.Equal(files[0].Replaced, string.Join(',', left), "old files that stay");
+            Check.Equal("new a.vhdx,old a.vhdx,new b.vhdx", OldFolder(ws), "files after the exchange");
+        }
+        finally
+        {
+            taken?.Dispose();
+            scanner?.Dispose();
+        }
+    }
+
+    // The file of another program, which can only open what is there.
+    private static FileStream? OpenIfThere(string path, FileShare share)
+        => File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, share) : null;
+
+    private static void OldFileOfAnUnfinishedExchangeGoesWithTheNext()
+    {
+        using var ws = new Workspace();
+        WslcDataManagementService.FileCopy[] files = [NewCopy(ws, "a.vhdx", hasOld: false), NewCopy(ws, "b.vhdx")];
+        // As after a power cut between the two renames of an exchange: the old file has its other name, and no file has
+        // the name of the target.
+        Workspace.Put(files[0].Replaced, "older a.vhdx");
+
+        ReplaceWithLastTaken(files);
+        Check.Equal("older a.vhdx,old b.vhdx", OldFolder(ws), "files after an exchange that failed");
+
+        var left = Run(WslcDataManagementService.ReplaceFilesAsync(files, _ => { }, CancellationToken.None));
+        Check.Equal(string.Empty, string.Join(',', left), "old files that stay");
+        Check.Equal("new a.vhdx,new b.vhdx", OldFolder(ws), "files after an exchange that ended");
+    }
+
     private static void WaitsForAScanner()
     {
         using var ws = new Workspace();
         var source = Workspace.Put(ws.In("new.txt"), "new");
         var target = Workspace.Put(ws.In("old.txt"), "old");
-        var scanner = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var release = Task.Delay(HeldFile.Patience / 3).ContinueWith(_ => scanner.Dispose(), TaskScheduler.Default);
-        HeldFile.Replace(source, target);
-        release.GetAwaiter().GetResult();
+        using var scanner = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        Meanwhile(scanner.Dispose, () => HeldFile.Replace(source, target));
         Check.Equal("new", File.ReadAllText(target), "the file after the replacement");
 
         // Whoever keeps the file makes the operation fail, and soon.

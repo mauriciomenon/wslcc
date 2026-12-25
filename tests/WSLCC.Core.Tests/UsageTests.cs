@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Models;
 using WSLCC.Core.Services;
@@ -8,15 +9,19 @@ internal static class UsageTests
 {
     private const string Meminfo = "MemTotal:        4000 kB\nMemFree:          100 kB\nMemAvailable:    3000 kB\n";
 
-    // Writes down each call and answers with the file of the command.
+    // Writes down each call and answers with the file of the command. An overview asks several at once, and cmd.exe
+    // gives the file of the calls to one writer at a time: the other one tries again, and says nothing meanwhile.
+    // An argument with a parenthesis outside quotes would end that line too early.
     private const string Program = """
         @echo off
-        >>"%~dp0calls.txt" echo %*
+        :log
+        2>nul (>>"%~dp0calls.txt" echo %*) || goto log
         if "%~1"=="--list" type "%~dp0distros.txt"
         if "%~1"=="--distribution" type "%~dp0sample.txt"
         if "%~1"=="--unregister" (echo There is no distribution with that name.& exit /b 1)
         if "%~1"=="--export" >"%~3" echo the export
         if exist "%~dp0slow%~1.txt" ping -n 30 127.0.0.1 >nul
+        if exist "%~dp0slow-%~3.txt" ping -n 30 127.0.0.1 >nul
         if "%~2"=="Broken" exit /b 1
         if "%~2"=="--online" type "%~dp0online.txt"
         if "%~1"=="stats" type "%~dp0stats.txt"
@@ -44,16 +49,41 @@ internal static class UsageTests
         ("distros: an export that fails or is cancelled leaves no empty file", FailedExportLeavesNoEmptyFile),
         ("distros: a disk at a path that cannot be read has no size", UnreadableDiskPathHasNoSize),
         ("sessions: a listing that fails in any way means the default session", FailedListingMeansDefaultSession),
+        ("usage: a distribution that does not answer does not hide the containers", SlowDistributionHidesNothing),
+        ("usage: a memory or a list that does not come does not hold the rest", SlowQuestionsHoldNothing),
+        ("usage: a container that does not answer ends the measurement with words", SlowContainerSaysSo),
+        ("usage: numbers that no kernel gives are not shown", RefusesImpossibleNumbers),
     ];
 
     // Long enough for the program to start, far less than it would run.
     private const int ShortLimitMs = 500;
 
-    private static string Stat(int pid, string name, long ticks, long pages, long startedAt = 0)
+    // A fast question is one start of cmd.exe, and how long that takes depends on what else the machine does: with a
+    // build beside the tests one start took more than a second, and limits of 2.5 and 5 s ended fast questions.
+    // Each workspace measures one start, and the limits that a fast question must pass under grow with it. A start
+    // of up to 100 ms counts as a quiet machine.
+    private const int QuietStartMs = 100;
+    private const int MostLoad = 10;
+    private const int QuietLimitMs = 10000;
+
+    // For a limit that the slow question and the fast ones of the same service share.
+    private const int QuietSharedLimitMs = 2500;
+
+    // Half of what the fake program sleeps when it is slow: the slow question must stay the one that does not come.
+    private const int LongestSharedLimitMs = 15000;
+
+    private static int SharedLimitMs()
+    {
+        using var ws = new Workspace();
+        return Math.Min(QuietSharedLimitMs * ws.Load, LongestSharedLimitMs);
+    }
+
+    private static string Stat(int pid, string name, long ticks, long pages, long startedAt = 0, long systemTicks = 0)
     {
         var fields = Enumerable.Repeat("0", 40).ToArray();
         fields[19] = startedAt.ToString();
         fields[0] = "S";
+        fields[12] = systemTicks.ToString();
         fields[11] = ticks.ToString();
         fields[21] = pages.ToString();
         return $"{pid} ({name}) {string.Join(' ', fields)}\n";
@@ -282,6 +312,91 @@ internal static class UsageTests
         // Windows cannot start a text file: that is not a failure that wslc reports.
         var system = new WslcSystemService(new WslcRunner(ws.In("distros.txt")), null!, null!, ws.Audit);
         Check.Equal(null, Run(system.FindSessionAsync("mine")), "session");
+
+        // The same question to a listing that works and has the session: the answer above is not the only one.
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  mine\n");
+        system = new WslcSystemService(new WslcRunner(ws.In("wsl.cmd")), null!, null!, ws.Audit);
+        Check.Equal("mine", Run(system.FindSessionAsync("mine")), "session of a listing that works");
+    }
+
+    private static void SlowDistributionHidesNothing()
+    {
+        using var ws = new Workspace(distroLimitMs: ShortLimitMs);
+        ws.Disks["Debian"] = ws.In("ext4.vhdx");
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
+        File.WriteAllText(ws.In("slow--distribution.txt"), string.Empty);
+
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal("web", string.Join(',', overview.Rows.Select(row => row.Name)), "rows");
+        Check.Equal($"Debian: {CoreText("Usage.TimedOut")}", overview.Error, "error");
+        Check.Equal(new VmMemory(1000 * 1024, 4000 * 1024), overview.Containers, "virtual machine of wslc");
+
+        // The dialog with the processes of one distribution asks the service itself.
+        Check.Equal(CoreText("Usage.TimedOut"), MessageOf<TimeoutException>(() => Run(ws.Distros.GetUsageAsync("Debian"))), "message for the dialog");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        MessageOf<OperationCanceledException>(() => Run(ws.Distros.GetUsageAsync("Debian", cancelled.Token)));
+    }
+
+    private static void SlowQuestionsHoldNothing()
+    {
+        using var ws = new Workspace(usageLimitMs: SharedLimitMs());
+        ws.Disks["Debian"] = ws.In("ext4.vhdx");
+        File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
+
+        // system session run cat /proc/meminfo
+        File.WriteAllText(ws.In("slow-run.txt"), string.Empty);
+        var overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal("web,Debian", string.Join(',', overview.Rows.Select(row => row.Name)), "rows without the memory");
+        Check.True(overview.Containers is null, "no memory of the virtual machine of wslc");
+        Check.Equal(CoreText("Usage.TimedOut"), overview.Error, "error without the memory");
+        File.Delete(ws.In("slow-run.txt"));
+
+        // system session list
+        File.WriteAllText(ws.In("slow-list.txt"), string.Empty);
+        overview = Run(ws.Usage.GetOverviewAsync());
+        Check.Equal("Debian", string.Join(',', overview.Rows.Select(row => row.Name)), "rows without the sessions");
+        Check.Equal(CoreText("Usage.TimedOut"), overview.Error, "error without the sessions");
+    }
+
+    private static void SlowContainerSaysSo()
+    {
+        using var ws = new Workspace(usageLimitMs: ShortLimitMs);
+        File.WriteAllText(ws.In("slowexec.txt"), string.Empty);
+        Check.Equal(CoreText("Usage.TimedOut"), MessageOf<TimeoutException>(() => Run(ws.Usage.GetContainerUsageAsync("web"))), "message");
+    }
+
+    private static void RefusesImpossibleNumbers()
+    {
+        // The text comes from inside a container. These lines would be a process with a negative size, or with a size and
+        // a time that are the rest of a sum that did not fit.
+        var init = Stat(1, "init", 10, 256);
+        var impossible = Stat(20, "too large", 5, long.MaxValue) + Stat(21, "negative", 5, -1)
+            + Stat(22, "too long", long.MaxValue, 1, systemTicks: 1);
+        var usage = LinuxProcessSampler.Parse(Sample().Replace(init, init + impossible));
+        Check.Equal("1:init,7:a (strange) name", string.Join(',', usage.Processes.Select(p => $"{p.Pid}:{p.Name}")), "processes");
+
+        Check.Equal(
+            CoreText("Usage.Unreadable"),
+            MessageOf<InvalidDataException>(() => LinuxProcessSampler.ParseMemory("MemTotal: 99999999999999999 kB\nMemAvailable: 1 kB\n")),
+            "memory that does not fit");
+        Check.Equal(0L, ByteSize.Parse("99999999999999TiB"), "a size that does not fit");
+    }
+
+    // The message of the exception that the action must end with.
+    private static string MessageOf<TException>(Action action)
+        where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException ex)
+        {
+            return ex.Message;
+        }
+
+        throw new InvalidOperationException($"no {typeof(TException).Name} came");
     }
 
     private static string CoreText(string key, params object[] args) => WSLCC.Core.CoreText.Get(key, args);
@@ -292,9 +407,15 @@ internal static class UsageTests
     {
         private readonly string _folder = Directory.CreateTempSubdirectory("wslcc-usage-").FullName;
 
-        public Workspace(int statsLimitMs = 5000)
+        // A limit that is not given is one that a fast question must pass under: it grows with the load of the machine.
+        public Workspace(int? statsLimitMs = null, int? distroLimitMs = null, int? usageLimitMs = null)
         {
             File.WriteAllText(In("wsl.cmd"), Program.ReplaceLineEndings("\r\n"));
+            var start = Stopwatch.StartNew();
+            Run(new WslcRunner(In("wsl.cmd")).RunAsync(["start"]));
+            Load = Math.Clamp((int)start.ElapsedMilliseconds / QuietStartMs, 1, MostLoad);
+            WslcStorageLocations.DeleteIncomplete(In("calls.txt"));
+
             File.WriteAllText(In("distros.txt"), "  NAME      STATE           VERSION\n* Debian    Running         2\n  Old       Stopped         1\n  Gone      Stopped         2\n");
             File.WriteAllText(In("sample.txt"), Sample());
             File.WriteAllText(In("meminfo.txt"), Meminfo);
@@ -302,13 +423,23 @@ internal static class UsageTests
             File.WriteAllText(In("stats.txt"), """{"CPUPerc":"1.50%","MemPerc":"1.18%","MemUsage":"186.8MiB / 15.4GiB","Name":"web","PIDs":48}""");
 
             var program = new WslcRunner(In("wsl.cmd"));
-            Distros = new WslDistroService(program, Audit) { ReadDisks = () => Disks };
+            Distros = new WslDistroService(program, Audit)
+            {
+                ReadDisks = () => Disks,
+                UsageLimit = TimeSpan.FromMilliseconds(distroLimitMs ?? QuietLimitMs * Load),
+            };
             Usage = new WslcUsageService(
                 program,
                 new WslcSystemService(program, program, null!, Audit),
-                new WslcContainerService(program, null!, null!, null!) { StatsLimit = TimeSpan.FromMilliseconds(statsLimitMs) },
-                Distros);
+                new WslcContainerService(program, null!, null!, null!) { StatsLimit = TimeSpan.FromMilliseconds(statsLimitMs ?? QuietLimitMs * Load) },
+                Distros)
+            {
+                Limit = TimeSpan.FromMilliseconds(usageLimitMs ?? QuietLimitMs * Load),
+            };
         }
+
+        /// <summary>How many times longer than on a quiet machine one start of the program took now.</summary>
+        public int Load { get; }
 
         public Dictionary<string, string> Disks { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -325,7 +456,7 @@ internal static class UsageTests
         public void Dispose() => Directory.Delete(_folder, recursive: true);
     }
 
-    private sealed class RecordingAudit : IWslcAuditService
+    internal sealed class RecordingAudit : IWslcAuditService
     {
         public List<string> Records { get; } = [];
 

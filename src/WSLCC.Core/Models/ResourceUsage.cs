@@ -35,8 +35,10 @@ internal static class ByteSize
         text = text.Trim();
         var digits = text.TakeWhile(c => char.IsAsciiDigit(c) || c == '.').Count();
         var power = Array.IndexOf(Units, text[digits..].Trim().ToUpperInvariant());
+        // A size that does not fit is not a size: the conversion would make it the largest number there is.
         return power >= 0 && double.TryParse(text[..digits], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
-            ? (long)(value * Math.Pow(1024, power))
+            && value * Math.Pow(1024, power) is var bytes and < long.MaxValue
+            ? (long)bytes
             : 0;
     }
 }

@@ -52,6 +52,7 @@ internal static class ComposeTests
         ("compose: starting a project says what happened to each container", StartSaysWhatHappenedToEach),
         ("compose: a restart starts a container that is gone, with the lines of a start", RestartStartsWhatIsGone),
         ("compose: a cancelled start ends the project at that container", CancelledStartEndsTheProject),
+        ("compose: a start that worked is not a failed start when its line cannot be given", StartedIsNotAFailedStart),
     ];
 
     private static void MirrorSkipsImagesWithRegistry()
@@ -234,6 +235,20 @@ internal static class ComposeTests
         Check.Equal(CoreText.Get("Compose.NotRunningStarting", 1, 3, "a"), lines.Seen[^1], "last line of the restart");
     }
 
+    private static void StartedIsNotAFailedStart()
+    {
+        using var ws = new Workspace();
+        ws.Deploy(ThreeServices);
+        var lines = new Lines { Refused = CoreText.Get("Compose.Started", 1, 3, "a") };
+
+        var message = string.Empty;
+        try { ws.Service.StartProjectAsync("demo", lines).GetAwaiter().GetResult(); }
+        catch (InvalidOperationException ex) { message = ex.Message; }
+
+        Check.Equal(lines.Refused, message, "the error of the caller reaches the caller");
+        Check.Equal(CoreText.Get("Compose.Starting", 1, 3, "a"), lines.Seen[^1], "no line says that the container did not start");
+    }
+
     // With a, which starts, these are the three results of starting one container: b is gone and c fails.
     private static WslcCliException FailStartOfBAndC(Workspace ws)
     {
@@ -257,7 +272,14 @@ internal static class ComposeTests
     {
         public List<string> Seen { get; } = [];
 
-        public void Report(string value) => Seen.Add(value);
+        // A line that the caller cannot take: its own error, with the line as the message.
+        public string? Refused { get; init; }
+
+        public void Report(string value)
+        {
+            if (value == Refused) throw new InvalidOperationException(value);
+            Seen.Add(value);
+        }
     }
 
     private sealed class Workspace : IDisposable

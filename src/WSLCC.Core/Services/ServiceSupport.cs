@@ -21,6 +21,25 @@ internal static class ServiceSupport
         => (long)(DateTimeOffset.Now - started).TotalMilliseconds;
 
     /// <summary>
+    /// Asks a program that may not answer. Past the limit the question is stopped, and the error has the text of the
+    /// key. A cancellation of the caller stays a cancellation.
+    /// </summary>
+    public static async Task<T> WithinAsync<T>(
+        TimeSpan limit, string timedOutKey, Func<CancellationToken, Task<T>> ask, CancellationToken ct)
+    {
+        using var limitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limitCts.CancelAfter(limit);
+        try
+        {
+            return await ask(limitCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(CoreText.Get(timedOutKey));
+        }
+    }
+
+    /// <summary>
     /// Runs an operation and writes to the audit log how it ended and how long it took. A cancelled one leaves no record.
     /// </summary>
     public static async Task<T> AuditedAsync<T>(
