@@ -207,10 +207,12 @@ internal static class ElevationTests
         Check.True(installed is { Success: true, RebootRequired: true }, $"install: {installed.Message}");
         Check.True(installed.Message.Contains("Restart"), $"message of the install: {installed.Message}");
         Check.Equal(1, runs, "installers that ran for the install");
+        Check.Equal("wsl.exe --install --no-distribution --no-launch", string.Join(" | ", elevated.Calls), "what the install ran");
 
         var updated = Service(elevated).UpgradeAsync().GetAwaiter().GetResult();
         Check.True(updated is { Success: true, RebootRequired: true }, $"update: {updated.Message}");
         Check.Equal(2, runs, "installers that ran after the update");
+        Check.Equal("wsl.exe --update", elevated.Calls[^1], "what the update ran");
     }
 
     private static void SignerNameIsWhole()
@@ -225,8 +227,14 @@ internal static class ElevationTests
 
     private sealed class Answers(Func<string, int> exitCode) : IElevatedRunner
     {
+        // Each call as it would be typed: the name of the program and its arguments.
+        public List<string> Calls { get; } = [];
+
         public Task<ElevatedResult> RunAsync(string fileName, IReadOnlyList<string> arguments, CancellationToken ct = default)
-            => Task.FromResult(new ElevatedResult(exitCode(fileName), "output"));
+        {
+            Calls.Add($"{Path.GetFileName(fileName).ToLowerInvariant()} {string.Join(' ', arguments)}");
+            return Task.FromResult(new ElevatedResult(exitCode(fileName), "output"));
+        }
 
         public Task<ElevatedResult> RunScriptAsync(string script, CancellationToken ct = default)
             => throw new InvalidOperationException("no script is expected");

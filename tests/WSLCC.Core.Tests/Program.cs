@@ -610,6 +610,7 @@ internal static class LiveTests
 
     // A download that hangs must not hold the run. This is a cap, not what the operations should take.
     private static readonly TimeSpan LifecycleCap = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan CleanupCap = TimeSpan.FromMinutes(2);
 
     public static void DistroLifecycle()
     {
@@ -620,6 +621,7 @@ internal static class LiveTests
             Check.True(!before.Any(distro => distro.Name == name), $"a distribution named {name} is there: remove it by hand first");
 
         var folder = Directory.CreateTempSubdirectory("wslcc-live-distro-").FullName;
+        var notCleaned = new List<string>();
         try
         {
             var online = distros.ListOnlineAsync(cap.Token).GetAwaiter().GetResult();
@@ -651,20 +653,40 @@ internal static class LiveTests
         }
         finally
         {
-            // Without the cap: what the test installed goes away also when the cap ended the test.
+            // With a limit of its own: what the test installed goes away also when the cap ended the test, and a
+            // wsl.exe that hangs does not hold the run. Each step on its own: one that fails does not keep the next.
+            using var limit = new CancellationTokenSource(CleanupCap);
             foreach (var name in new[] { TestDistroCopy, TestDistro })
             {
-                if (List().Any(distro => distro.Name == name)) Step($"unregister {name}", distros.UnregisterAsync(name));
+                Clean($"unregister {name}", () =>
+                {
+                    if (List(limit.Token).Any(distro => distro.Name == name)) Step($"unregister {name}", distros.UnregisterAsync(name, limit.Token));
+                });
             }
 
-            Directory.Delete(folder, recursive: true);
+            Clean("delete the folder of the export", () => Directory.Delete(folder, recursive: true));
         }
 
+        Check.True(notCleaned.Count == 0, $"left behind: {string.Join("; ", notCleaned)}");
         var after = List();
         Check.Equal(Describe(before), Describe(after), "the distributions of before, with the same default");
         Console.WriteLine($"      states before: {States(before)}; after: {States(after)}");
 
-        IReadOnlyList<WslDistro> List() => distros.ListAsync().GetAwaiter().GetResult();
+        IReadOnlyList<WslDistro> List(CancellationToken ct = default) => distros.ListAsync(ct).GetAwaiter().GetResult();
+
+        // Said at once too: when the test itself failed, the line after the cleanup is not reached.
+        void Clean(string step, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                notCleaned.Add($"{step}: {ex.Message}");
+                Console.WriteLine($"      not cleaned, {step}: {ex.Message}");
+            }
+        }
 
         WslDistro Find(string name) => List().Single(distro => distro.Name == name);
 

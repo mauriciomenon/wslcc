@@ -72,12 +72,6 @@ internal static class UsageTests
     // Half of what the fake program sleeps when it is slow: the slow question must stay the one that does not come.
     private const int LongestSharedLimitMs = 15000;
 
-    private static int SharedLimitMs()
-    {
-        using var ws = new Workspace();
-        return Math.Min(QuietSharedLimitMs * ws.Load, LongestSharedLimitMs);
-    }
-
     private static string Stat(int pid, string name, long ticks, long pages, long startedAt = 0, long systemTicks = 0)
     {
         var fields = Enumerable.Repeat("0", 40).ToArray();
@@ -340,7 +334,7 @@ internal static class UsageTests
 
     private static void SlowQuestionsHoldNothing()
     {
-        using var ws = new Workspace(usageLimitMs: SharedLimitMs());
+        using var ws = new Workspace(sharedLimit: true);
         ws.Disks["Debian"] = ws.In("ext4.vhdx");
         File.WriteAllText(ws.In("sessions.txt"), "Id  Pid  Name\n1   6912  wslc-cli\n");
 
@@ -408,7 +402,8 @@ internal static class UsageTests
         private readonly string _folder = Directory.CreateTempSubdirectory("wslcc-usage-").FullName;
 
         // A limit that is not given is one that a fast question must pass under: it grows with the load of the machine.
-        public Workspace(int? statsLimitMs = null, int? distroLimitMs = null, int? usageLimitMs = null)
+        // sharedLimit: the limit of the usage service comes from the start measured here, in this same workspace.
+        public Workspace(int? statsLimitMs = null, int? distroLimitMs = null, int? usageLimitMs = null, bool sharedLimit = false)
         {
             File.WriteAllText(In("wsl.cmd"), Program.ReplaceLineEndings("\r\n"));
             var start = Stopwatch.StartNew();
@@ -434,7 +429,9 @@ internal static class UsageTests
                 new WslcContainerService(program, null!, null!, null!) { StatsLimit = TimeSpan.FromMilliseconds(statsLimitMs ?? QuietLimitMs * Load) },
                 Distros)
             {
-                Limit = TimeSpan.FromMilliseconds(usageLimitMs ?? QuietLimitMs * Load),
+                Limit = TimeSpan.FromMilliseconds(sharedLimit
+                    ? Math.Min(QuietSharedLimitMs * Load, LongestSharedLimitMs)
+                    : usageLimitMs ?? QuietLimitMs * Load),
             };
         }
 
