@@ -66,17 +66,17 @@ internal static class ModelTests
     {
         (string English, string Portuguese, string Chinese)[] cases =
         [
-            ("4 weeks ago", "Ha 4 semanas", "4 周前"),
-            ("About an hour ago", "Ha cerca de uma hora", "大约一小时前"),
-            ("Less than a second ago", "Ha menos de um segundo", "不到一秒前"),
-            ("1 second ago", "Ha 1 segundo", "1 秒前"),
-            ("Up 23 hours", "Ativo ha 23 horas", "已运行 23 小时"),
-            ("Up 5 minutes (healthy)", "Ativo ha 5 minutos (saudavel)", "已运行 5 分钟 (健康)"),
-            ("Up 2 days (health: starting)", "Ativo ha 2 dias (verificacao de saude iniciando)", "已运行 2 天 (健康检查启动中)"),
-            ("Exited (137) 3 months ago", "Encerrado (137) ha 3 meses", "已退出 (137) 3 个月前"),
+            ("4 weeks ago", "Há 4 semanas", "4 周前"),
+            ("About an hour ago", "Há cerca de uma hora", "大约一小时前"),
+            ("Less than a second ago", "Há menos de um segundo", "不到一秒前"),
+            ("1 second ago", "Há 1 segundo", "1 秒前"),
+            ("Up 23 hours", "Ativo há 23 horas", "已运行 23 小时"),
+            ("Up 5 minutes (healthy)", "Ativo há 5 minutos (saudável)", "已运行 5 分钟 (健康)"),
+            ("Up 2 days (health: starting)", "Ativo há 2 dias (verificação de saúde iniciando)", "已运行 2 天 (健康检查启动中)"),
+            ("Exited (137) 3 months ago", "Encerrado (137) há 3 meses", "已退出 (137) 3 个月前"),
             ("Exited (0)", "Encerrado (0)", "已退出 (0)"),
             ("Created", "Criado", "已创建"),
-            ("running", "em execucao", "运行中"),
+            ("running", "em execução", "运行中"),
             // What wslc never wrote in these forms stays as it came.
             ("", "", ""),
             ("2026-11-24 21:02:52 -0300 BRT", "2026-11-24 21:02:52 -0300 BRT", "2026-11-24 21:02:52 -0300 BRT"),

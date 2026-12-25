@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using WSLCC.Core;
 using WSLCC.Core.Cli;
 using WSLCC.Core.Services;
 
@@ -262,6 +263,23 @@ internal static class ElevationTests
         Check.Equal(1, refused.ExitCode, "exit code for the unsigned file");
         Check.True(refused.Output.Contains("not signed by Microsoft"), $"message: {refused.Output}");
         Check.True(!File.Exists(mark), "the installer did not run for the unsigned file");
+
+        // The message goes into the script and comes back through two Windows PowerShell processes: the letters
+        // outside ASCII of each language have to arrive as they left.
+        var table = CoreText.Table;
+        try
+        {
+            foreach (var translated in new[] { CoreStrings.PtBr, CoreStrings.Zh })
+            {
+                CoreText.Table = translated;
+                var output = Install(unsigned).Output;
+                Check.True(translated["Provision.MsiNotSigned"].Split("{0}").All(output.Contains), $"translated message: {output}");
+            }
+        }
+        finally
+        {
+            CoreText.Table = table;
+        }
 
         // PowerShell 7 and the .NET host carry an embedded Microsoft signature, as the WSL installer does.
         var signed = Process.GetCurrentProcess().MainModule!.FileName is { } self && Path.GetFileName(self) == "dotnet.exe"
