@@ -98,6 +98,7 @@
             AcceptsReturn="True"
             FontFamily="Consolas"
             IsReadOnly="True"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
             Text="{x:Bind ViewModel.LogText, Mode=OneWay}"
             TextWrapping="NoWrap" />
     </Grid>

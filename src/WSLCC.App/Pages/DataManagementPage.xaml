@@ -10,7 +10,8 @@
     mc:Ignorable="d"
     x:DataType="vm:DataManagementViewModel">
 
-    <Grid Padding="32,24,32,24" RowSpacing="16">
+    <!--  The space below is in the scrolling part, so the cards go to the edge of the window while they scroll.  -->
+    <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -55,7 +56,7 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="2">
-            <StackPanel Spacing="12">
+            <StackPanel Padding="0,0,0,24" Spacing="12">
                 <Grid Padding="16" Style="{StaticResource CardStyle}">
                     <StackPanel Spacing="8">
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=DataManagement.SessionData}" />

@@ -7,6 +7,9 @@ namespace WSLCC.App.Controls;
 /// <summary>A horizontal row that continues on the next line when the window is narrow, instead of cutting its last items.</summary>
 public sealed partial class WrapRow : Panel
 {
+    // A Size keeps its numbers as float: the width this panel asked for can come back a little smaller than the sum of its items.
+    private const double RoundingTolerance = 0.01;
+
     public double Spacing { get; set; }
 
     public double LineSpacing { get; set; }
@@ -44,7 +47,7 @@ public sealed partial class WrapRow : Panel
         {
             if (child.Visibility == Visibility.Collapsed) continue;
             var size = child.DesiredSize;
-            if (lines.Count > 0 && lines[^1].Width + Spacing + size.Width <= available)
+            if (lines.Count > 0 && lines[^1].Width + Spacing + size.Width <= available + RoundingTolerance)
             {
                 var last = lines[^1];
                 last.Items.Add(child);

@@ -11,7 +11,8 @@
     mc:Ignorable="d"
     x:DataType="vm:WslViewModel">
 
-    <Grid Padding="32,24,32,24" RowSpacing="16">
+    <!--  The space below is in the list, so the cards go to the edge of the window while they scroll.  -->
+    <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -82,6 +83,7 @@
             <Grid Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
                 <TextBlock
                     MaxWidth="480"
+                    Margin="0,0,0,24"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Style="{StaticResource BodyTextBlockStyle}"
@@ -92,6 +94,7 @@
                     TextWrapping="Wrap"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                 <ListView
+                    Padding="0,0,0,24"
                     IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource InverseBool}}"
                     ItemsSource="{x:Bind ViewModel.Distros, Mode=OneWay}"
                     SelectionMode="None"

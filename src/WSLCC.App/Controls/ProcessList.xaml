@@ -10,6 +10,21 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
+        <!--  The title of a table and the names of its columns, over the columns of ProcessRowTemplate.  -->
+        <DataTemplate x:Key="ProcessHeaderTemplate" x:DataType="x:String">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind}" />
+                <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="PID" />
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaCpuCaption.Text}" />
+                <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaMemoryCaption.Text}" />
+            </Grid>
+        </DataTemplate>
         <DataTemplate x:Key="ProcessRowTemplate" x:DataType="vm:ProcessRowViewModel">
             <Grid Padding="0,2" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -60,26 +75,24 @@
             Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
 
         <StackPanel Spacing="2" Visibility="{x:Bind ViewModel.HasResult, Mode=OneWay, Converter={StaticResource BoolToVis}}">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="56" />
-                    <ColumnDefinition Width="64" />
-                    <ColumnDefinition Width="80" />
-                </Grid.ColumnDefinitions>
+            <ContentPresenter
+                Content="{loc:Tr Key=Processes.MostCpu}"
+                ContentTemplate="{StaticResource ProcessHeaderTemplate}"
+                Visibility="{x:Bind ViewModel.HasCpuRows, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+            <!--  Without rows there is no table: only the title and the reason, without the names of the columns.  -->
+            <StackPanel Spacing="2" Visibility="{x:Bind ViewModel.HasCpuRows, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=Processes.MostCpu}" />
-                <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="PID" />
-                <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaCpuCaption.Text}" />
-                <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=HomePage.QuotaMemoryCaption.Text}" />
-            </Grid>
+                <TextBlock
+                    Style="{StaticResource SecondaryForegroundTextStyle}"
+                    Text="{loc:Tr Key=Processes.NoCpu}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
             <ItemsControl IsTabStop="False" ItemTemplate="{StaticResource ProcessRowTemplate}" ItemsSource="{x:Bind ViewModel.TopCpu, Mode=OneWay}" />
-            <TextBlock
-                Style="{StaticResource SecondaryForegroundTextStyle}"
-                Text="{loc:Tr Key=Processes.NoCpu}"
-                TextWrapping="Wrap"
-                Visibility="{x:Bind ViewModel.HasCpuRows, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}" />
 
-            <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{loc:Tr Key=Processes.MostMemory}" />
+            <ContentPresenter
+                Margin="0,10,0,0"
+                Content="{loc:Tr Key=Processes.MostMemory}"
+                ContentTemplate="{StaticResource ProcessHeaderTemplate}" />
             <ItemsControl IsTabStop="False" ItemTemplate="{StaticResource ProcessRowTemplate}" ItemsSource="{x:Bind ViewModel.TopMemory, Mode=OneWay}" />
 
             <TextBlock

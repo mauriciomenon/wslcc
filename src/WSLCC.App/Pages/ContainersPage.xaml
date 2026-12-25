@@ -11,7 +11,8 @@
     mc:Ignorable="d"
     x:DataType="vm:ContainersViewModel">
 
-    <Grid Padding="32,24,32,24" RowSpacing="16">
+    <!--  The space below is in the list, so the cards go to the edge of the window while they scroll.  -->
+    <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -76,6 +77,7 @@
             <Grid
                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
                 <TextBlock
+                Margin="0,0,0,24"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Style="{StaticResource BodyTextBlockStyle}"
@@ -85,6 +87,7 @@
                 Visibility="{x:Bind ViewModel.HasContainers, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
 
             <GridView
+                Padding="0,0,0,24"
                 ItemsSource="{x:Bind ViewModel.Containers, Mode=OneWay}"
                 IsItemClickEnabled="False"
                 SelectionMode="None"
@@ -97,7 +100,8 @@
                         <Setter Property="VerticalContentAlignment" Value="Stretch" />
                         <Setter Property="MinWidth" Value="0" />
                         <Setter Property="MinHeight" Value="0" />
-                        <Setter Property="Padding" Value="4" />
+                        <!--  Nothing at the left: the first card starts below the title. The space between the cards is all at the right.  -->
+                        <Setter Property="Padding" Value="0,4,8,4" />
                     </Style>
                 </GridView.ItemContainerStyle>
                 <!--  The default panel gives every card the size of the first one, and cut the buttons of taller cards.  -->

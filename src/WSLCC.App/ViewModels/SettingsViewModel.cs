@@ -637,6 +637,10 @@ public partial class SettingsViewModel : ObservableObject
         global::WSLCC_App.App.ShowOnboarding();
     }
 
+    // wsl.exe says 3.0.5.0 and the release has the name 3.0.5: one version reads the same in the two lines of the card.
+    private static string VersionText(string version)
+        => Version.TryParse(version, out var parsed) && parsed is { Build: >= 0, Revision: <= 0 } ? parsed.ToString(3) : version;
+
     private async Task CheckWslcAsync()
     {
         if (IsWslcBusy) return;
@@ -646,8 +650,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             var info = await _host.Install.GetStatusAsync();
             _wslcChecked = true;
-            WslcCurrentVersion = info.WslcInstalled ? info.CurrentWslcVersion! : L.Get("Settings.NotDetected");
-            WslcLatestVersion = info.LatestWslVersion ?? L.Get("Settings.QueryFailed");
+            WslcCurrentVersion = info.WslcInstalled ? VersionText(info.CurrentWslcVersion!) : L.Get("Settings.NotDetected");
+            WslcLatestVersion = info.LatestWslVersion is { } latest ? VersionText(latest) : L.Get("Settings.QueryFailed");
             if (info.HasUpdate)
             {
                 WslcActionText = L.Get("Settings.WslcActionUpgrade");

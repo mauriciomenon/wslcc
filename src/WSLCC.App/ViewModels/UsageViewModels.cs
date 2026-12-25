@@ -11,7 +11,7 @@ internal static class UsageText
 {
     public static string Cpu(double percent) => L.GetFormat("Usage.Percent", percent);
 
-    public static string Memory(long bytes) => WslcDataInventory.FormatBytes(bytes, "0.#", L.Culture);
+    public static string Memory(long bytes) => WslcDataInventory.FormatBytes(bytes, "0.0", L.Culture);
 }
 
 /// <summary>What a virtual machine uses now, of the most it may use.</summary>

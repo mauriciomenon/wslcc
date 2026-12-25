@@ -11,7 +11,8 @@
     mc:Ignorable="d"
     x:DataType="vm:ComposeViewModel">
 
-    <Grid Padding="32,24,32,24" RowSpacing="16">
+    <!--  The space below is in the list, so the cards go to the edge of the window while they scroll. The editor does not scroll as a whole: it keeps the space outside.  -->
+    <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -64,6 +65,7 @@
                 <controls:SkeletonGrid IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
                 <Grid Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
                     <TextBlock
+                    Margin="0,0,0,24"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Style="{StaticResource BodyTextBlockStyle}"
@@ -72,6 +74,7 @@
                     Text="{loc:Tr Key=ComposePage.EmptyText.Text}"
                     Visibility="{x:Bind ViewModel.HasProjects, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
                 <ListView
+                    Padding="0,0,0,24"
                     ItemsSource="{x:Bind ViewModel.Projects, Mode=OneWay}"
                     SelectionMode="None"
                     Visibility="{x:Bind ViewModel.HasProjects, Converter={StaticResource BoolToVis}, Mode=OneWay}">
@@ -159,7 +162,7 @@
                 </Grid>
             </Grid>
 
-            <Grid x:Name="EditorPanel" Visibility="Collapsed">
+            <Grid x:Name="EditorPanel" Margin="0,0,0,24" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />

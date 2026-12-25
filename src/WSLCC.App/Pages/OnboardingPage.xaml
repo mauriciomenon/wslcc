@@ -81,7 +81,7 @@
                                             Width="24"
                                             Height="24"
                                             VerticalAlignment="Top"
-                                            Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                            Background="{ThemeResource ControlAltFillColorQuarternaryBrush}"
                                             CornerRadius="12">
                                             <TextBlock
                                                 HorizontalAlignment="Center"

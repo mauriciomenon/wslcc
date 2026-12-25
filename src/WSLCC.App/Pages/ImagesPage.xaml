@@ -11,7 +11,8 @@
     mc:Ignorable="d"
     x:DataType="vm:ImagesViewModel">
 
-    <Grid Padding="32,24,32,24" RowSpacing="16">
+    <!--  The space below is in the list, so the cards go to the edge of the window while they scroll.  -->
+    <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -105,6 +106,7 @@
                 Text="{loc:Tr Key=ImagesPage.EmptyText.Text}"
                 Visibility="{x:Bind ViewModel.HasImages, Converter={StaticResource InverseBoolToVis}, Mode=OneWay}" />
             <ListView
+                Padding="0,0,0,24"
                 ItemsSource="{x:Bind ViewModel.Images, Mode=OneWay}"
                 SelectionMode="None"
                 Visibility="{x:Bind ViewModel.HasImages, Converter={StaticResource BoolToVis}, Mode=OneWay}">

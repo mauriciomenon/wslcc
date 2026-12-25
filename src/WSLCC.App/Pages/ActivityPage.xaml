@@ -121,7 +121,14 @@
                             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind TimeText, Mode=OneWay}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind Category, Mode=OneWay}" />
                             <TextBlock Grid.Column="2" Text="{x:Bind Action, Mode=OneWay}" />
-                            <TextBlock Grid.Column="3" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="{x:Bind Detail, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="3"
+                                IsTextSelectionEnabled="True"
+                                MaxLines="2"
+                                Text="{x:Bind Detail, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap"
+                                ToolTipService.ToolTip="{x:Bind Source.Detail}" />
                             <TextBlock
                                 Grid.Column="4"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
@@ -168,8 +175,11 @@
                 <TextBlock Grid.Column="2" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Result}" />
                 <TextBlock Grid.Column="3" Style="{StaticResource SecondaryForegroundTextStyle}" Text="{loc:Tr Key=Column.Error}" />
             </Grid>
+            <!--  The space below the page is in this list. Out of the page padding, it would go to the two lists and move the title between them.  -->
             <ListView
                 Grid.Row="1"
+                Margin="0,0,0,-24"
+                Padding="0,0,0,24"
                 ItemsSource="{x:Bind ViewModel.PullEntries, Mode=OneWay}"
                 SelectionMode="None">
                 <ListView.ItemTemplate>
