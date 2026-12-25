@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
+using WSLCC.Core.Models;
 using WSLCC.Core.Services;
 using WSLCC_App;
 
@@ -35,13 +36,38 @@ public sealed partial class ImagesPage : Page
                 await Dialogs.ShowInfoAsync(XamlRoot, L.Get("ImagesPage.InspectTitle"), Dialogs.TextViewer(json));
                 break;
             default:
-                if (await Dialogs.ConfirmAsync(
-                    XamlRoot, L.Get("ImagesPage.DeleteImageTitle"),
-                    L.GetFormat("ImagesPage.DeleteImageConfirm", image.Source.FullName),
-                    L.Get("ImagesPage.DeleteAction")))
-                    await ViewModel.DeleteImageAsync(image);
+                if (await ConfirmDeleteAsync(image.Source)) await ViewModel.DeleteImageAsync(image);
                 break;
         }
+    }
+
+    // A left-over can go. An image with a name is what containers are made of, and one in use is worse to lose.
+    private Task<bool> ConfirmDeleteAsync(ImageItem image)
+    {
+        if (image.IsDangling)
+        {
+            return Dialogs.ConfirmAsync(
+                XamlRoot, L.Get("ImagesPage.DeleteImageTitle"),
+                L.GetFormat("ImagesPage.DeleteDanglingConfirm", image.Id),
+                L.Get("ImagesPage.DeleteAction"));
+        }
+        var content = new StackPanel { Spacing = 12 };
+        if (image.Containers > 0)
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = L.GetFormat("ImagesPage.DeleteInUse", image.Containers),
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.Resources["CriticalTextStyle"],
+            });
+        }
+        content.Children.Add(new TextBlock
+        {
+            Text = L.GetFormat("ImagesPage.DeleteImageConfirm", image.FullName),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (image.Containers == 0) content.Children.Add(new TextBlock { Text = L.Get("ImagesPage.DeleteNotUsed"), TextWrapping = TextWrapping.Wrap });
+        return Dialogs.ConfirmAsync(XamlRoot, L.Get("ImagesPage.DeleteBaseTitle"), content, L.Get("ImagesPage.DeleteAction"));
     }
 
     private async void Prune_Click(object sender, RoutedEventArgs e)

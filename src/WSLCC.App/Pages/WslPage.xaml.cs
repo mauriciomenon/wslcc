@@ -111,6 +111,15 @@ public sealed partial class WslPage : Page
     private async Task DeleteAsync(DistroItemViewModel distro)
     {
         var fields = new StackPanel { Spacing = 12 };
+        if (!distro.IsNotDefault)
+        {
+            fields.Children.Add(new TextBlock
+            {
+                Text = L.GetFormat("WslPage.DeleteDefaultWarning", distro.Name),
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.Resources["CriticalTextStyle"],
+            });
+        }
         fields.Children.Add(new TextBlock { Text = L.GetFormat("WslPage.DeleteMessage", distro.Name), TextWrapping = TextWrapping.Wrap });
         var nameBox = new TextBox();
         fields.Children.Add(nameBox);

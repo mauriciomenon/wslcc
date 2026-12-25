@@ -7,7 +7,8 @@ public sealed record ImageItem(
     string Size,
     string? CreatedAt,
     string? CreatedSince = null,
-    string? Digest = null)
+    string? Digest = null,
+    int? Containers = null)
 {
     private const string NoValue = "<none>";
 

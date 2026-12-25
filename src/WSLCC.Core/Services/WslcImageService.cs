@@ -82,6 +82,7 @@ public sealed class WslcImageService : IWslcImageService
             JsonGet(e, "Size") ?? "",
             JsonGet(e, "CreatedAt"),
             JsonGet(e, "CreatedSince"),
-            JsonGet(e, "Digest"));
+            JsonGet(e, "Digest"),
+            int.TryParse(JsonGet(e, "Containers"), out var containers) ? containers : null);
     }
 }
