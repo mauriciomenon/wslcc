@@ -16,7 +16,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -43,45 +42,45 @@
                 Content="{loc:Tr Key=Logs.LoadLogsButton.Content}" />
         </StackPanel>
 
-        <controls:WrapRow
-            Grid.Row="2"
-            LineSpacing="8"
-            Spacing="12">
-            <TextBox
-                Width="120"
-                Header="{loc:Tr Key=LogsPage.TailHeader}"
-                Text="{x:Bind ViewModel.TailText, Mode=TwoWay}" />
-            <TextBox
-                Width="220"
-                Header="{loc:Tr Key=TimeFilter.Since}"
-                PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
-                Text="{x:Bind ViewModel.SinceText, Mode=TwoWay}" />
-            <TextBox
-                Width="220"
-                Header="{loc:Tr Key=TimeFilter.Until}"
-                PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
-                Text="{x:Bind ViewModel.UntilText, Mode=TwoWay}" />
-            <CheckBox
-                VerticalAlignment="Bottom"
-                Content="{loc:Tr Key=LogsPage.Timestamps}"
-                IsChecked="{x:Bind ViewModel.ShowTimestamps, Mode=TwoWay}" />
-            <CheckBox
-                VerticalAlignment="Bottom"
-                Content="{loc:Tr Key=LogsPage.Details}"
-                IsChecked="{x:Bind ViewModel.ShowDetails, Mode=TwoWay}" />
-        </controls:WrapRow>
-
-        <InfoBar
-            x:Name="ErrorBar"
-            Grid.Row="3"
-            IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Warning"
-            Title="{loc:Tr Key=Logs.LogErrorBar.Title}" />
+        <StackPanel Grid.Row="2" Spacing="16">
+            <controls:WrapRow
+                LineSpacing="8"
+                Spacing="12">
+                <TextBox
+                    Width="120"
+                    Header="{loc:Tr Key=LogsPage.TailHeader}"
+                    Text="{x:Bind ViewModel.TailText, Mode=TwoWay}" />
+                <TextBox
+                    Width="220"
+                    Header="{loc:Tr Key=TimeFilter.Since}"
+                    PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
+                    Text="{x:Bind ViewModel.SinceText, Mode=TwoWay}" />
+                <TextBox
+                    Width="220"
+                    Header="{loc:Tr Key=TimeFilter.Until}"
+                    PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
+                    Text="{x:Bind ViewModel.UntilText, Mode=TwoWay}" />
+                <CheckBox
+                    VerticalAlignment="Bottom"
+                    Content="{loc:Tr Key=LogsPage.Timestamps}"
+                    IsChecked="{x:Bind ViewModel.ShowTimestamps, Mode=TwoWay}" />
+                <CheckBox
+                    VerticalAlignment="Bottom"
+                    Content="{loc:Tr Key=LogsPage.Details}"
+                    IsChecked="{x:Bind ViewModel.ShowDetails, Mode=TwoWay}" />
+            </controls:WrapRow>
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Warning"
+                Title="{loc:Tr Key=Logs.LogErrorBar.Title}" />
+        </StackPanel>
 
         <TextBox
-            Grid.Row="4"
+            Grid.Row="3"
             AcceptsReturn="True"
             FontFamily="Consolas"
             IsReadOnly="True"

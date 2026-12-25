@@ -15,55 +15,54 @@
     <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <controls:HeaderRow>
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=ContainersPage.Title.Text}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                    Click="PruneStopped_Click"
-                    Content="{loc:Tr Key=Prune.ContainersButton.Content}"
-                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                    IsEnabled="{x:Bind ViewModel.HasStoppedContainers, Mode=OneWay}" />
-                <Button
-                    Click="CopyFiles_Click"
-                    Content="{loc:Tr Key=ContainersPage.CopyButton.Content}" />
-                <Button
-                    Click="NewContainer_Click"
-                    Content="{loc:Tr Key=ContainersPage.NewButton.Content}" />
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=ContainersPage.RefreshButton.Content}" />
-            </StackPanel>
-        </controls:HeaderRow>
-
-        <StackPanel Grid.Row="1" Spacing="8">
+        <StackPanel Spacing="16">
+            <controls:HeaderRow>
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=ContainersPage.Title.Text}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Click="PruneStopped_Click"
+                        Content="{loc:Tr Key=Prune.ContainersButton.Content}"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        IsEnabled="{x:Bind ViewModel.HasStoppedContainers, Mode=OneWay}" />
+                    <Button
+                        Click="CopyFiles_Click"
+                        Content="{loc:Tr Key=ContainersPage.CopyButton.Content}" />
+                    <Button
+                        Click="NewContainer_Click"
+                        Content="{loc:Tr Key=ContainersPage.NewButton.Content}" />
+                    <Button
+                        Command="{x:Bind ViewModel.RefreshCommand}"
+                        Content="{loc:Tr Key=ContainersPage.RefreshButton.Content}" />
+                </StackPanel>
+            </controls:HeaderRow>
             <InfoBar
                 x:Name="ErrorBar"
                 IsClosable="True"
                 IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}"
                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                 Severity="Error"
                 Title="{loc:Tr Key=ContainersPage.ErrorInfoBar.Title}" />
-
             <InfoBar
                 IsClosable="True"
                 IsOpen="{x:Bind ViewModel.HasNetworkWarning, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasNetworkWarning, Mode=OneWay, Converter={StaticResource BoolToVis}}"
                 Message="{x:Bind ViewModel.NetworkWarningText, Mode=OneWay}"
                 Severity="Warning"
                 Title="{loc:Tr Key=ContainersPage.NetworkWarningInfoBar.Title}" />
-
             <InfoBar
                 IsClosable="True"
                 IsOpen="{x:Bind ViewModel.HasReparseWarning, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasReparseWarning, Mode=OneWay, Converter={StaticResource BoolToVis}}"
                 Message="{x:Bind ViewModel.ReparseWarningText, Mode=OneWay}"
                 Severity="Warning"
                 Title="{loc:Tr Key=ContainersPage.ReparseWarningInfoBar.Title}" />
         </StackPanel>
 
-<Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <controls:SkeletonGrid IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
             <Grid
                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">

@@ -15,44 +15,44 @@
     <Grid Padding="32,24,32,0" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <controls:HeaderRow>
-            <StackPanel Spacing="2">
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=ComposePage.Title.Text}" />
-                <TextBlock
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="{loc:Tr Key=ComposePage.Subtitle.Text}" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                    Click="OpenComposeDir_Click"
-                    Content="{loc:Tr Key=ComposePage.OpenDirButton.Content}" />
-                <Button
-                    Click="ChangeComposeDir_Click"
-                    Content="{loc:Tr Key=ComposePage.ChangeDirButton.Content}" />
-                <Button
-                    Click="Deploy_Click"
-                    Content="{loc:Tr Key=ComposePage.DeployButton.Content}" />
-                <Button
-                    Command="{x:Bind ViewModel.RefreshCommand}"
-                    Content="{loc:Tr Key=ComposePage.RefreshButton.Content}" />
-            </StackPanel>
-        </controls:HeaderRow>
+        <StackPanel Spacing="16">
+            <controls:HeaderRow>
+                <StackPanel Spacing="2">
+                    <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{loc:Tr Key=ComposePage.Title.Text}" />
+                    <TextBlock
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{loc:Tr Key=ComposePage.Subtitle.Text}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        Click="OpenComposeDir_Click"
+                        Content="{loc:Tr Key=ComposePage.OpenDirButton.Content}" />
+                    <Button
+                        Click="ChangeComposeDir_Click"
+                        Content="{loc:Tr Key=ComposePage.ChangeDirButton.Content}" />
+                    <Button
+                        Click="Deploy_Click"
+                        Content="{loc:Tr Key=ComposePage.DeployButton.Content}" />
+                    <Button
+                        Command="{x:Bind ViewModel.RefreshCommand}"
+                        Content="{loc:Tr Key=ComposePage.RefreshButton.Content}" />
+                </StackPanel>
+            </controls:HeaderRow>
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error"
+                Title="{loc:Tr Key=ComposePage.ErrorInfoBar.Title}" />
+        </StackPanel>
 
-        <InfoBar
-            x:Name="ErrorBar"
-            Grid.Row="1"
-            IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error"
-            Title="{loc:Tr Key=ComposePage.ErrorInfoBar.Title}" />
-
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid x:Name="ListPanel">
                 <controls:SkeletonGrid IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
                 <Grid Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">

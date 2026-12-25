@@ -24,8 +24,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -44,51 +42,51 @@
             </StackPanel>
         </controls:HeaderRow>
 
-        <controls:WrapRow
-            Grid.Row="1"
-            LineSpacing="8"
-            Spacing="12">
-            <TextBox
-                Width="220"
-                Header="{loc:Tr Key=TimeFilter.Since}"
-                PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
-                Text="{x:Bind ViewModel.SinceText, Mode=TwoWay}" />
-            <TextBox
-                Width="220"
-                Header="{loc:Tr Key=TimeFilter.Until}"
-                PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
-                Text="{x:Bind ViewModel.UntilText, Mode=TwoWay}" />
-            <TextBox
-                Width="160"
-                Header="{loc:Tr Key=Events.TypeFilter}"
-                PlaceholderText="{loc:Tr Key=Events.TypeHint}"
-                Text="{x:Bind ViewModel.FilterTypeText, Mode=TwoWay}" />
-            <TextBox
-                Width="220"
-                Header="{loc:Tr Key=Events.ContainerFilter}"
-                PlaceholderText="{loc:Tr Key=Events.ContainerHint}"
-                Text="{x:Bind ViewModel.FilterContainerText, Mode=TwoWay}" />
-        </controls:WrapRow>
+        <StackPanel Grid.Row="1" Spacing="16">
+            <controls:WrapRow
+                LineSpacing="8"
+                Spacing="12">
+                <TextBox
+                    Width="220"
+                    Header="{loc:Tr Key=TimeFilter.Since}"
+                    PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
+                    Text="{x:Bind ViewModel.SinceText, Mode=TwoWay}" />
+                <TextBox
+                    Width="220"
+                    Header="{loc:Tr Key=TimeFilter.Until}"
+                    PlaceholderText="{loc:Tr Key=TimeFilter.TimestampHint}"
+                    Text="{x:Bind ViewModel.UntilText, Mode=TwoWay}" />
+                <TextBox
+                    Width="160"
+                    Header="{loc:Tr Key=Events.TypeFilter}"
+                    PlaceholderText="{loc:Tr Key=Events.TypeHint}"
+                    Text="{x:Bind ViewModel.FilterTypeText, Mode=TwoWay}" />
+                <TextBox
+                    Width="220"
+                    Header="{loc:Tr Key=Events.ContainerFilter}"
+                    PlaceholderText="{loc:Tr Key=Events.ContainerHint}"
+                    Text="{x:Bind ViewModel.FilterContainerText, Mode=TwoWay}" />
+            </controls:WrapRow>
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error"
+                Title="{loc:Tr Key=Activity.ErrorBar.Title}" />
 
-        <InfoBar
-            x:Name="ErrorBar"
-            Grid.Row="2"
-            IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error"
-            Title="{loc:Tr Key=Activity.ErrorBar.Title}" />
-
-        <InfoBar
-            Grid.Row="3"
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.Unsupported, Mode=OneWay}"
-            Message="{loc:Tr Key=Events.UnsupportedMessage}"
-            Severity="Informational"
-            Title="{loc:Tr Key=Events.Unavailable}" />
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.Unsupported, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.Unsupported, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                Message="{loc:Tr Key=Events.UnsupportedMessage}"
+                Severity="Informational"
+                Title="{loc:Tr Key=Events.Unavailable}" />
+        </StackPanel>
 
         <Grid
-            Grid.Row="4"
+            Grid.Row="2"
             Padding="0,8"
             VerticalAlignment="Top"
             Style="{StaticResource CardStyle}">

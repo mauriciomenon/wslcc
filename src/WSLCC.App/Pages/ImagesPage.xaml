@@ -17,7 +17,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -41,46 +40,46 @@
             </StackPanel>
         </controls:HeaderRow>
 
-        <controls:WrapRow
-            Grid.Row="1"
-            LineSpacing="8"
-            Spacing="8">
-            <TextBox
-                Width="360"
-                PlaceholderText="{loc:Tr Key=ImagesPage.ImageNameBox.PlaceholderText}"
-                Text="{x:Bind ViewModel.PullImageText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <Button
-                VerticalAlignment="Stretch"
-                Command="{x:Bind ViewModel.PullCommand}"
-                Content="{loc:Tr Key=ImagesPage.PullButton.Content}" />
-            <Button
-                VerticalAlignment="Stretch"
-                Command="{x:Bind ViewModel.CancelPullCommand}"
-                Content="{loc:Tr Key=ImagesPage.CancelButton}"
-                Visibility="{x:Bind ViewModel.IsPulling, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
-            <CheckBox
-                VerticalAlignment="Center"
-                Content="{loc:Tr Key=ImagesPage.AllTags}"
-                IsChecked="{x:Bind ViewModel.PullAllTags, Mode=TwoWay}"
-                IsEnabled="{x:Bind ViewModel.PullAllTagsSupported, Mode=OneWay}" />
-            <TextBlock
-                VerticalAlignment="Center"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.PullText, Mode=OneWay}" />
-        </controls:WrapRow>
+        <StackPanel Grid.Row="1" Spacing="16">
+            <controls:WrapRow
+                LineSpacing="8"
+                Spacing="8">
+                <TextBox
+                    Width="360"
+                    PlaceholderText="{loc:Tr Key=ImagesPage.ImageNameBox.PlaceholderText}"
+                    Text="{x:Bind ViewModel.PullImageText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button
+                    VerticalAlignment="Stretch"
+                    Command="{x:Bind ViewModel.PullCommand}"
+                    Content="{loc:Tr Key=ImagesPage.PullButton.Content}" />
+                <Button
+                    VerticalAlignment="Stretch"
+                    Command="{x:Bind ViewModel.CancelPullCommand}"
+                    Content="{loc:Tr Key=ImagesPage.CancelButton}"
+                    Visibility="{x:Bind ViewModel.IsPulling, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
+                <CheckBox
+                    VerticalAlignment="Center"
+                    Content="{loc:Tr Key=ImagesPage.AllTags}"
+                    IsChecked="{x:Bind ViewModel.PullAllTags, Mode=TwoWay}"
+                    IsEnabled="{x:Bind ViewModel.PullAllTagsSupported, Mode=OneWay}" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.PullText, Mode=OneWay}" />
+            </controls:WrapRow>
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="True"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                Severity="Error"
+                Title="{loc:Tr Key=ImagesPage.ErrorInfoBar.Title}" />
+        </StackPanel>
 
-        <InfoBar
-            x:Name="ErrorBar"
+        <controls:WrapRow
             Grid.Row="2"
-            IsClosable="True"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-            Severity="Error"
-            Title="{loc:Tr Key=ImagesPage.ErrorInfoBar.Title}" />
-
-        <controls:WrapRow
-            Grid.Row="3"
             LineSpacing="8"
             Spacing="16">
             <CheckBox
@@ -92,7 +91,7 @@
                 IsEnabled="{x:Bind ViewModel.DigestSupported, Mode=OneWay}" />
         </controls:WrapRow>
 
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="3">
             <controls:SkeletonGrid IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
             <Grid
                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource InverseBoolToVis}}">
