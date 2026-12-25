@@ -27,6 +27,8 @@
                 </VisualState.StateTriggers>
                 <VisualState.Setters>
                     <Setter Target="ThirdCardColumn.Width" Value="0" />
+                    <!--  The space before the empty third column goes out of the page, or these cards would end before the ones above.  -->
+                    <Setter Target="LowerCards.Margin" Value="0,0,-16,0" />
                     <Setter Target="EnvironmentCard.(Grid.ColumnSpan)" Value="2" />
                     <Setter Target="EnvironmentSecondColumn.Width" Value="*" />
                     <Setter Target="EnvironmentSecondPart.(Grid.Row)" Value="0" />
@@ -375,7 +377,7 @@ Glyph="&#xEB9F;" />
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Row="3" ColumnSpacing="{StaticResource CardSpacing}" RowSpacing="{StaticResource CardSpacing}">
+            <Grid x:Name="LowerCards" Grid.Row="3" ColumnSpacing="{StaticResource CardSpacing}" RowSpacing="{StaticResource CardSpacing}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />

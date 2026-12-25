@@ -14,6 +14,10 @@ public sealed partial class ContainersPage : Page
     private const double DetailsMaxHeight = 460;
     private const double JsonMaxHeight = 300;
 
+    // The fields of a new container. In a low window the title, the buttons and a margin around the dialog keep their room.
+    private const double FieldsMaxHeight = 560;
+    private const double RoomAroundFields = 224;
+
     public ContainersViewModel ViewModel { get; }
 
     private bool _isActive;
@@ -358,7 +362,7 @@ public sealed partial class ContainersPage : Page
         var dialog = new ContentDialog
         {
             Title = L.Get("ContainersPage.CreateContainerTitle"),
-            Content = new ScrollViewer { MaxHeight = 560, Content = panel },
+            Content = new ScrollViewer { MaxHeight = Math.Min(FieldsMaxHeight, XamlRoot.Size.Height - RoomAroundFields), Content = panel },
             PrimaryButtonText = L.Get("ContainersPage.CreateButton"),
             CloseButtonText = L.Get("ContainersPage.CancelButton"),
             DefaultButton = ContentDialogButton.Primary,
