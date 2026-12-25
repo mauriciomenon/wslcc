@@ -34,7 +34,7 @@ $mode = if ($Framework) { "框架依赖（分离版）" } elseif ($SingleFile) {
 # WinUI loads its libraries and resources from files, so the one-file build unpacks all of its content.
 $singleFileArgs = if ($SingleFile) {
     @("-p:PublishSingleFile=true", "-p:IncludeAllContentForSelfExtract=true", "-p:EnableCompressionInSingleFile=true",
-        "-p:DebugType=none", "-p:NoWarn=NETSDK1244")
+        "-p:NoWarn=NETSDK1244")
 } else { @() }
 
 # Microsoft.WSL.Containers 只随 microsoft/WSL 的 GitHub Release 发布，需先取到本地源
@@ -46,9 +46,10 @@ if (Test-Path $publishDir) {
 New-Item -ItemType Directory -Path $publishDir -Force | Out-Null
 
 Write-Host "==> dotnet publish ($Configuration|$Runtime, $mode)"
+# DebugType=none: a .pdb, and the path to it that the compiler writes into each DLL, carry the folder of who built it.
 dotnet publish $project -c $Configuration -r $Runtime --self-contained $selfContained `
     -p:Platform=x64 -p:WSLCCFrameworkDependent=$($Framework.ToString().ToLowerInvariant()) `
-    -p:PublishTrimmed=false -p:PublishReadyToRun=false @singleFileArgs -o $publishDir -v:m
+    -p:PublishTrimmed=false -p:PublishReadyToRun=false -p:DebugType=none @singleFileArgs -o $publishDir -v:m
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # 裁剪多余语言资源目录（仅保留中英文）
