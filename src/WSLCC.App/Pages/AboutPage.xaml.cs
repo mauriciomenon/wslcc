@@ -23,8 +23,8 @@ public sealed partial class AboutPage : Page
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         AppLogoImage.Source = LoadAssetImage("Assets", "AppIcon.png");
-        AvatarDsuk.Source = LoadAssetImage("Assets", "Avatars", "iwvw.png");
-        AvatarLemon.Source = LoadAssetImage("Assets", "Avatars", "lemonno2333.png");
+        AvatarDsuk.ImageSource = LoadAssetImage("Assets", "Avatars", "iwvw.png");
+        AvatarLemon.ImageSource = LoadAssetImage("Assets", "Avatars", "lemonno2333.png");
 
         CheckUpdateButton.IsEnabled = WslcUpdateService.Enabled;
         // With the updates off a check asks nobody: it only gives the notice that says so.

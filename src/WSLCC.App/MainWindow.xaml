@@ -77,7 +77,7 @@
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=MainWindow.ContainersNavItem.Content}" Tag="containers">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7F4;" />
+                        <FontIcon Glyph="&#xE7B8;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=MainWindow.ComposeNavItem.Content}" Tag="compose">
@@ -92,7 +92,7 @@
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=MainWindow.VolumesNavItem.Content}" Tag="volumes">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8F4;" />
+                        <FontIcon Glyph="&#xEDA2;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=NetworksPage.Title.Text}" Tag="networks">
@@ -107,7 +107,7 @@
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=MainWindow.EventsNavItem.Content}" Tag="events">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7BA;" />
+                        <FontIcon Glyph="&#xE787;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="{loc:Tr Key=MainWindow.ActivityNavItem.Content}" Tag="activity">

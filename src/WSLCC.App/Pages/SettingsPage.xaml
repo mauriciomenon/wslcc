@@ -85,7 +85,7 @@
                     Header="{loc:Tr Key=Settings.Hosting}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE7F1;" />
+                        <FontIcon Glyph="&#xE756;" />
                     </controls:SettingsCard.HeaderIcon>
                     <TextBlock
                         Style="{StaticResource SecondaryForegroundTextStyle}"
@@ -98,7 +98,7 @@
                     Header="{loc:Tr Key=Settings.SessionSectionTitle.Text}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8B7;" />
+                        <FontIcon Glyph="&#xE9E9;" />
                     </controls:SettingsCard.HeaderIcon>
                 </controls:SettingsCard>
 
@@ -108,7 +108,7 @@
                     Header="{loc:Tr Key=Settings.ImageCompose}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE8F4;" />
+                        <FontIcon Glyph="&#xEB9F;" />
                     </controls:SettingsCard.HeaderIcon>
                 </controls:SettingsCard>
 
@@ -118,7 +118,7 @@
                     Header="{loc:Tr Key=Settings.WslcSectionTitle.Text}"
                     IsClickEnabled="True">
                     <controls:SettingsCard.HeaderIcon>
-                        <FontIcon Glyph="&#xE946;" />
+                        <FontIcon Glyph="&#xE895;" />
                     </controls:SettingsCard.HeaderIcon>
                 </controls:SettingsCard>
 

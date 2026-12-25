@@ -130,7 +130,7 @@
                             <FontIcon
                                 FontSize="12"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                Glyph="&#xE160;" />
+                                Glyph="&#xE9F5;" />
                             <TextBlock
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -180,7 +180,7 @@ Glyph="&#xEB9F;" />
                             <FontIcon
                                 FontSize="12"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                Glyph="&#xE7F4;" />
+                                Glyph="&#xE7B8;" />
                             <TextBlock
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -432,7 +432,7 @@ Glyph="&#xEB9F;" />
                             <FontIcon
                                 FontSize="13"
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                Glyph="&#xE7F3;" />
+                                Glyph="&#xEC4A;" />
                             <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.QuotaTitle.Text}" />
                         </Grid>
                         <Grid ColumnSpacing="10" RowSpacing="8">
@@ -477,7 +477,7 @@ Glyph="&#xEB9F;" />
                                 <FontIcon
                                     FontSize="13"
                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                    Glyph="&#xE7F4;" />
+                                    Glyph="&#xE9F5;" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource SubtitleTextBlockStyle}" Text="{loc:Tr Key=HomePage.SessionListTitle.Text}" />
                                 <ProgressRing
                                     Grid.Column="2"
@@ -534,7 +534,7 @@ Glyph="&#xEB9F;" />
                                             <FontIcon
                                                 FontSize="11"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Glyph="&#xE8B7;" />
+                                                Glyph="&#xE9F5;" />
                                             <TextBlock VerticalAlignment="Center" Text="{x:Bind Name, Mode=OneTime}" />
                                         </StackPanel>
                                         <Button

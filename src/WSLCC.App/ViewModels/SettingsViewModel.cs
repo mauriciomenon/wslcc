@@ -221,12 +221,12 @@ public partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<SettingsSectionModel> Sections { get; } = new()
     {
-        new(L.Get("Settings.Hosting"), L.Get("Settings.HostingHint"), "\uE7F1"),
-        new(L.Get("Settings.SessionSectionTitle.Text"), L.Get("Settings.SessionSectionHint"), "\uE8B7"),
-        new(L.Get("Settings.ImageCompose"), L.Get("Settings.ImageComposeHint"), "\uE8F4"),
+        new(L.Get("Settings.Hosting"), L.Get("Settings.HostingHint"), "\uE756"),
+        new(L.Get("Settings.SessionSectionTitle.Text"), L.Get("Settings.SessionSectionHint"), "\uE9E9"),
+        new(L.Get("Settings.ImageCompose"), L.Get("Settings.ImageComposeHint"), "\uEB9F"),
         new(L.Get("Settings.StartupTray"), L.Get("Settings.StartupSectionHint"), "\uE7E8"),
         new(L.Get("Settings.Appearance"), L.Get("Settings.AppearanceSectionHint"), "\uE790"),
-        new(L.Get("Settings.WslcSectionTitle.Text"), L.Get("Settings.WslcManagementHint"), "\uE946"),
+        new(L.Get("Settings.WslcSectionTitle.Text"), L.Get("Settings.WslcManagementHint"), "\uE895"),
         new(L.Get("Settings.DatabaseSectionTitle.Text"), L.Get("Settings.DatabaseHint"), "\uE74E"),
     };
 
