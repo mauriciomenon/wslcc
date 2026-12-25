@@ -58,7 +58,6 @@ public sealed partial class WslViewModel : ObservableObject
     private readonly IWslDistroService _distros;
     private readonly IWslcSystemService _system;
     private CancellationTokenSource? _operation;
-    private int _lastRead;
     private Task _load = Task.CompletedTask;
     private bool _loadAgain;
 
@@ -96,44 +95,52 @@ public sealed partial class WslViewModel : ObservableObject
         _system = system;
         ErrorMessage = string.Empty;
         StatusMessage = string.Empty;
-        RefreshCommand = new AsyncRelayCommand(LoadAsync);
+        RefreshCommand = new AsyncRelayCommand(() =>
+        {
+            HasError = false;
+            return LoadAsync();
+        });
     }
 
     public AsyncRelayCommand RefreshCommand { get; }
 
-    /// <summary>What is asked for during a load runs once after it, and whoever asked waits for that one.</summary>
+    /// <summary>
+    /// What is asked for during a load runs once after it, and whoever asked waits for that one. An error that the page
+    /// shows stays: it may be of an operation that ended while the user was on another page.
+    /// </summary>
     public Task LoadAsync()
     {
-        _loadAgain = IsLoading;
-        return IsLoading ? _load : _load = LoadUntilCurrentAsync();
+        _loadAgain = !_load.IsCompleted;
+        return _loadAgain ? _load : _load = LoadUntilCurrentAsync();
     }
 
     private async Task LoadUntilCurrentAsync()
     {
-        IsLoading = true;
+        // A list that is there stays on screen while it is read again.
+        IsLoading = !HasDistros;
+        Exception? error;
         do
         {
             _loadAgain = false;
-            HasError = false;
+            error = null;
             try
             {
                 await ReadAsync();
             }
             catch (Exception ex)
             {
-                ShowError(ex);
+                error = ex;
             }
         }
         while (_loadAgain);
         IsLoading = false;
+        // The error of an operation says more than the one of the list read after it.
+        if (error is not null && !HasError) ShowError(error);
     }
 
     private async Task ReadAsync()
     {
-        // An operation left in the background reads the list when it ends: the newest reading wins.
-        var read = ++_lastRead;
         var distros = await _distros.ListAsync();
-        if (read != _lastRead) return;
         Distros.Clear();
         foreach (var distro in distros) Distros.Add(new DistroItemViewModel(distro));
         HasDistros = Distros.Count > 0;
@@ -184,7 +191,6 @@ public sealed partial class WslViewModel : ObservableObject
             var done = await operation();
             StatusMessage = done;
             HasStatus = true;
-            await ReadAsync();
             return done;
         }
         catch (Exception ex)
@@ -195,6 +201,8 @@ public sealed partial class WslViewModel : ObservableObject
         }
         finally
         {
+            // Also after a failure: an operation that stopped half way may have changed the list.
+            await LoadAsync();
             IsBusy = false;
         }
     }

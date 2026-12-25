@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using WSLCC.App.Controls;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
@@ -18,10 +19,19 @@ public sealed partial class WslPage : Page
     public WslPage()
     {
         InitializeComponent();
+        // An operation may run for minutes: the page that started it is the one that waits for it and shows how it ended.
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = new WslViewModel(WslcHost.Default.Distros, WslcHost.Default.System);
         DataContext = ViewModel;
         IssueReporter.AttachTo(ErrorBar, L.Get("MainWindow.WslNavItem.Content"), () => ViewModel.ErrorMessage);
         Loaded += async (_, _) => await ViewModel.LoadAsync();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        // These were on screen. The message of what ends from now on waits for the user to come back.
+        ViewModel.HasStatus = false;
+        ViewModel.HasError = false;
     }
 
     private async void RestartAll_Click(object sender, RoutedEventArgs e)
