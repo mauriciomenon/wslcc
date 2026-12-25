@@ -53,7 +53,7 @@ public partial class EventsViewModel : ObservableObject
     // The query whose result the list waits for. A newer query or a stream takes its place.
     private CancellationTokenSource? _query;
 
-    // The last query ended well, or a stream started: only then an empty list means that there are no events.
+    // The last query ended well: only then an empty list means that there are no events.
     private bool _wasRead;
 
     /// <summary>Newest event first, like the activity page.</summary>
@@ -82,7 +82,10 @@ public partial class EventsViewModel : ObservableObject
     public bool Unsupported => !IsSupported;
 
     /// <summary>What the page says in the place of the list while there is none.</summary>
-    public string EmptyText => IsLoading ? L.Get("Home.Loading") : _wasRead ? L.Get("Events.Empty") : "-";
+    public string EmptyText => IsLoading ? L.Get("Home.Loading")
+        : IsStreaming ? L.Get("Events.Waiting")
+        : _wasRead ? L.Get("Events.Empty")
+        : "-";
 
     public string StreamButtonText => IsStreaming ? L.Get("Events.StopStream") : L.Get("Events.StartStream");
 
@@ -195,7 +198,7 @@ public partial class EventsViewModel : ObservableObject
         using var cts = new CancellationTokenSource();
         var incoming = BatchedProgress<WslcEventEntry>.ForCurrentContext(AddStreamed);
         _streamCts = cts;
-        _wasRead = true;
+        _wasRead = false;
         IsStreaming = true;
         HasError = false;
         // The stream replays the selected period before it follows new events, so the list starts empty.
@@ -206,6 +209,7 @@ public partial class EventsViewModel : ObservableObject
             await _events.StreamAsync(BuildOptions(), incoming, cts.Token);
             // A stream that reached its end time may still hold the last rows.
             incoming.Deliver();
+            _wasRead = true;
         }
         catch (OperationCanceledException)
         {

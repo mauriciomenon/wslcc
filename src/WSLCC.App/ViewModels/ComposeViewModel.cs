@@ -181,8 +181,9 @@ public partial class ComposeViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            // Shown here, and in the dialog or the notice of the operation, because the user may have left the page.
             ShowError(ex);
-            return [];
+            throw;
         }
     }
 

@@ -258,8 +258,9 @@ public partial class ContainersViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            // Shown here, and in the dialog or the notice of the operation, because the user may have left the page.
             ShowError(ex);
-            return Array.Empty<ComposeDeploymentResult>();
+            throw;
         }
     }
 
@@ -294,7 +295,7 @@ public partial class ContainersViewModel : ObservableObject
         catch (Exception ex)
         {
             ShowError(ex);
-            return Array.Empty<string>();
+            throw;
         }
     }
 

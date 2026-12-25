@@ -64,21 +64,24 @@ internal sealed class OperationProgressPanel
         };
 
         var operation = panel.ShowResultAsync(run, dialog);
+        // Asked when the dialog starts to close: an operation that ends during that has shown its result to no one.
+        var isLeftRunning = false;
+        dialog.Closing += (_, _) => isLeftRunning = !operation.IsCompleted;
         var result = await dialog.ShowQueuedAsync();
         if (result == ContentDialogResult.Secondary)
         {
             cancel?.Invoke();
         }
-        else if (!operation.IsCompleted)
+        else if (isLeftRunning)
         {
             // Esc comes here too: it closes the dialog and the operation goes on.
             _ = NoticeWhenDoneAsync(dialog, title, operation);
-            await Dialogs.ShowInfoAsync(xamlRoot, title, L.Get("ComposePage.BackgroundHint"));
+            if (!operation.IsCompleted) await Dialogs.ShowInfoAsync(xamlRoot, title, L.Get("ComposePage.BackgroundHint"));
         }
     }
 
     // One of several containers may have failed, so the notice does not say "success", and its button brings the dialog
-    // back with every line.
+    // back with its lines.
     private static async Task NoticeWhenDoneAsync(ContentDialog dialog, string title, Task<(string Text, bool Failed)> operation)
     {
         var (text, failed) = await operation;
@@ -169,6 +172,8 @@ internal sealed class OperationProgressPanel
     // dialog follows the theme of the app.
     private void AppendSummary(string text, bool isError)
     {
+        // It ended before its first line: "Working..." is no longer true.
+        if (_logPanel.Children.Count == 0) _phase.Text = string.Empty;
         var block = new TextBlock
         {
             Text = text,
