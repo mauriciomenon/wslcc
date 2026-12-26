@@ -15,18 +15,19 @@ public sealed partial class ComposePage : Page
 
     private ComposeProjectItemViewModel? _editingProject;
 
-    // The file that Save writes, or that a deployment starts from. The text beside the title shows it, and notices
-    // too, so that text is never read back.
+    // The file that Save writes, or that a deployment starts from. The text beside the title shows it, or says that
+    // there is none, so that text is never read back.
     private string? _editorPath;
 
     // The line break of the text put in the editor: the text goes back to the file with the same one.
     private string _editorLineBreak = "\n";
 
-    private bool _loaded;
-
     public ComposePage()
     {
         InitializeComponent();
+        // A task left in the background reads the list again when it ends: that has to be the list on the screen.
+        // The text in the editor stays too.
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = new ComposeViewModel(
             WslcHost.Default.Compose, WslcHost.Default.Settings, WslcHost.Default.Audit);
         DataContext = ViewModel;
@@ -36,8 +37,6 @@ public sealed partial class ComposePage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        if (_loaded) return;
-        _loaded = true;
         _ = ViewModel.LoadAsync();
     }
 
@@ -102,12 +101,14 @@ public sealed partial class ComposePage : Page
         var project = GetProject(sender);
         if (project is null) return;
 
+        var title = L.GetFormat("ComposePage.EditProjectTitle", project.Name);
         var content = await ViewModel.ReadProjectFileAsync(project.FilePath);
-        content ??= L.GetFormat("ComposePage.CannotReadFile",
-            project.FilePath ?? L.Get("ComposePage.NoRecordedPath"));
+        // Never as the text of the editor: Save would write it over the file.
+        if (content is null)
+            await Dialogs.ShowInfoAsync(XamlRoot, title, L.GetFormat("ComposePage.CannotReadFile",
+                project.FilePath ?? L.Get("ComposePage.NoRecordedPath")));
         _editingProject = project;
-        ShowEditor(L.GetFormat("ComposePage.EditProjectTitle", project.Name),
-            project.FilePath, content, showMirror: false, string.Empty);
+        ShowEditor(title, project.FilePath, content, showMirror: false, string.Empty);
     }
 
     private async void RebuildProject_Click(object sender, RoutedEventArgs e)
@@ -245,7 +246,8 @@ public sealed partial class ComposePage : Page
         }
         catch (Exception ex)
         {
-            EditorPathText.Text = L.GetFormat("ComposePage.ReadFileFailed", ex.Message);
+            await Dialogs.ShowInfoAsync(
+                XamlRoot, L.Get("ComposePage.LoadFromFileButton.Content"), L.GetFormat("ComposePage.ReadFileFailed", ex.Message));
         }
     }
 

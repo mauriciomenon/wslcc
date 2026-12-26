@@ -87,13 +87,18 @@ public partial class ComposeViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
 
+    // The newest listing wins: a visit to the page may ask for one while the one of an operation is on its way.
+    private int _lastLoad;
+
     public async Task LoadAsync()
     {
+        var load = ++_lastLoad;
         IsLoading = true;
         HasError = false;
         try
         {
             var projects = await _compose.ListProjectsAsync();
+            if (load != _lastLoad) return;
             Projects.Clear();
             foreach (var project in projects)
                 Projects.Add(new ComposeProjectItemViewModel(project));
@@ -101,11 +106,11 @@ public partial class ComposeViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ShowError(ex);
+            if (load == _lastLoad) ShowError(ex);
         }
         finally
         {
-            IsLoading = false;
+            if (load == _lastLoad) IsLoading = false;
         }
     }
 
