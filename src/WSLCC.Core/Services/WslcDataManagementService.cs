@@ -354,7 +354,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
     // A junction is not followed, as the delete does not follow it either.
     internal static bool ContainsDisk(string directory)
         => Directory.EnumerateFiles(directory, DiskFilePattern).Any()
-            || Directory.EnumerateFiles(directory, DiskFilePattern + WslcStorageLocations.ReplacedSuffix).Any()
+            || Directory.EnumerateFiles(directory, DiskFilePattern + WslcStorageLocations.ReplacedSuffix + "*").Any()
             || Directory.EnumerateDirectories(directory)
                 .Any(sub => !WslcPathDiagnostics.IsReparsePoint(sub) && ContainsDisk(sub));
 
@@ -370,7 +370,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         foreach (var file in files) EnsureNotInUse(file);
 
         var written = new List<string>();
-        var moved = new List<FileCopy>();
+        var moved = new List<(string Target, string Old)>();
         try
         {
             foreach (var file in files)
@@ -386,8 +386,9 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
             {
                 if (File.Exists(file.Target))
                 {
-                    HeldFile.Replace(file.Target, file.Replaced);
-                    moved.Add(file);
+                    var old = FreeOldName(file);
+                    HeldFile.Replace(file.Target, old);
+                    moved.Add((file.Target, old));
                 }
                 else
                 {
@@ -399,7 +400,7 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
         catch (Exception failure)
         {
             // Newest first, so that a folder is empty when its turn comes.
-            var lost = moved.AsEnumerable().Reverse().Where(file => !TryPutBack(file)).Select(file => file.Replaced).ToList();
+            var lost = moved.AsEnumerable().Reverse().Where(file => !TryPutBack(file.Old, file.Target)).Select(file => file.Old).ToList();
             foreach (var path in written.AsEnumerable().Reverse()) WslcStorageLocations.DeleteIncomplete(path);
             if (lost.Count > 0)
                 throw new IOException(CoreText.Get("Data.NotPutBack", failure.Message, string.Join(", ", lost)), failure);
@@ -408,18 +409,34 @@ public sealed class WslcDataManagementService : IWslcDataManagementService
 
         // Of every file, not only of the ones that waited now: after a power cut, an old file still has its other name
         // from an exchange that never ended.
-        foreach (var file in files) WslcStorageLocations.DeleteIncomplete(file.Replaced);
-        return [.. files.Select(file => file.Replaced).Where(File.Exists)];
+        foreach (var old in files.SelectMany(OldFiles)) WslcStorageLocations.DeleteIncomplete(old);
+        return [.. files.SelectMany(OldFiles)];
+    }
+
+    // After a power cut in the middle of an exchange, the file that waits is the one from before that exchange. It keeps
+    // its name, because the next exchange may fail too: a second old file gets a number.
+    private static string FreeOldName(FileCopy file)
+    {
+        var name = file.Replaced;
+        for (var number = 2; Path.Exists(name); number++) name = file.Replaced + number;
+        return name;
+    }
+
+    private static string[] OldFiles(FileCopy file)
+    {
+        var name = Path.GetFileName(file.Replaced);
+        return [.. Directory.GetFiles(Path.GetDirectoryName(file.Target)!, name + "*")
+            .Where(path => Path.GetFileName(path)[name.Length..].All(char.IsAsciiDigit))];
     }
 
     private static IEnumerable<string> OldCopiesLeft(IReadOnlyList<string> left)
         => left.Select(path => CoreText.Get("Data.OldCopyLeft", path));
 
-    private static bool TryPutBack(FileCopy file)
+    private static bool TryPutBack(string old, string target)
     {
         try
         {
-            HeldFile.Replace(file.Replaced, file.Target);
+            HeldFile.Replace(old, target);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
