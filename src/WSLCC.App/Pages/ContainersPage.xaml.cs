@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using WSLCC.App.Services;
 using WSLCC.App.ViewModels;
 using WSLCC.Core.Models;
@@ -25,6 +26,8 @@ public sealed partial class ContainersPage : Page
     public ContainersPage()
     {
         InitializeComponent();
+        // A task left in the background reads the list again when it ends: that has to be the list on the screen.
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = new ContainersViewModel(
             WslcHost.Default.Containers, WslcHost.Default.Compose, WslcHost.Default.Settings,
             WslcHost.Default.History, WslcHost.Default.Prune);

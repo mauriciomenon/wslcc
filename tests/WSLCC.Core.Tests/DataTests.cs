@@ -52,6 +52,7 @@ internal static class DataTests
         ("data: an old file that cannot go back is named, and is not an orphan", NamesAnOldFileThatCannotGoBack),
         ("data: an old file that is not removed after the exchange is named to the caller", NamesAnOldFileThatStays),
         ("data: an old file of an exchange that never ended stays while the next one fails, and goes when it ends", OldFileOfAnUnfinishedExchangeGoesWithTheNext),
+        ("data: the next exchange does not write over the old file of one that never ended", OldFileOfAnUnfinishedExchangeIsNotOverwritten),
     ];
 
     // What another program does while an operation waits for a file: it happens in the wait itself, and no clock decides
@@ -201,6 +202,29 @@ internal static class DataTests
         ReplaceWithLastTaken(files);
         Check.Equal("older a.vhdx,old b.vhdx", OldFolder(ws), "files after an exchange that failed");
 
+        var left = Run(WslcDataManagementService.ReplaceFilesAsync(files, _ => { }, CancellationToken.None));
+        Check.Equal(string.Empty, string.Join(',', left), "old files that stay");
+        Check.Equal("new a.vhdx,new b.vhdx", OldFolder(ws), "files after an exchange that ended");
+    }
+
+    private static void OldFileOfAnUnfinishedExchangeIsNotOverwritten()
+    {
+        using var ws = new Workspace();
+        WslcDataManagementService.FileCopy[] files = [NewCopy(ws, "a.vhdx"), NewCopy(ws, "b.vhdx")];
+        // As after a power cut between the two files: the first is already the new one, and its old file waits.
+        Workspace.Put(files[0].Target, "from the first try");
+        Workspace.Put(files[0].Replaced, "older a.vhdx");
+
+        ReplaceWithLastTaken(files);
+        Check.Equal("from the first try,older a.vhdx,old b.vhdx", OldFolder(ws), "files after a second exchange that failed");
+
+        // Another cut, now in the second exchange.
+        File.Move(files[0].Target, files[0].Replaced + "2");
+        File.Delete(files[0].Replaced);
+        File.Delete(files[1].Target);
+        Check.True(WslcDataManagementService.ContainsDisk(ws.In("old")), "a folder with only the second old file is not an orphan");
+
+        Workspace.Put(files[0].Replaced, "older a.vhdx");
         var left = Run(WslcDataManagementService.ReplaceFilesAsync(files, _ => { }, CancellationToken.None));
         Check.Equal(string.Empty, string.Join(',', left), "old files that stay");
         Check.Equal("new a.vhdx,new b.vhdx", OldFolder(ws), "files after an exchange that ended");

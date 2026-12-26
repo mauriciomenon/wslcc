@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
 
     private int _pendingBackdropStyle = -1;
     private bool _hasBackdropStyle;
+    private bool _hasTheme;
 
     private void CreateTrayIcon()
     {
@@ -108,6 +109,7 @@ public sealed partial class MainWindow : Window
 
     public void ApplyTitleBarTheme(string theme)
     {
+        _hasTheme = true;
         AppWindow.TitleBar.PreferredTheme = ToElementTheme(theme) switch
         {
             ElementTheme.Dark => TitleBarTheme.Dark,
@@ -461,7 +463,7 @@ public sealed partial class MainWindow : Window
             // One that the user chose while this was read is newer.
             if (!_hasBackdropStyle) ApplyBackdropStyle(saved);
             var theme = await WslcHost.Default.Settings.GetThemeAsync();
-            global::WSLCC_App.App.ApplyTheme(theme);
+            if (!_hasTheme) global::WSLCC_App.App.ApplyTheme(theme);
         }
         catch (Exception ex)
         {
